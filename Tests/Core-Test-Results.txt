@@ -1,0 +1,328 @@
+Test Suite 'All tests' started at 2026-12-19 22:09:51.772
+Test Suite 'debug.xctest' started at 2026-12-19 22:09:51.774
+Test Suite 'CounterTapTests' started at 2026-12-19 22:09:51.774
+Test Case 'CounterTapTests.testElapsedLabelsAndClockMovingBackwards' started at 2026-12-19 22:09:51.774
+Test Case 'CounterTapTests.testElapsedLabelsAndClockMovingBackwards' passed (0.001 seconds)
+Test Case 'CounterTapTests.testOldCounterDecodesWithoutInventedTap' started at 2026-12-19 22:09:51.775
+Test Case 'CounterTapTests.testOldCounterDecodesWithoutInventedTap' passed (0.101 seconds)
+Test Case 'CounterTapTests.testTapRecordsEachCounterAndSurvivesSave' started at 2026-12-19 22:09:51.876
+Test Case 'CounterTapTests.testTapRecordsEachCounterAndSurvivesSave' passed (0.002 seconds)
+Test Suite 'CounterTapTests' passed at 2026-12-19 22:09:51.878
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.104 (0.104) seconds
+Test Suite 'FeedbackTests' started at 2026-12-19 22:09:51.878
+Test Case 'FeedbackTests.testBestStreakSurvivesGap' started at 2026-12-19 22:09:51.878
+Test Case 'FeedbackTests.testBestStreakSurvivesGap' passed (0.0 seconds)
+Test Case 'FeedbackTests.testChartValidationRejectsBrokenDimensionsCropAndSymbols' started at 2026-12-19 22:09:51.878
+Test Case 'FeedbackTests.testChartValidationRejectsBrokenDimensionsCropAndSymbols' passed (0.0 seconds)
+Test Case 'FeedbackTests.testCountTriggersPersistentReminderAndStreakTogether' started at 2026-12-19 22:09:51.879
+Test Case 'FeedbackTests.testCountTriggersPersistentReminderAndStreakTogether' passed (0.001 seconds)
+Test Case 'FeedbackTests.testDecreaseDoesNotTriggerNoteOrAddNewKnittingDay' started at 2026-12-19 22:09:51.879
+Test Case 'FeedbackTests.testDecreaseDoesNotTriggerNoteOrAddNewKnittingDay' passed (0.0 seconds)
+Test Case 'FeedbackTests.testDelayedTapCannotMutateRemovedCounter' started at 2026-12-19 22:09:51.880
+Test Case 'FeedbackTests.testDelayedTapCannotMutateRemovedCounter' passed (0.0 seconds)
+Test Case 'FeedbackTests.testFinishAndReopenProject' started at 2026-12-19 22:09:51.880
+Test Case 'FeedbackTests.testFinishAndReopenProject' passed (0.0 seconds)
+Test Case 'FeedbackTests.testFlatAndRoundDirections' started at 2026-12-19 22:09:51.880
+Test Case 'FeedbackTests.testFlatAndRoundDirections' passed (0.0 seconds)
+Test Case 'FeedbackTests.testHeadingsAreNotStandaloneSteps' started at 2026-12-19 22:09:51.880
+Test Case 'FeedbackTests.testHeadingsAreNotStandaloneSteps' passed (0.003 seconds)
+Test Case 'FeedbackTests.testInstructionsContinueAcrossPagesAndWrappedLines' started at 2026-12-19 22:09:51.883
+Test Case 'FeedbackTests.testInstructionsContinueAcrossPagesAndWrappedLines' passed (0.001 seconds)
+Test Case 'FeedbackTests.testMediaTraversalRejectedAndNewBackupRetainsPhotos' started at 2026-12-19 22:09:51.884
+Test Case 'FeedbackTests.testMediaTraversalRejectedAndNewBackupRetainsPhotos' passed (0.0 seconds)
+Test Case 'FeedbackTests.testMetadataDoesNotSwallowUnheadedInstructions' started at 2026-12-19 22:09:51.884
+Test Case 'FeedbackTests.testMetadataDoesNotSwallowUnheadedInstructions' passed (0.001 seconds)
+Test Case 'FeedbackTests.testNewFeaturesSurviveRoundTrip' started at 2026-12-19 22:09:51.885
+Test Case 'FeedbackTests.testNewFeaturesSurviveRoundTrip' passed (0.001 seconds)
+Test Case 'FeedbackTests.testNoHeadingOnlyTasksAreInvented' started at 2026-12-19 22:09:51.886
+Test Case 'FeedbackTests.testNoHeadingOnlyTasksAreInvented' passed (0.0 seconds)
+Test Case 'FeedbackTests.testNoStitchCellsSkippedAndUnknownCellsBlock' started at 2026-12-19 22:09:51.887
+Test Case 'FeedbackTests.testNoStitchCellsSkippedAndUnknownCellsBlock' passed (0.0 seconds)
+Test Case 'FeedbackTests.testNonRepeatingChartCompletesAndCanGoBack' started at 2026-12-19 22:09:51.887
+Test Case 'FeedbackTests.testNonRepeatingChartCompletesAndCanGoBack' passed (0.0 seconds)
+Test Case 'FeedbackTests.testOddLengthFlatRepeatsStillAlternateDirection' started at 2026-12-19 22:09:51.887
+Test Case 'FeedbackTests.testOddLengthFlatRepeatsStillAlternateDirection' passed (0.0 seconds)
+Test Case 'FeedbackTests.testOldBackupWithoutMediaLoads' started at 2026-12-19 22:09:51.887
+Test Case 'FeedbackTests.testOldBackupWithoutMediaLoads' passed (0.0 seconds)
+Test Case 'FeedbackTests.testRepeatingAndOnceOnlyReminders' started at 2026-12-19 22:09:51.887
+Test Case 'FeedbackTests.testRepeatingAndOnceOnlyReminders' passed (0.0 seconds)
+Test Case 'FeedbackTests.testStreakDeduplicatesActionsAndAllowsTodayNotYetKnitted' started at 2026-12-19 22:09:51.887
+Test Case 'FeedbackTests.testStreakDeduplicatesActionsAndAllowsTodayNotYetKnitted' passed (0.0 seconds)
+Test Case 'FeedbackTests.testTwentyRowChartRepeatsCorrectly' started at 2026-12-19 22:09:51.887
+Test Case 'FeedbackTests.testTwentyRowChartRepeatsCorrectly' passed (0.0 seconds)
+Test Case 'FeedbackTests.testVersionOneDataLoadsWithoutAnyNewFields' started at 2026-12-19 22:09:51.888
+Test Case 'FeedbackTests.testVersionOneDataLoadsWithoutAnyNewFields' passed (0.0 seconds)
+Test Case 'FeedbackTests.testWrongSideMeaningIsExplicit' started at 2026-12-19 22:09:51.888
+Test Case 'FeedbackTests.testWrongSideMeaningIsExplicit' passed (0.0 seconds)
+Test Suite 'FeedbackTests' passed at 2026-12-19 22:09:51.888
+	 Executed 22 tests, with 0 failures (0 unexpected) in 0.01 (0.01) seconds
+Test Suite 'PurlBloomTests' started at 2026-12-19 22:09:51.888
+Test Case 'PurlBloomTests.testBackupRoundTripPreservesGuideCompletionAndPDFBytes' started at 2026-12-19 22:09:51.888
+Test Case 'PurlBloomTests.testBackupRoundTripPreservesGuideCompletionAndPDFBytes' passed (0.0 seconds)
+Test Case 'PurlBloomTests.testBackupValidationRejectsTraversalAndFutureSchemas' started at 2026-12-19 22:09:51.888
+Test Case 'PurlBloomTests.testBackupValidationRejectsTraversalAndFutureSchemas' passed (0.0 seconds)
+Test Case 'PurlBloomTests.testBlankChartPageIsReportedAndNoInstructionsInvented' started at 2026-12-19 22:09:51.888
+Test Case 'PurlBloomTests.testBlankChartPageIsReportedAndNoInstructionsInvented' passed (0.0 seconds)
+Test Case 'PurlBloomTests.testClockChangeDoesNotProduceNegativeTime' started at 2026-12-19 22:09:51.889
+Test Case 'PurlBloomTests.testClockChangeDoesNotProduceNegativeTime' passed (0.0 seconds)
+Test Case 'PurlBloomTests.testCounterBoundsAndIndependence' started at 2026-12-19 22:09:51.889
+Test Case 'PurlBloomTests.testCounterBoundsAndIndependence' passed (0.0 seconds)
+Test Case 'PurlBloomTests.testCounterSelectionHandlesDeletionAndEmptyList' started at 2026-12-19 22:09:51.889
+Test Case 'PurlBloomTests.testCounterSelectionHandlesDeletionAndEmptyList' passed (0.0 seconds)
+Test Case 'PurlBloomTests.testGuidePreservesSizesRepeatsAndPageReferences' started at 2026-12-19 22:09:51.889
+Test Case 'PurlBloomTests.testGuidePreservesSizesRepeatsAndPageReferences' passed (0.0 seconds)
+Test Case 'PurlBloomTests.testLongTextIsNotTruncated' started at 2026-12-19 22:09:51.889
+Test Case 'PurlBloomTests.testLongTextIsNotTruncated' passed (0.002 seconds)
+Test Case 'PurlBloomTests.testRepeatedStartAndPauseDoNotDoubleCount' started at 2026-12-19 22:09:51.892
+Test Case 'PurlBloomTests.testRepeatedStartAndPauseDoNotDoubleCount' passed (0.0 seconds)
+Test Case 'PurlBloomTests.testTimerSurvivesPersistenceAndExcludesPausedTime' started at 2026-12-19 22:09:51.892
+Test Case 'PurlBloomTests.testTimerSurvivesPersistenceAndExcludesPausedTime' passed (0.0 seconds)
+Test Suite 'PurlBloomTests' passed at 2026-12-19 22:09:51.892
+	 Executed 10 tests, with 0 failures (0 unexpected) in 0.004 (0.004) seconds
+Test Suite 'UpgradeTests' started at 2026-12-19 22:09:51.892
+Test Case 'UpgradeTests.testActivitySpansMidnightAndFiltersToOneProject' started at 2026-12-19 22:09:51.892
+Test Case 'UpgradeTests.testActivitySpansMidnightAndFiltersToOneProject' passed (0.003 seconds)
+Test Case 'UpgradeTests.testAdelaideDaylightSavingHours' started at 2026-12-19 22:09:51.895
+Test Case 'UpgradeTests.testAdelaideDaylightSavingHours' passed (0.001 seconds)
+Test Case 'UpgradeTests.testBettyYokeRestoresCurrentRowAndLiveInstruction' started at 2026-12-19 22:09:51.896
+Test Case 'UpgradeTests.testBettyYokeRestoresCurrentRowAndLiveInstruction' passed (0.001 seconds)
+Test Case 'UpgradeTests.testChartStartsAfterPlainRoundsAndEndsAtNextSectionOfWork' started at 2026-12-19 22:09:51.897
+Test Case 'UpgradeTests.testChartStartsAfterPlainRoundsAndEndsAtNextSectionOfWork' passed (0.001 seconds)
+Test Case 'UpgradeTests.testChartTracksMatchedCounterThroughRepeatAndUndo' started at 2026-12-19 22:09:51.898
+Test Case 'UpgradeTests.testChartTracksMatchedCounterThroughRepeatAndUndo' passed (0.0 seconds)
+Test Case 'UpgradeTests.testChartWithoutTextStillGetsSection' started at 2026-12-19 22:09:51.898
+Test Case 'UpgradeTests.testChartWithoutTextStillGetsSection' passed (0.0 seconds)
+Test Case 'UpgradeTests.testForgottenTimerCorrectionPreservesRowsAndEarlierHours' started at 2026-12-19 22:09:51.898
+Test Case 'UpgradeTests.testForgottenTimerCorrectionPreservesRowsAndEarlierHours' passed (0.0 seconds)
+Test Case 'UpgradeTests.testGuideCreatesMissingCounter' started at 2026-12-19 22:09:51.898
+Test Case 'UpgradeTests.testGuideCreatesMissingCounter' passed (0.0 seconds)
+Test Case 'UpgradeTests.testHorizontalMotifsDoNotMultiplyRows' started at 2026-12-19 22:09:51.899
+Test Case 'UpgradeTests.testHorizontalMotifsDoNotMultiplyRows' passed (0.0 seconds)
+Test Case 'UpgradeTests.testLinkedControlAndGuideUseOneRowEvent' started at 2026-12-19 22:09:51.899
+Test Case 'UpgradeTests.testLinkedControlAndGuideUseOneRowEvent' passed (0.001 seconds)
+Test Case 'UpgradeTests.testManualBindingSurvivesRenameAndReorder' started at 2026-12-19 22:09:51.900
+Test Case 'UpgradeTests.testManualBindingSurvivesRenameAndReorder' passed (0.0 seconds)
+Test Case 'UpgradeTests.testMultipleSizesRemainOpen' started at 2026-12-19 22:09:51.900
+Test Case 'UpgradeTests.testMultipleSizesRemainOpen' passed (0.0 seconds)
+Test Case 'UpgradeTests.testPatternInOrder' started at 2026-12-19 22:09:51.900
+Test Case 'UpgradeTests.testPatternInOrder' passed (0.001 seconds)
+Test Case 'UpgradeTests.testPhoneInstructionsAndCompletion' started at 2026-12-19 22:09:51.902
+Test Case 'UpgradeTests.testPhoneInstructionsAndCompletion' passed (0.001 seconds)
+Test Case 'UpgradeTests.testRowsFollowRepeatAndNeverDoubleCount' started at 2026-12-19 22:09:51.903
+Test Case 'UpgradeTests.testRowsFollowRepeatAndNeverDoubleCount' passed (0.001 seconds)
+Test Case 'UpgradeTests.testSameLineChartsAndCaptionPosition' started at 2026-12-19 22:09:51.904
+Test Case 'UpgradeTests.testSameLineChartsAndCaptionPosition' passed (0.001 seconds)
+Test Case 'UpgradeTests.testStackedChartsWithIdenticalWidthAndGapThatLooksLikeALine' started at 2026-12-19 22:09:51.904
+Test Case 'UpgradeTests.testStackedChartsWithIdenticalWidthAndGapThatLooksLikeALine' passed (0.057 seconds)
+Test Case 'UpgradeTests.testTwoDifferentChartsAndTintedCells' started at 2026-12-19 22:09:51.961
+Test Case 'UpgradeTests.testTwoDifferentChartsAndTintedCells' passed (0.12 seconds)
+Test Case 'UpgradeTests.testWrittenColourRuns' started at 2026-12-19 22:09:52.081
+Test Case 'UpgradeTests.testWrittenColourRuns' passed (0.0 seconds)
+Test Suite 'UpgradeTests' passed at 2026-12-19 22:09:52.082
+	 Executed 19 tests, with 0 failures (0 unexpected) in 0.19 (0.19) seconds
+Test Suite 'WorkspaceTests' started at 2026-12-19 22:09:52.082
+Test Case 'WorkspaceTests.testActiveSessionIncludedOnceInCurrentWeek' started at 2026-12-19 22:09:52.082
+Test Case 'WorkspaceTests.testActiveSessionIncludedOnceInCurrentWeek' passed (0.001 seconds)
+Test Case 'WorkspaceTests.testColourScanGroupsRepeatedCellsAndKeepsBottomFirst' started at 2026-12-19 22:09:52.082
+Test Case 'WorkspaceTests.testColourScanGroupsRepeatedCellsAndKeepsBottomFirst' passed (0.001 seconds)
+Test Case 'WorkspaceTests.testCounterSwitchKeepsOneProjectTimerAndOneSession' started at 2026-12-19 22:09:52.083
+Test Case 'WorkspaceTests.testCounterSwitchKeepsOneProjectTimerAndOneSession' passed (0.0 seconds)
+Test Case 'WorkspaceTests.testCropPreservesChosenPixelRegion' started at 2026-12-19 22:09:52.083
+Test Case 'WorkspaceTests.testCropPreservesChosenPixelRegion' passed (0.0 seconds)
+Test Case 'WorkspaceTests.testDSTWeekUsesCalendarBoundary' started at 2026-12-19 22:09:52.084
+Test Case 'WorkspaceTests.testDSTWeekUsesCalendarBoundary' passed (0.0 seconds)
+Test Case 'WorkspaceTests.testGridDetectorFindsTwentyRowsWithPageMargins' started at 2026-12-19 22:09:52.084
+Test Case 'WorkspaceTests.testGridDetectorFindsTwentyRowsWithPageMargins' passed (0.008 seconds)
+Test Case 'WorkspaceTests.testImagePatternIncludedInBackupEvenWithoutThumbnailField' started at 2026-12-19 22:09:52.092
+Test Case 'WorkspaceTests.testImagePatternIncludedInBackupEvenWithoutThumbnailField' passed (0.001 seconds)
+Test Case 'WorkspaceTests.testLibraryAndYarnRejectUnsafeOrInvalidData' started at 2026-12-19 22:09:52.093
+Test Case 'WorkspaceTests.testLibraryAndYarnRejectUnsafeOrInvalidData' passed (0.0 seconds)
+Test Case 'WorkspaceTests.testMigrationArchivesExistingPatternWithoutInventingPastSessions' started at 2026-12-19 22:09:52.093
+Test Case 'WorkspaceTests.testMigrationArchivesExistingPatternWithoutInventingPastSessions' passed (0.001 seconds)
+Test Case 'WorkspaceTests.testNoGridReturnsNilInsteadOfInventingDimensions' started at 2026-12-19 22:09:52.094
+Test Case 'WorkspaceTests.testNoGridReturnsNilInsteadOfInventingDimensions' passed (0.001 seconds)
+Test Case 'WorkspaceTests.testRemovedShelfEntryDoesNotReappearOnNextLaunch' started at 2026-12-19 22:09:52.095
+Test Case 'WorkspaceTests.testRemovedShelfEntryDoesNotReappearOnNextLaunch' passed (0.0 seconds)
+Test Case 'WorkspaceTests.testScanRejectsTinyOrMalformedImage' started at 2026-12-19 22:09:52.095
+Test Case 'WorkspaceTests.testScanRejectsTinyOrMalformedImage' passed (0.0 seconds)
+Test Case 'WorkspaceTests.testSymbolScanSeparatesOppositeDiagonalsAndBlanks' started at 2026-12-19 22:09:52.095
+Test Case 'WorkspaceTests.testSymbolScanSeparatesOppositeDiagonalsAndBlanks' passed (0.001 seconds)
+Test Case 'WorkspaceTests.testVersionThreeBackupRoundTripsLibraryAndStash' started at 2026-12-19 22:09:52.095
+Test Case 'WorkspaceTests.testVersionThreeBackupRoundTripsLibraryAndStash' passed (0.001 seconds)
+Test Case 'WorkspaceTests.testWeeklyRowsExcludeRepeatsAndRespectUndo' started at 2026-12-19 22:09:52.096
+Test Case 'WorkspaceTests.testWeeklyRowsExcludeRepeatsAndRespectUndo' passed (0.0 seconds)
+Test Case 'WorkspaceTests.testWeeklyTimeSplitsAcrossSundayMidnight' started at 2026-12-19 22:09:52.096
+Test Case 'WorkspaceTests.testWeeklyTimeSplitsAcrossSundayMidnight' passed (0.0 seconds)
+Test Suite 'WorkspaceTests' passed at 2026-12-19 22:09:52.097
+	 Executed 16 tests, with 0 failures (0 unexpected) in 0.015 (0.015) seconds
+Test Suite 'debug.xctest' passed at 2026-12-19 22:09:52.097
+	 Executed 70 tests, with 0 failures (0 unexpected) in 0.322 (0.322) seconds
+Test Suite 'All tests' passed at 2026-12-19 22:09:52.097
+	 Executed 70 tests, with 0 failures (0 unexpected) in 0.322 (0.322) seconds
+◇ Test run started.
+↳ Testing Library Version: 6.0.3 (18c42c19cac3faf)
+✔ Test run with 0 tests passed after 0.001 seconds.
+Test Suite 'All tests' started at 2026-12-19 22:10:18.475
+Test Suite 'release.xctest' started at 2026-12-19 22:10:18.476
+Test Suite 'CounterTapTests' started at 2026-12-19 22:10:18.476
+Test Case 'CounterTapTests.testElapsedLabelsAndClockMovingBackwards' started at 2026-12-19 22:10:18.476
+Test Case 'CounterTapTests.testElapsedLabelsAndClockMovingBackwards' passed (0.001 seconds)
+Test Case 'CounterTapTests.testOldCounterDecodesWithoutInventedTap' started at 2026-12-19 22:10:18.477
+Test Case 'CounterTapTests.testOldCounterDecodesWithoutInventedTap' passed (0.0 seconds)
+Test Case 'CounterTapTests.testTapRecordsEachCounterAndSurvivesSave' started at 2026-12-19 22:10:18.477
+Test Case 'CounterTapTests.testTapRecordsEachCounterAndSurvivesSave' passed (0.001 seconds)
+Test Suite 'CounterTapTests' passed at 2026-12-19 22:10:18.478
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.002 (0.002) seconds
+Test Suite 'FeedbackTests' started at 2026-12-19 22:10:18.478
+Test Case 'FeedbackTests.testBestStreakSurvivesGap' started at 2026-12-19 22:10:18.478
+Test Case 'FeedbackTests.testBestStreakSurvivesGap' passed (0.0 seconds)
+Test Case 'FeedbackTests.testChartValidationRejectsBrokenDimensionsCropAndSymbols' started at 2026-12-19 22:10:18.479
+Test Case 'FeedbackTests.testChartValidationRejectsBrokenDimensionsCropAndSymbols' passed (0.0 seconds)
+Test Case 'FeedbackTests.testCountTriggersPersistentReminderAndStreakTogether' started at 2026-12-19 22:10:18.479
+Test Case 'FeedbackTests.testCountTriggersPersistentReminderAndStreakTogether' passed (0.0 seconds)
+Test Case 'FeedbackTests.testDecreaseDoesNotTriggerNoteOrAddNewKnittingDay' started at 2026-12-19 22:10:18.479
+Test Case 'FeedbackTests.testDecreaseDoesNotTriggerNoteOrAddNewKnittingDay' passed (0.0 seconds)
+Test Case 'FeedbackTests.testDelayedTapCannotMutateRemovedCounter' started at 2026-12-19 22:10:18.479
+Test Case 'FeedbackTests.testDelayedTapCannotMutateRemovedCounter' passed (0.0 seconds)
+Test Case 'FeedbackTests.testFinishAndReopenProject' started at 2026-12-19 22:10:18.480
+Test Case 'FeedbackTests.testFinishAndReopenProject' passed (0.0 seconds)
+Test Case 'FeedbackTests.testFlatAndRoundDirections' started at 2026-12-19 22:10:18.480
+Test Case 'FeedbackTests.testFlatAndRoundDirections' passed (0.0 seconds)
+Test Case 'FeedbackTests.testHeadingsAreNotStandaloneSteps' started at 2026-12-19 22:10:18.480
+Test Case 'FeedbackTests.testHeadingsAreNotStandaloneSteps' passed (0.002 seconds)
+Test Case 'FeedbackTests.testInstructionsContinueAcrossPagesAndWrappedLines' started at 2026-12-19 22:10:18.482
+Test Case 'FeedbackTests.testInstructionsContinueAcrossPagesAndWrappedLines' passed (0.0 seconds)
+Test Case 'FeedbackTests.testMediaTraversalRejectedAndNewBackupRetainsPhotos' started at 2026-12-19 22:10:18.482
+Test Case 'FeedbackTests.testMediaTraversalRejectedAndNewBackupRetainsPhotos' passed (0.0 seconds)
+Test Case 'FeedbackTests.testMetadataDoesNotSwallowUnheadedInstructions' started at 2026-12-19 22:10:18.483
+Test Case 'FeedbackTests.testMetadataDoesNotSwallowUnheadedInstructions' passed (0.0 seconds)
+Test Case 'FeedbackTests.testNewFeaturesSurviveRoundTrip' started at 2026-12-19 22:10:18.483
+Test Case 'FeedbackTests.testNewFeaturesSurviveRoundTrip' passed (0.001 seconds)
+Test Case 'FeedbackTests.testNoHeadingOnlyTasksAreInvented' started at 2026-12-19 22:10:18.484
+Test Case 'FeedbackTests.testNoHeadingOnlyTasksAreInvented' passed (0.0 seconds)
+Test Case 'FeedbackTests.testNoStitchCellsSkippedAndUnknownCellsBlock' started at 2026-12-19 22:10:18.484
+Test Case 'FeedbackTests.testNoStitchCellsSkippedAndUnknownCellsBlock' passed (0.0 seconds)
+Test Case 'FeedbackTests.testNonRepeatingChartCompletesAndCanGoBack' started at 2026-12-19 22:10:18.484
+Test Case 'FeedbackTests.testNonRepeatingChartCompletesAndCanGoBack' passed (0.0 seconds)
+Test Case 'FeedbackTests.testOddLengthFlatRepeatsStillAlternateDirection' started at 2026-12-19 22:10:18.484
+Test Case 'FeedbackTests.testOddLengthFlatRepeatsStillAlternateDirection' passed (0.0 seconds)
+Test Case 'FeedbackTests.testOldBackupWithoutMediaLoads' started at 2026-12-19 22:10:18.485
+Test Case 'FeedbackTests.testOldBackupWithoutMediaLoads' passed (0.0 seconds)
+Test Case 'FeedbackTests.testRepeatingAndOnceOnlyReminders' started at 2026-12-19 22:10:18.485
+Test Case 'FeedbackTests.testRepeatingAndOnceOnlyReminders' passed (0.0 seconds)
+Test Case 'FeedbackTests.testStreakDeduplicatesActionsAndAllowsTodayNotYetKnitted' started at 2026-12-19 22:10:18.485
+Test Case 'FeedbackTests.testStreakDeduplicatesActionsAndAllowsTodayNotYetKnitted' passed (0.0 seconds)
+Test Case 'FeedbackTests.testTwentyRowChartRepeatsCorrectly' started at 2026-12-19 22:10:18.485
+Test Case 'FeedbackTests.testTwentyRowChartRepeatsCorrectly' passed (0.0 seconds)
+Test Case 'FeedbackTests.testVersionOneDataLoadsWithoutAnyNewFields' started at 2026-12-19 22:10:18.485
+Test Case 'FeedbackTests.testVersionOneDataLoadsWithoutAnyNewFields' passed (0.0 seconds)
+Test Case 'FeedbackTests.testWrongSideMeaningIsExplicit' started at 2026-12-19 22:10:18.485
+Test Case 'FeedbackTests.testWrongSideMeaningIsExplicit' passed (0.0 seconds)
+Test Suite 'FeedbackTests' passed at 2026-12-19 22:10:18.485
+	 Executed 22 tests, with 0 failures (0 unexpected) in 0.006 (0.006) seconds
+Test Suite 'PurlBloomTests' started at 2026-12-19 22:10:18.485
+Test Case 'PurlBloomTests.testBackupRoundTripPreservesGuideCompletionAndPDFBytes' started at 2026-12-19 22:10:18.485
+Test Case 'PurlBloomTests.testBackupRoundTripPreservesGuideCompletionAndPDFBytes' passed (0.0 seconds)
+Test Case 'PurlBloomTests.testBackupValidationRejectsTraversalAndFutureSchemas' started at 2026-12-19 22:10:18.486
+Test Case 'PurlBloomTests.testBackupValidationRejectsTraversalAndFutureSchemas' passed (0.0 seconds)
+Test Case 'PurlBloomTests.testBlankChartPageIsReportedAndNoInstructionsInvented' started at 2026-12-19 22:10:18.486
+Test Case 'PurlBloomTests.testBlankChartPageIsReportedAndNoInstructionsInvented' passed (0.0 seconds)
+Test Case 'PurlBloomTests.testClockChangeDoesNotProduceNegativeTime' started at 2026-12-19 22:10:18.486
+Test Case 'PurlBloomTests.testClockChangeDoesNotProduceNegativeTime' passed (0.0 seconds)
+Test Case 'PurlBloomTests.testCounterBoundsAndIndependence' started at 2026-12-19 22:10:18.486
+Test Case 'PurlBloomTests.testCounterBoundsAndIndependence' passed (0.0 seconds)
+Test Case 'PurlBloomTests.testCounterSelectionHandlesDeletionAndEmptyList' started at 2026-12-19 22:10:18.486
+Test Case 'PurlBloomTests.testCounterSelectionHandlesDeletionAndEmptyList' passed (0.0 seconds)
+Test Case 'PurlBloomTests.testGuidePreservesSizesRepeatsAndPageReferences' started at 2026-12-19 22:10:18.486
+Test Case 'PurlBloomTests.testGuidePreservesSizesRepeatsAndPageReferences' passed (0.0 seconds)
+Test Case 'PurlBloomTests.testLongTextIsNotTruncated' started at 2026-12-19 22:10:18.486
+Test Case 'PurlBloomTests.testLongTextIsNotTruncated' passed (0.002 seconds)
+Test Case 'PurlBloomTests.testRepeatedStartAndPauseDoNotDoubleCount' started at 2026-12-19 22:10:18.488
+Test Case 'PurlBloomTests.testRepeatedStartAndPauseDoNotDoubleCount' passed (0.0 seconds)
+Test Case 'PurlBloomTests.testTimerSurvivesPersistenceAndExcludesPausedTime' started at 2026-12-19 22:10:18.488
+Test Case 'PurlBloomTests.testTimerSurvivesPersistenceAndExcludesPausedTime' passed (0.0 seconds)
+Test Suite 'PurlBloomTests' passed at 2026-12-19 22:10:18.488
+	 Executed 10 tests, with 0 failures (0 unexpected) in 0.003 (0.003) seconds
+Test Suite 'UpgradeTests' started at 2026-12-19 22:10:18.488
+Test Case 'UpgradeTests.testActivitySpansMidnightAndFiltersToOneProject' started at 2026-12-19 22:10:18.488
+Test Case 'UpgradeTests.testActivitySpansMidnightAndFiltersToOneProject' passed (0.002 seconds)
+Test Case 'UpgradeTests.testAdelaideDaylightSavingHours' started at 2026-12-19 22:10:18.490
+Test Case 'UpgradeTests.testAdelaideDaylightSavingHours' passed (0.0 seconds)
+Test Case 'UpgradeTests.testBettyYokeRestoresCurrentRowAndLiveInstruction' started at 2026-12-19 22:10:18.491
+Test Case 'UpgradeTests.testBettyYokeRestoresCurrentRowAndLiveInstruction' passed (0.001 seconds)
+Test Case 'UpgradeTests.testChartStartsAfterPlainRoundsAndEndsAtNextSectionOfWork' started at 2026-12-19 22:10:18.491
+Test Case 'UpgradeTests.testChartStartsAfterPlainRoundsAndEndsAtNextSectionOfWork' passed (0.001 seconds)
+Test Case 'UpgradeTests.testChartTracksMatchedCounterThroughRepeatAndUndo' started at 2026-12-19 22:10:18.492
+Test Case 'UpgradeTests.testChartTracksMatchedCounterThroughRepeatAndUndo' passed (0.0 seconds)
+Test Case 'UpgradeTests.testChartWithoutTextStillGetsSection' started at 2026-12-19 22:10:18.492
+Test Case 'UpgradeTests.testChartWithoutTextStillGetsSection' passed (0.0 seconds)
+Test Case 'UpgradeTests.testForgottenTimerCorrectionPreservesRowsAndEarlierHours' started at 2026-12-19 22:10:18.492
+Test Case 'UpgradeTests.testForgottenTimerCorrectionPreservesRowsAndEarlierHours' passed (0.0 seconds)
+Test Case 'UpgradeTests.testGuideCreatesMissingCounter' started at 2026-12-19 22:10:18.492
+Test Case 'UpgradeTests.testGuideCreatesMissingCounter' passed (0.0 seconds)
+Test Case 'UpgradeTests.testHorizontalMotifsDoNotMultiplyRows' started at 2026-12-19 22:10:18.493
+Test Case 'UpgradeTests.testHorizontalMotifsDoNotMultiplyRows' passed (0.0 seconds)
+Test Case 'UpgradeTests.testLinkedControlAndGuideUseOneRowEvent' started at 2026-12-19 22:10:18.493
+Test Case 'UpgradeTests.testLinkedControlAndGuideUseOneRowEvent' passed (0.001 seconds)
+Test Case 'UpgradeTests.testManualBindingSurvivesRenameAndReorder' started at 2026-12-19 22:10:18.494
+Test Case 'UpgradeTests.testManualBindingSurvivesRenameAndReorder' passed (0.0 seconds)
+Test Case 'UpgradeTests.testMultipleSizesRemainOpen' started at 2026-12-19 22:10:18.494
+Test Case 'UpgradeTests.testMultipleSizesRemainOpen' passed (0.0 seconds)
+Test Case 'UpgradeTests.testPatternInOrder' started at 2026-12-19 22:10:18.494
+Test Case 'UpgradeTests.testPatternInOrder' passed (0.001 seconds)
+Test Case 'UpgradeTests.testPhoneInstructionsAndCompletion' started at 2026-12-19 22:10:18.495
+Test Case 'UpgradeTests.testPhoneInstructionsAndCompletion' passed (0.001 seconds)
+Test Case 'UpgradeTests.testRowsFollowRepeatAndNeverDoubleCount' started at 2026-12-19 22:10:18.496
+Test Case 'UpgradeTests.testRowsFollowRepeatAndNeverDoubleCount' passed (0.001 seconds)
+Test Case 'UpgradeTests.testSameLineChartsAndCaptionPosition' started at 2026-12-19 22:10:18.497
+Test Case 'UpgradeTests.testSameLineChartsAndCaptionPosition' passed (0.0 seconds)
+Test Case 'UpgradeTests.testStackedChartsWithIdenticalWidthAndGapThatLooksLikeALine' started at 2026-12-19 22:10:18.497
+Test Case 'UpgradeTests.testStackedChartsWithIdenticalWidthAndGapThatLooksLikeALine' passed (0.001 seconds)
+Test Case 'UpgradeTests.testTwoDifferentChartsAndTintedCells' started at 2026-12-19 22:10:18.498
+Test Case 'UpgradeTests.testTwoDifferentChartsAndTintedCells' passed (0.003 seconds)
+Test Case 'UpgradeTests.testWrittenColourRuns' started at 2026-12-19 22:10:18.501
+Test Case 'UpgradeTests.testWrittenColourRuns' passed (0.0 seconds)
+Test Suite 'UpgradeTests' passed at 2026-12-19 22:10:18.501
+	 Executed 19 tests, with 0 failures (0 unexpected) in 0.013 (0.013) seconds
+Test Suite 'WorkspaceTests' started at 2026-12-19 22:10:18.501
+Test Case 'WorkspaceTests.testActiveSessionIncludedOnceInCurrentWeek' started at 2026-12-19 22:10:18.502
+Test Case 'WorkspaceTests.testActiveSessionIncludedOnceInCurrentWeek' passed (0.0 seconds)
+Test Case 'WorkspaceTests.testColourScanGroupsRepeatedCellsAndKeepsBottomFirst' started at 2026-12-19 22:10:18.502
+Test Case 'WorkspaceTests.testColourScanGroupsRepeatedCellsAndKeepsBottomFirst' passed (0.0 seconds)
+Test Case 'WorkspaceTests.testCounterSwitchKeepsOneProjectTimerAndOneSession' started at 2026-12-19 22:10:18.502
+Test Case 'WorkspaceTests.testCounterSwitchKeepsOneProjectTimerAndOneSession' passed (0.0 seconds)
+Test Case 'WorkspaceTests.testCropPreservesChosenPixelRegion' started at 2026-12-19 22:10:18.502
+Test Case 'WorkspaceTests.testCropPreservesChosenPixelRegion' passed (0.0 seconds)
+Test Case 'WorkspaceTests.testDSTWeekUsesCalendarBoundary' started at 2026-12-19 22:10:18.502
+Test Case 'WorkspaceTests.testDSTWeekUsesCalendarBoundary' passed (0.0 seconds)
+Test Case 'WorkspaceTests.testGridDetectorFindsTwentyRowsWithPageMargins' started at 2026-12-19 22:10:18.503
+Test Case 'WorkspaceTests.testGridDetectorFindsTwentyRowsWithPageMargins' passed (0.0 seconds)
+Test Case 'WorkspaceTests.testImagePatternIncludedInBackupEvenWithoutThumbnailField' started at 2026-12-19 22:10:18.503
+Test Case 'WorkspaceTests.testImagePatternIncludedInBackupEvenWithoutThumbnailField' passed (0.0 seconds)
+Test Case 'WorkspaceTests.testLibraryAndYarnRejectUnsafeOrInvalidData' started at 2026-12-19 22:10:18.503
+Test Case 'WorkspaceTests.testLibraryAndYarnRejectUnsafeOrInvalidData' passed (0.0 seconds)
+Test Case 'WorkspaceTests.testMigrationArchivesExistingPatternWithoutInventingPastSessions' started at 2026-12-19 22:10:18.503
+Test Case 'WorkspaceTests.testMigrationArchivesExistingPatternWithoutInventingPastSessions' passed (0.0 seconds)
+Test Case 'WorkspaceTests.testNoGridReturnsNilInsteadOfInventingDimensions' started at 2026-12-19 22:10:18.504
+Test Case 'WorkspaceTests.testNoGridReturnsNilInsteadOfInventingDimensions' passed (0.0 seconds)
+Test Case 'WorkspaceTests.testRemovedShelfEntryDoesNotReappearOnNextLaunch' started at 2026-12-19 22:10:18.504
+Test Case 'WorkspaceTests.testRemovedShelfEntryDoesNotReappearOnNextLaunch' passed (0.0 seconds)
+Test Case 'WorkspaceTests.testScanRejectsTinyOrMalformedImage' started at 2026-12-19 22:10:18.504
+Test Case 'WorkspaceTests.testScanRejectsTinyOrMalformedImage' passed (0.0 seconds)
+Test Case 'WorkspaceTests.testSymbolScanSeparatesOppositeDiagonalsAndBlanks' started at 2026-12-19 22:10:18.504
+Test Case 'WorkspaceTests.testSymbolScanSeparatesOppositeDiagonalsAndBlanks' passed (0.0 seconds)
+Test Case 'WorkspaceTests.testVersionThreeBackupRoundTripsLibraryAndStash' started at 2026-12-19 22:10:18.504
+Test Case 'WorkspaceTests.testVersionThreeBackupRoundTripsLibraryAndStash' passed (0.0 seconds)
+Test Case 'WorkspaceTests.testWeeklyRowsExcludeRepeatsAndRespectUndo' started at 2026-12-19 22:10:18.504
+Test Case 'WorkspaceTests.testWeeklyRowsExcludeRepeatsAndRespectUndo' passed (0.0 seconds)
+Test Case 'WorkspaceTests.testWeeklyTimeSplitsAcrossSundayMidnight' started at 2026-12-19 22:10:18.505
+Test Case 'WorkspaceTests.testWeeklyTimeSplitsAcrossSundayMidnight' passed (0.0 seconds)
+Test Suite 'WorkspaceTests' passed at 2026-12-19 22:10:18.505
+	 Executed 16 tests, with 0 failures (0 unexpected) in 0.003 (0.003) seconds
+Test Suite 'release.xctest' passed at 2026-12-19 22:10:18.505
+	 Executed 70 tests, with 0 failures (0 unexpected) in 0.028 (0.028) seconds
+Test Suite 'All tests' passed at 2026-12-19 22:10:18.505
+	 Executed 70 tests, with 0 failures (0 unexpected) in 0.028 (0.028) seconds
+◇ Test run started.
+↳ Testing Library Version: 6.0.3 (18c42c19cac3faf)
+✔ Test run with 0 tests passed after 0.001 seconds.

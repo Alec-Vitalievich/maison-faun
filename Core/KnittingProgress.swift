@@ -1,0 +1,341 @@
+import Foundation
+
+struct CastOn: Codable, Equatable {
+    var count = 0
+    var target: Int?
+    mutating func add(_ delta: Int) {
+        guard (-10...10).contains(delta) else { return }
+        count = max(0, min(999_999, count + delta))
+    }
+    func validate() throws {
+        guard (0...999_999).contains(count), target.map({ (1...999_999).contains($0) }) ?? true else {
+            throw PurlError.message("Check the cast-on count and target.")
+        }
+    }
+}
+
+extension GuideStep {
+    func validateProgress() throws {
+        try castOn?.validate()
+        guard (0...999_999).contains(rowsWorked ?? 0), (1...999_999).contains(rowGoal ?? 1),
+            (1...999).contains(chartPasses ?? 1)
+        else { throw PurlError.message("Check the section progress.") }
+    }
+    func target(in charts: [KnittingChart]) -> Int? {
+        if let chart = charts.first(where: { $0.id == chartID }) { return chart.rows * (chartPasses ?? 1) }
+        return rowGoal
+    }
+    // One chart may appear in several sections. The picture and legend are
+    // shared, while each section keeps an independent position.
+    func displayChart(in charts: [KnittingChart]) -> KnittingChart? {
+        guard var chart = charts.first(where: { $0.id == chartID }) else { return nil }
+        let done = rowsWorked ?? 0
+        let goal = chart.rows * (chartPasses ?? 1)
+        let cursor = min(done, goal - 1)
+        chart.currentRow = 1 + cursor % chart.rows
+        chart.repeatNumber = 1 + cursor / chart.rows
+        chart.finished = done >= goal || isComplete
+        chart.currentStitch = 0
+        return chart
+    }
+}
+
+extension PatternGuide {
+    var active: GuideStep? {
+        steps.first { $0.id == activeStepID } ?? steps.first { !$0.isComplete } ?? steps.last
+    }
+    mutating func finish(_ id: UUID) {
+        guard let i = steps.firstIndex(where: { $0.id == id }) else { return }
+        steps[i].isComplete = true
+        activeStepID =
+            steps.dropFirst(i + 1).first(where: { !$0.isComplete })?.id ?? steps.first(where: { !$0.isComplete })?.id
+            ?? id
+    }
+}
+
+extension KnittingProject {
+    var rowCounter: RowCounter? {
+        counters.enumerated().first { $0.element.countsTowardStatistics ?? ($0.offset == 0) }?.element
+    }
+    // Dedicated counters represent the current row. A shared Rows counter
+    // remains a cumulative total across sections.
+    func dedicatedCounter(for step: GuideStep) -> RowCounter? {
+        guard step.castOn == nil else { return nil }
+        if let id = step.sectionCounterID, let c = counters.first(where: { $0.id == id }) { return c }
+        func key(_ value: String) -> String {
+            value.folding(
+                options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "en_US_POSIX")
+            )
+            .split(whereSeparator: { !$0.isLetter && !$0.isNumber }).joined(separator: " ")
+        }
+        let title = key(step.title)
+        guard !title.isEmpty else { return nil }
+        let matches = counters.filter { key($0.name) == title }
+        if matches.count == 1 { return matches.first }
+        return matches.first { $0.id == selectedCounterID }
+    }
+
+    var guideCounter: RowCounter? {
+        guard let step = pattern?.active, step.castOn == nil else { return nil }
+        if let match = dedicatedCounter(for: step) { return match }
+        let reserved = Set((pattern?.steps ?? []).compactMap { dedicatedCounter(for: $0)?.id })
+        return counters.enumerated().first {
+            !reserved.contains($0.element.id) && ($0.element.countsTowardStatistics ?? ($0.offset == 0))
+        }?.element
+    }
+
+    var guideRow: Int? {
+        guard let step = pattern?.active, step.castOn == nil else { return nil }
+        let limit = step.target(in: charts ?? []) ?? 999_999
+        return min(limit, (step.rowsWorked ?? 0) + 1)
+    }
+
+    var showingGuideCounter: Bool {
+        linkRowsToGuide != false && guideCounter != nil && selectedCounter?.id == guideCounter?.id
+    }
+
+    var displayCount: Int {
+        if showingGuideCounter, let row = guideRow { return row }
+        return selectedCounter?.value ?? 0
+    }
+
+    mutating func alignGuide(select: Bool) {
+        guard review?.completedAt == nil, linkRowsToGuide != false,
+            let step = pattern?.active, step.castOn == nil,
+            let i = pattern?.steps.firstIndex(where: { $0.id == step.id })
+        else { return }
+        if let match = dedicatedCounter(for: step), let c = counters.firstIndex(where: { $0.id == match.id }) {
+            pattern?.steps[i].sectionCounterID = match.id
+            let limit = step.target(in: charts ?? []) ?? 999_999
+            if !step.isComplete && (step.rowsWorked ?? 0) < limit {
+                if match.value > 0 {
+                    pattern?.steps[i].rowsWorked = min(match.value - 1, limit)
+                } else if (step.rowsWorked ?? 0) > 0 && match.lastTap == nil {
+                    counters[c].value = min(limit, (step.rowsWorked ?? 0) + 1)
+                } else {
+                    pattern?.steps[i].rowsWorked = 0
+                }
+            }
+        } else if counters.isEmpty {
+            counters.append(RowCounter(name: "Rows", countsTowardStatistics: true))
+        } else if guideCounter == nil {
+            counters.append(RowCounter(name: step.title.isEmpty ? "Rows" : step.title, countsTowardStatistics: true))
+            pattern?.steps[i].sectionCounterID = counters.last?.id
+            counters[counters.count - 1].value = min(999_999, (step.rowsWorked ?? 0) + 1)
+        }
+        if select { selectedCounterID = guideCounter?.id }
+    }
+
+    mutating func chooseCounter(_ id: UUID) {
+        selectedCounterID = id
+        guard linkRowsToGuide != false, guideCounter?.id != id,
+            let match = pattern?.steps.first(where: { !$0.isComplete && dedicatedCounter(for: $0)?.id == id })
+        else { return }
+        pattern?.activeStepID = match.id
+        alignGuide(select: true)
+    }
+
+    var lastUsed: Date {
+        let lastTap = counters.compactMap { $0.lastTap?.date }.max() ?? createdAt
+        return [createdAt, lastTap, recentUse, clock.startedAt, review?.completedAt].compactMap { $0 }.max()
+            ?? createdAt
+    }
+    var status: String {
+        if review?.completedAt != nil { return "Finished" }
+        if onHold == true && !clock.isRunning { return "On hold" }
+        return clock.isRunning ? "Knitting" : "In progress"
+    }
+    var completion: Double? {
+        if review?.completedAt != nil { return 1 }
+        if let guide = pattern, !guide.steps.isEmpty {
+            let fraction = guide.steps.reduce(0.0) { total, step in
+                if step.isComplete { return total + 1 }
+                if let cast = step.castOn, let target = cast.target {
+                    return total + min(1, Double(cast.count) / Double(target))
+                }
+                if let goal = step.target(in: charts ?? []) {
+                    return total + min(1, Double(step.rowsWorked ?? 0) / Double(goal))
+                }
+                return total
+            }
+            return fraction / Double(guide.steps.count)
+        }
+        if let c = rowCounter, let target = c.goal { return min(1, Double(c.value) / Double(target)) }
+        return nil
+    }
+}
+
+extension AppData {
+    /// The same command serves the project counter and the Live Activity.
+    /// Existing opt-outs keep their independent counter controls.
+    mutating func countFromControl(projectID: UUID, counterID: UUID, delta: Int, now: Date = Date()) throws {
+        if let index = projects.firstIndex(where: { $0.id == projectID }) {
+            projects[index].alignGuide(select: false)
+        }
+        if let p = projects.first(where: { $0.id == projectID }), p.linkRowsToGuide != false,
+            p.guideCounter?.id == counterID, let step = p.pattern?.active
+        {
+            guard step.castOn == nil else {
+                throw PurlError.message(
+                    "Use the cast-on tracker for stitches. Your row counter is linked to the guide.")
+            }
+            if delta > 0 && (step.isComplete || (step.rowsWorked ?? 0) >= (step.target(in: p.charts ?? []) ?? 999_999))
+            {
+                throw PurlError.message("This section is complete. Choose the next section in the guide.")
+            }
+            try workRow(projectID: projectID, stepID: step.id, delta: delta, at: now)
+        } else {
+            try applyCounterChange(projectID: projectID, counterID: counterID, delta: delta, now: now)
+        }
+    }
+
+    mutating func workRow(projectID: UUID, stepID: UUID, delta: Int, at now: Date = Date()) throws {
+        guard let p = projects.firstIndex(where: { $0.id == projectID }),
+            projects[p].pattern?.active?.id == stepID
+        else {
+            throw PurlError.message("The section changed. Check the current row.")
+        }
+        projects[p].alignGuide(select: true)
+        guard [-1, 1].contains(delta),
+            var guide = projects[p].pattern, let i = guide.steps.firstIndex(where: { $0.id == stepID }),
+            guide.steps[i].castOn == nil
+        else { throw PurlError.message("Choose a knitting section first.") }
+        try projects[p].requireActive()
+        var step = guide.steps[i]
+        let next = (step.rowsWorked ?? 0) + delta
+        guard
+            next >= 0
+                && (delta < 0 || (!step.isComplete && next <= (step.target(in: projects[p].charts ?? []) ?? 999_999)))
+        else { return }
+        if projects[p].linkRowsToGuide != false, let counter = projects[p].guideCounter {
+            let dedicated = step.sectionCounterID == counter.id
+            let limit = step.target(in: projects[p].charts ?? []) ?? 999_999
+            if dedicated, let c = projects[p].counters.firstIndex(where: { $0.id == counter.id }) {
+                // Completing the final row must not display a nonexistent row.
+                let old = min(limit, (step.rowsWorked ?? 0) + 1)
+                let new = min(limit, next + 1)
+                projects[p].counters[c].value = old
+                if old != new {
+                    try applyCounterChange(projectID: projectID, counterID: counter.id, delta: delta, now: now)
+                } else {
+                    projects[p].counters[c].lastTap = CounterTap(date: now, delta: delta)
+                    if delta > 0 { recordKnitting(at: now) }
+                }
+                if old == new || !(counter.countsTowardStatistics ?? (c == 0)) {
+                    logRows(projectID: projectID, sourceID: counter.id, delta: delta, at: now)
+                }
+            } else {
+                if delta > 0 && counter.value == 999_999 {
+                    throw PurlError.message("The row counter has reached its limit.")
+                }
+                try applyCounterChange(projectID: projectID, counterID: counter.id, delta: delta, now: now)
+            }
+        } else {
+            logRows(projectID: projectID, sourceID: stepID, delta: delta, at: now)
+            if delta > 0 { recordKnitting(at: now) }
+        }
+        step.rowsWorked = next
+        step.lastWorkedAt = now
+        step.isComplete = false
+        guide.steps[i] = step
+        guide.activeStepID = stepID
+        projects[p].pattern = guide
+        projects[p].recentUse = now
+    }
+
+    func latestSession(for id: UUID? = nil) -> KnittingSession? {
+        (sessions ?? []).filter { id == nil || $0.projectID == id }.max { $0.end < $1.end }
+    }
+
+    /// Only the difference is applied. Preserve pre-history hours, manual
+    /// adjustments, counter events and a currently running session.
+    mutating func correct(_ original: KnittingSession, replacement: KnittingSession?, now: Date = Date()) throws {
+        guard let i = sessions?.firstIndex(where: { $0.id == original.id }), sessions?[i] == original else {
+            throw PurlError.message("This session has changed. Open it again before editing.")
+        }
+        if let replacement {
+            guard replacement.projectID == original.projectID, replacement.id == original.id,
+                replacement.end > replacement.start, replacement.end <= now
+            else {
+                throw PurlError.message("Choose a valid start and end in the past.")
+            }
+            let intersects = (sessions ?? []).contains {
+                $0.id != original.id && $0.start < replacement.end && $0.end > replacement.start
+            }
+            guard !intersects && !projects.contains(where: { ($0.clock.startedAt ?? .distantFuture) < replacement.end })
+            else {
+                throw PurlError.message("This overlaps another session. Adjust the start or end time.")
+            }
+        }
+        let difference = (replacement?.duration ?? 0) - original.duration
+        if let p = projects.firstIndex(where: { $0.id == original.projectID }) {
+            projects[p].clock.accumulated = max(0, projects[p].clock.accumulated + difference)
+        }
+        if let replacement { sessions?[i] = replacement } else { sessions?.remove(at: i) }
+    }
+}
+
+extension KnittingSession {
+    var duration: TimeInterval { max(0, end.timeIntervalSince(start)) }
+}
+
+extension KnittingProject {
+    func requireActive() throws {
+        if review?.completedAt != nil {
+            throw PurlError.message(
+                "This project is finished. Hold its card and choose Move to In Progress to keep knitting.")
+        }
+    }
+
+    var sectionAtEnd: Bool {
+        guard let step = pattern?.active else { return false }
+        return step.isComplete || (step.rowsWorked ?? 0) >= (step.target(in: charts ?? []) ?? 999_999)
+    }
+
+    var currentInstruction: String? {
+        guard let step = pattern?.active else { return nil }
+        if sectionAtEnd { return "Section complete · Choose the next section" }
+        let chart = step.displayChart(in: charts ?? [])
+        let row = chart?.currentRow ?? guideRow ?? 1
+        let text = step.instruction.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let line = PatternPlan.rowText(text, row: row) { return line }
+        if let written = chart?.writtenRow { return written }
+        if text.range(of: #"(?im)^\s*(row|round|rnd)s?\.?\s*\d"#, options: .regularExpression) != nil {
+            return "Check full instructions for row \(row)"
+        }
+        if text.isEmpty { return chart == nil ? nil : "Open chart for row \(row)" }
+        return text
+    }
+
+    var liveRow: String? {
+        guard showingGuideCounter, let row = guideRow else { return nil }
+        if sectionAtEnd { return "Section complete · Open guide to continue" }
+        let line = currentInstruction ?? "Check guide"
+        let message = "Row \(row) · " + line.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        return message.count > 160 ? String(message.prefix(159)) + "…" : message
+    }
+}
+
+extension KnittingChart {
+    var writtenRow: String? {
+        guard detectionReviewed != false else { return nil }
+        var runs: [(String, Int)] = []
+        for column in activeColumns {
+            guard let s = symbol(row: currentRow, column: column) else { return nil }
+            let word = (rightSide ? s.instruction : s.wrongSideInstruction).trimmingCharacters(
+                in: .whitespacesAndNewlines)
+            guard !word.isEmpty else { return nil }
+            if runs.last?.0 == word { runs[runs.count - 1].1 += 1 } else { runs.append((word, 1)) }
+        }
+        guard !runs.isEmpty else { return nil }
+        return runs.map { word, count in
+            for (verb, short) in [("Knit 1", "K"), ("Purl 1", "P")] {
+                if word == verb { return short + String(count) }
+                if word.hasPrefix(verb + " with colour ") {
+                    return String(word.dropFirst((verb + " with colour ").count)) + " " + short + String(count)
+                }
+            }
+            return count == 1 ? word : "\(word) ×\(count)"
+        }.joined(separator: ", ")
+    }
+}

@@ -1,0 +1,349 @@
+import SwiftUI
+import UserNotifications
+
+@MainActor
+struct HomeView: View {
+    @EnvironmentObject private var store: AppStore
+    @State private var settings = false
+    @State private var adding = false
+    @State private var importing = false
+    @State private var showProject = false
+    @State private var created: UUID?
+    @State private var appearance: KnittingProject?
+    private var current: KnittingProject? {
+        store.data.projects.first { $0.clock.isRunning }
+            ?? store.data.projects.filter { $0.review?.completedAt == nil && $0.onHold != true }.max {
+                $0.lastUsed < $1.lastUsed
+            }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                garden
+                if let project = current {
+                    currentCard(project)
+                } else {
+                    VStack(spacing: 12) {
+                        Text("What shall we knit?").font(.custom("Ballet28pt-Regular", size: 32, relativeTo: .title2))
+                        Button {
+                            newScan()
+                        } label: {
+                            Label("Start with a pattern", systemImage: "doc.viewfinder").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(PurlPrimaryButtonStyle())
+                        Button("Create a blank project") { adding = true }.font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline))
+                    }.padding(.vertical, 8)
+                }
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    let week = ActivityReport(data: store.data, period: .week, date: context.date, now: context.date)
+                    VStack(alignment: .leading, spacing: 10) {
+                        NavigationLink {
+                            ActivityView()
+                        } label: {
+                            HStack {
+                                Text("This week").font(.custom("Ballet28pt-Regular", size: 32, relativeTo: .title2))
+                                Spacer()
+                                Text("Progress").font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
+                                Image(systemName: "chevron.right").font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+                            }
+                        }.buttonStyle(.plain)
+                        NavigationLink {
+                            ActivityView()
+                        } label: {
+                            PurlCard {
+                                VStack(spacing: 15) {
+                                    HStack(spacing: 16) {
+                                        VStack(alignment: .leading, spacing: 5) {
+                                            Text(week.duration).font(.system(.title, design: .rounded, weight: .bold))
+                                                .lineLimit(1).minimumScaleFactor(0.65)
+                                            Text("\(week.rows) rows  ·  \(week.projects) projects").font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+                                                .foregroundStyle(.secondary)
+                                        }
+                                        Spacer()
+                                        HStack(alignment: .bottom, spacing: 6) {
+                                            ForEach(week.buckets) { bin in
+                                                Capsule().fill(
+                                                    Calendar.current.isDateInToday(bin.start)
+                                                        ? PurlTheme.thread : PurlTheme.babyPink
+                                                )
+                                                .frame(
+                                                    width: 10,
+                                                    height: 5 + 44
+                                                        * CGFloat(bin.seconds / max(1, week.best?.seconds ?? 0)))
+                                            }
+                                        }.frame(height: 50, alignment: .bottom)
+                                    }
+                                    Divider()
+                                    HeartWeek(week: week, date: context.date)
+                                }
+                            }
+                        }.buttonStyle(.plain)
+                        let t = KnittingStreak.totals(days: store.data.knittingDays ?? [], now: context.date)
+                        HStack {
+                            Label("\(t.current)-day streak", systemImage: "heart.fill")
+                            Spacer()
+                            if (store.data.knittingDays ?? []).contains(KnittingStreak.dayKey(context.date)) {
+                                Text("Best  ·  \(t.best) days")
+                            } else {
+                                Button("I knitted today") { store.report { try store.markKnittedToday() } }
+                            }
+                        }.font(.custom("Gaegu-Bold", size: 16, relativeTo: .footnote)).padding(.horizontal, 6)
+                    }
+                }
+                HStack(spacing: 10) {
+                    Button {
+                        newScan()
+                    } label: {
+                        tool("doc.viewfinder", "Scan pattern")
+                    }
+                    if let p = current {
+                        NavigationLink {
+                            CastOnView(projectID: p.id)
+                        } label: {
+                            tool("plus.circle", "Cast on")
+                        }
+                        NavigationLink(value: p.id) { tool("number", "Counters") }
+                    } else {
+                        Button {
+                            adding = true
+                        } label: {
+                            tool("plus", "New project")
+                        }
+                    }
+                }.buttonStyle(.plain)
+                if let last = store.data.latestSession() {
+                    NavigationLink {
+                        SessionHistoryView()
+                    } label: {
+                        SessionLabel(session: last, name: store.project(last.projectID)?.name)
+                    }.buttonStyle(.plain)
+                }
+            }.padding(.horizontal, 18).padding(.bottom, 28).padding(.top, 12)
+        }
+        .foregroundStyle(PurlTheme.ink)
+        .background(PurlTheme.background)
+        .toolbar(.hidden, for: .navigationBar)
+        .sheet(isPresented: $settings) { PreferencesView() }
+        .sheet(item: $appearance) { ProjectAppearanceView(projectID: $0.id) }
+        .sheet(isPresented: $adding) { NewProjectView() }
+        .sheet(isPresented: $importing, onDismiss: { if created != nil { showProject = true } }) {
+            PatternSetup(projectID: nil) { created = $0 }
+        }
+        .navigationDestination(isPresented: $showProject) { if let created { ProjectView(projectID: created) } }
+    }
+
+    private func newScan() {
+        created = nil
+        importing = true
+    }
+    private var garden: some View {
+        VStack(spacing: 12) {
+            HStack {
+                Text("Atelier de Maison Faun").font(.custom("Ballet28pt-Regular", size: 36, relativeTo: .largeTitle)).lineLimit(1).minimumScaleFactor(0.65)
+                Ribbon().stroke(PurlTheme.thread, style: StrokeStyle(lineWidth: 1.4, lineCap: .round)).frame(
+                    width: 24, height: 16
+                ).rotationEffect(.degrees(9))
+                Spacer()
+                Button {
+                    adding = true
+                } label: {
+                    Image(systemName: "plus").frame(width: 42, height: 42).background(PurlTheme.blush, in: Circle())
+                }
+                .accessibilityLabel("New project")
+                Button {
+                    settings = true
+                } label: {
+                    Image(systemName: "gearshape").frame(width: 42, height: 42).background(
+                        PurlTheme.blush, in: Circle())
+                }
+                .accessibilityLabel("Settings")
+            }
+            Image("Garden").resizable().scaledToFit()
+                .clipShape(RoundedRectangle(cornerRadius: 23))
+            HStack(spacing: 12) {
+                FawnArt().frame(width: 82, height: 82)
+                    TimelineView(.periodic(from: .now, by: 300)) { context in
+                        let hour = Calendar.current.component(.hour, from: context.date)
+                        Text(
+                            "Good \(hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"), \(store.data.preferences?.name ?? "Jan")"
+                        )
+                        .font(.custom("Ballet28pt-Regular", size: 32, relativeTo: .headline))
+                        .foregroundStyle(Color(chartHex: "633346")).lineLimit(2).minimumScaleFactor(0.78)
+                    }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+    private func currentCard(_ project: KnittingProject) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 7) {
+                    Text(project.clock.isRunning ? "TIMER RUNNING" : "ON MY NEEDLES").tracking(1.3).font(
+                        .caption2.bold())
+                    Text(project.name).font(.custom("Ballet28pt-Regular", size: 32, relativeTo: .title2)).lineLimit(2)
+                    if let step = project.pattern?.active {
+                        Text(
+                            step.title
+                                + (step.castOn == nil
+                                    ? "  ·  Row \(project.guideRow ?? 1)" : "  ·  \(step.castOn?.count ?? 0) sts")
+                        ).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)).lineLimit(2)
+                    } else {
+                        Text(
+                            "\(project.rowCounter?.value ?? 0) rows  ·  \(ActivityReport.duration(project.clock.elapsed()))"
+                        ).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
+                    }
+                }
+                Spacer(minLength: 0)
+                Button {
+                    appearance = project
+                } label: {
+                    Group {
+                        if let file = project.coverFilename {
+                            SavedPhoto(filename: file, framing: project.framing)
+                        } else {
+                            ProjectIconView(icon: project.icon ?? .sweater).padding(17).background(PurlTheme.blush)
+                        }
+                    }.frame(width: 90, height: 90).clipShape(RoundedRectangle(cornerRadius: 18))
+                        .overlay(alignment: .bottomTrailing) {
+                            Image(systemName: "camera.fill").font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).padding(7).background(
+                                PurlTheme.blush, in: Circle()
+                            ).offset(x: 3, y: 3)
+                        }
+                }.accessibilityLabel("Change project photo")
+            }
+            if let fraction = project.completion {
+                HStack {
+                    ProgressView(value: fraction).tint(PurlTheme.thread)
+                    Text(fraction, format: .percent.precision(.fractionLength(0))).font(.custom("Gaegu-Bold", size: 15, relativeTo: .caption))
+                        .monospacedDigit()
+                }
+            }
+            NavigationLink {
+                ProjectView(projectID: project.id)
+            } label: {
+                Label("Continue knitting", systemImage: "play.fill").font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline)).frame(maxWidth: .infinity).padding(
+                    .vertical, 13
+                )
+                .foregroundStyle(Color(chartHex: "FFF9FB")).background(Color(chartHex: "87445D"), in: Capsule())
+            }.buttonStyle(.plain)
+        }.padding(20).background(PurlTheme.babyPink.opacity(0.42), in: RoundedRectangle(cornerRadius: 24))
+            .overlay(
+                RoundedRectangle(cornerRadius: 20).inset(by: 6).stroke(
+                    PurlTheme.thread.opacity(0.47), style: StrokeStyle(lineWidth: 1, dash: [3, 4])))
+    }
+    private func tool(_ symbol: String, _ name: String) -> some View {
+        VStack(spacing: 9) {
+            Image(systemName: symbol).font(.custom("Gaegu-Regular", size: 24, relativeTo: .title3)).foregroundStyle(PurlTheme.thread)
+            Text(name).font(.custom("Gaegu-Bold", size: 16, relativeTo: .footnote)).lineLimit(1).minimumScaleFactor(0.8)
+        }.frame(maxWidth: .infinity, minHeight: 81).background(PurlTheme.blush, in: RoundedRectangle(cornerRadius: 17))
+    }
+}
+
+@MainActor
+struct HeartWeek: View {
+    @EnvironmentObject private var store: AppStore
+    let week: ActivityReport
+    let date: Date
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(week.buckets) { item in
+                let worked = (store.data.knittingDays ?? []).contains(KnittingStreak.dayKey(item.start))
+                VStack(spacing: 3) {
+                    Text(item.start, format: .dateTime.weekday(.narrow)).font(.custom("Gaegu-Bold", size: 14, relativeTo: .caption2))
+                    ZStack {
+                        Image(systemName: worked ? "heart.fill" : "heart").font(.system(size: 28))
+                            .foregroundStyle(worked ? PurlTheme.babyPink : PurlTheme.thread.opacity(0.22))
+                        Text(item.start, format: .dateTime.day()).font(.custom("Gaegu-Bold", size: 14, relativeTo: .caption2)).offset(y: -1)
+                            .foregroundStyle(worked ? Color(chartHex: "592B40") : PurlTheme.ink)
+                    }.frame(height: 32)
+                }.frame(maxWidth: .infinity).accessibilityElement(children: .combine)
+                    .accessibilityValue(worked ? "Knitted" : "No knitting logged")
+            }
+        }
+    }
+}
+@MainActor
+private struct PreferencesView: View {
+    @EnvironmentObject private var store: AppStore
+    @Environment(\.dismiss) private var dismiss
+    @State private var name = "Jan"
+    @State private var sunday = false
+    @State private var simple = false
+    @State private var saving = false
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Make yourself at home") { TextField("Your name", text: $name) }
+                Section {
+                    Toggle("Sunday summary reminder", isOn: $sunday)
+                    Text(
+                        "An optional reminder each Sunday at 7 pm invites you to open Progress. The current totals are calculated when you open the app."
+                    ).font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).foregroundStyle(.secondary)
+                }
+                Section("Lock Screen compatibility") {
+                    Toggle("Simple Lock Screen timer", isOn: $simple)
+                    Text(
+                        "If a running timer still prevents the card from appearing on your iOS version, enable this and restart the controls. The timer keeps counting; its Lock Screen number refreshes when you tap a control or return to the app."
+                    ).font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).foregroundStyle(.secondary)
+                }
+            }.navigationTitle("Settings").toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(saving ? "Saving…" : "Save") { save() }.disabled(
+                        saving || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }.onAppear {
+                let prefs = store.data.preferences ?? UserPreferences()
+                name = prefs.name
+                sunday = prefs.sundayReminder
+                simple = prefs.simpleLockScreenTimer
+            }
+        }
+    }
+    private func save() {
+        saving = true
+        Task { @MainActor in
+            defer { saving = false }
+            do {
+                try await WeeklyReminder.configure(enabled: sunday)
+                try store.changeData {
+                    $0.preferences = UserPreferences(
+                        name: String(name.prefix(60)), sundayReminder: sunday, simpleLockScreenTimer: simple)
+                }
+                dismiss()
+            } catch { store.errorMessage = error.localizedDescription }
+        }
+    }
+}
+
+enum WeeklyReminder {
+    static func reconcile(enabled: Bool) async {
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        if !enabled || settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional {
+            try? await configure(enabled: enabled)
+        }
+    }
+    static func configure(enabled: Bool) async throws {
+        let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: ["purlbloom.sunday"])
+        guard enabled else { return }
+        guard try await center.requestAuthorization(options: [.alert, .sound]) else {
+            throw PurlError.message(
+                "Notifications are disabled. You can still read Progress anytime, or enable notifications in iPhone Settings."
+            )
+        }
+        let content = UNMutableNotificationContent()
+        content.title = "Your knitting week"
+        content.body = "Open Maison Faun → Progress for your hours, rows and weekly comparison."
+        content.sound = .default
+        var components = DateComponents()
+        components.weekday = 1
+        components.hour = 19
+        components.minute = 0
+        try await center.add(
+            UNNotificationRequest(
+                identifier: "purlbloom.sunday", content: content,
+                trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: true)))
+    }
+}

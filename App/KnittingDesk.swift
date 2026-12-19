@@ -1,0 +1,424 @@
+import SwiftUI
+
+@MainActor
+struct KnittingDesk: View {
+    @EnvironmentObject private var store: AppStore
+    let projectID: UUID
+    @State private var pdfPage: Int?
+    @State private var edit: GuideStep?
+    @State private var full = false
+    @State private var sections = false
+    @State private var warn = false
+    @State private var session: KnittingSession?
+    @State private var notes = false
+
+    private var project: KnittingProject? { store.project(projectID) }
+    private var charts: [KnittingChart] { project?.charts ?? [] }
+    private var active: GuideStep? { project?.pattern?.active }
+    var body: some View {
+        Group {
+            if let p = project, let guide = p.pattern, let step = guide.active {
+                VStack(alignment: .leading, spacing: 14) {
+                    header(guide, p, step)
+                    if let cast = step.castOn {
+                        if !step.instruction.isEmpty { wording(step.instruction) }
+                        CastOnCard(value: cast) { next in
+                            change(step.id) {
+                                $0.castOn = next
+                                $0.lastWorkedAt = Date()
+                            }
+                        }.disabled(p.review?.completedAt != nil)
+                    } else if let c = step.displayChart(in: charts) {
+                        chartArea(step, c)
+                    } else {
+                        if step.chartID != nil {
+                            Label("Chart unavailable · Check Edit section", systemImage: "exclamationmark.triangle")
+                        }
+                        wording(p.currentInstruction ?? "Open Edit section to add instructions.")
+                    }
+                    if step.castOn == nil { rowPanel(p, step) }
+                    if step.castOn != nil || step.isComplete || p.sectionAtEnd {
+                        Button(
+                            step.isComplete
+                                ? "Choose section" : (guide.steps.last?.id == step.id ? "Finish guide" : "Next section")
+                        ) {
+                            if step.isComplete { sections = true } else { tryFinish(step) }
+                        }.buttonStyle(PurlPrimaryButtonStyle()).disabled(p.review?.completedAt != nil)
+                    }
+                    deskTools(p, step)
+                    if !step.instruction.isEmpty && step.castOn == nil {
+                        DisclosureGroup("Full instructions") {
+                            Text(step.instruction).padding(.top, 8).textSelection(.enabled)
+                        }
+                    }
+                    if let tap = step.lastWorkedAt {
+                        HStack(spacing: 4) {
+                            Text("Last tapped")
+                            Text(tap, style: .relative)
+                            Text("ago")
+                        }.font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                    }
+                    if let last = store.data.latestSession(for: projectID) {
+                        Button {
+                            session = last
+                        } label: {
+                            SessionLabel(session: last)
+                        }.buttonStyle(.plain)
+                    }
+                    if !p.notes.isEmpty { DisclosureGroup("Project notes") { Text(p.notes).padding(.top, 8) } }
+                    Button("Edit section", systemImage: "pencil") { edit = step }
+                }.id(step.id)
+            }
+        }
+        .sheet(isPresented: Binding(get: { pdfPage != nil }, set: { if !$0 { pdfPage = nil } })) {
+            if let guide = project?.pattern {
+                PDFSheet(url: AppStore.patternsDirectory.appendingPathComponent(guide.filename), page: pdfPage ?? 1)
+            }
+        }
+        .sheet(isPresented: $sections) { sectionList }
+        .sheet(isPresented: $notes) {
+            if let c = project?.guideCounter {
+                NavigationStack {
+                    RowNotesView(projectID: projectID, counterID: c.id)
+                        .toolbar {
+                            ToolbarItem(placement: .cancellationAction) { Button("Close") { notes = false } }
+                        }
+                }
+            }
+        }
+        .sheet(item: $edit) { step in
+            SectionEditor(original: step, charts: charts, pageCount: project?.pattern?.pages.count ?? 1) {
+                revised in change(step.id) { $0 = revised }
+            }
+        }
+        .sheet(item: $session) { SessionEditor(original: $0) }
+        .fullScreenCover(isPresented: $full) {
+            if let step = active, let c = step.displayChart(in: charts), let guide = project?.pattern {
+                VStack(spacing: 8) {
+                    HStack {
+                        Button("Done") { full = false }
+                        Spacer()
+                        Text(
+                            c.finished
+                                ? "Complete" : "Row \(c.currentRow) / \(c.rows)  ·  \(c.rightToLeft ? "←" : "→")"
+                        ).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
+                    }.padding(.horizontal)
+                    GeometryReader { geo in
+                        ChartWindow(chart: c, height: geo.size.height).frame(maxHeight: .infinity).id(c.id)
+                    }
+                    controls(step, guide: guide, expanded: true)
+                }.background(PurlTheme.background)
+            }
+        }
+        .confirmationDialog(
+            "Finish this section before reaching the target?", isPresented: $warn, titleVisibility: .visible
+        ) {
+            Button("Finish section") { if let step = active { finish(step) } }
+        }
+    }
+
+    private func header(_ guide: PatternGuide, _ p: KnittingProject, _ step: GuideStep) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Button {
+                    sections = true
+                } label: {
+                    Label(
+                        "Section \((guide.steps.firstIndex(where:{$0.id == step.id}) ?? 0)+1) of \(guide.steps.count)",
+                        systemImage: "list.bullet")
+                }.font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline))
+                Spacer()
+                TimerPill(project: p).disabled(p.review?.completedAt != nil)
+            }
+            HStack {
+                Text(step.title).font(.custom("Ballet28pt-Regular", size: 36, relativeTo: .title)).foregroundStyle(
+                    PurlTheme.ink)
+                Spacer()
+                ThreadSketch().frame(width: 98, height: 42).accessibilityHidden(true)
+            }
+            if !guide.sizeNote.isEmpty {
+                Text(guide.sizeNote).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)).foregroundStyle(
+                    .secondary)
+            }
+            ProgressView(value: p.completion ?? 0).tint(PurlTheme.thread)
+            if step.isComplete {
+                HStack {
+                    Label("Section done", systemImage: "checkmark.seal.fill").foregroundStyle(PurlTheme.sage)
+                    Spacer()
+                    Button("Reopen") { change(step.id) { $0.isComplete = false } }
+                }
+            }
+        }
+    }
+
+    private func chartArea(_ step: GuideStep, _ c: KnittingChart) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if c.name != step.title { Text(c.name).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline)) }
+            HStack {
+                Text(
+                    c.finished
+                        ? "Chart complete" : "\(c.direction == .round ? "Round" : "Row") \(c.currentRow) of \(c.rows)"
+                )
+                .font(.custom("Gaegu-Bold", size: 27, relativeTo: .title2)).fontDesign(.rounded)
+                Spacer()
+                Button {
+                    full = true
+                } label: {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right").frame(width: 42, height: 42)
+                }
+                .accessibilityLabel("Full screen chart")
+            }
+            HStack {
+                Text(c.rightToLeft ? "← Right to left" : "Left to right →")
+                Spacer()
+                Text("Repeat \(c.repeatNumber) of \(step.chartPasses ?? 1)")
+            }.font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline))
+            ChartWindow(chart: c).id(c.id)
+            Text("Rose marks your row. Sage shows completed rows. Pinch to zoom or double-tap to reset.").font(
+                .custom("Gaegu-Regular", size: 15, relativeTo: .caption)
+            )
+            .foregroundStyle(.secondary)
+        }
+    }
+
+    private func rowPanel(_ p: KnittingProject, _ step: GuideStep) -> some View {
+        VStack(spacing: 6) {
+            HStack {
+                Text(p.sectionAtEnd ? "Section complete" : "Current row")
+                    .font(.custom("Gaegu-Bold", size: 19, relativeTo: .headline))
+                Spacer()
+                Menu {
+                    ForEach(p.counters) { counter in
+                        Button {
+                            store.report {
+                                try store.changeProject(projectID) { project in
+                                    guard let i = project.pattern?.steps.firstIndex(where: { $0.id == step.id }) else {
+                                        return
+                                    }
+                                    project.pattern?.steps[i].sectionCounterID = counter.id
+                                    project.linkRowsToGuide = true
+                                    project.alignGuide(select: true)
+                                }
+                            }
+                        } label: {
+                            Label(
+                                "\(counter.name) · \(counter.value)",
+                                systemImage: step.sectionCounterID == counter.id ? "checkmark" : "number")
+                        }
+                    }
+                } label: {
+                    Label(
+                        p.linkRowsToGuide == false ? "Link counter" : (p.guideCounter?.name ?? "Counter"),
+                        systemImage: "link"
+                    )
+                    .font(.custom("Gaegu-Bold", size: 18)).lineLimit(1)
+                }.disabled(p.review?.completedAt != nil)
+            }
+            HStack {
+                Button {
+                    row(-1, step)
+                } label: {
+                    Image(systemName: "minus").frame(width: 60, height: 54)
+                        .background(Color(chartHex: "EFE4E9"), in: Capsule())
+                }.disabled((step.rowsWorked ?? 0) == 0).accessibilityLabel("Previous row")
+                Spacer()
+                Text(String(p.guideRow ?? 1)).font(.system(size: 64, weight: .medium, design: .rounded))
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.45).contentTransition(.numericText())
+                Spacer()
+                Button {
+                    row(1, step)
+                } label: {
+                    Image(systemName: "plus").frame(width: 60, height: 54)
+                        .background(Color(chartHex: "C8909C"), in: Capsule())
+                }.disabled(p.sectionAtEnd).accessibilityLabel("Next row")
+            }.font(.title2.bold()).buttonStyle(.plain).disabled(p.review?.completedAt != nil || step.isComplete)
+            HStack {
+                Text("Total time")
+                Spacer()
+                TimelineView(.periodic(from: .now, by: 1)) { tick in
+                    Text(KnittingClock.formatted(p.clock.elapsed(at: tick.date))).monospacedDigit()
+                }
+            }.font(.custom("Gaegu-Regular", size: 18))
+        }.padding(16).foregroundStyle(PurlTheme.ink)
+            .background(PurlTheme.blush, in: RoundedRectangle(cornerRadius: 22))
+            .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color(chartHex: "A77A93").opacity(0.5)))
+    }
+
+    private func deskTools(_ p: KnittingProject, _ step: GuideStep) -> some View {
+        HStack {
+            if p.guideCounter != nil {
+                Button("Notes", systemImage: "note.text") { notes = true }
+                Spacer()
+            }
+            Button("PDF", systemImage: "doc.text") {
+                pdfPage = step.displayChart(in: charts)?.sourcePage ?? step.pageNumber
+            }
+            if !step.isComplete && !p.sectionAtEnd && step.castOn == nil {
+                Spacer()
+                Button("Finish section", systemImage: "checkmark") { tryFinish(step) }
+                    .disabled(p.review?.completedAt != nil)
+            }
+        }.font(.custom("Gaegu-Bold", size: 17)).buttonStyle(.borderless)
+    }
+
+    private func wording(_ text: String) -> some View {
+        Text(text).font(.custom("Gaegu-Regular", size: 23, relativeTo: .title3)).lineSpacing(7)
+            .multilineTextAlignment(text.count < 220 ? .center : .leading)
+            .textSelection(.enabled).padding(22).frame(maxWidth: .infinity, minHeight: 112)
+            .background(PurlTheme.blush, in: RoundedRectangle(cornerRadius: 22))
+            .overlay(RoundedRectangle(cornerRadius: 22).stroke(PurlTheme.thread.opacity(0.6), lineWidth: 1.5))
+    }
+
+    private func controls(_ step: GuideStep, guide: PatternGuide, expanded: Bool = false) -> some View {
+        let n = step.rowsWorked ?? 0
+        let target = step.target(in: charts)
+        let complete = target.map { n >= $0 } ?? false
+        let last = guide.steps.last?.id == step.id
+        return VStack(spacing: 10) {
+            if !expanded {
+                HStack {
+                    Button("Sections", systemImage: "list.bullet") { sections = true }
+                    Spacer()
+                    if project?.guideCounter != nil {
+                        Button("Notes", systemImage: "note.text") { notes = true }
+                        Spacer()
+                    }
+                    Button("PDF", systemImage: "doc.text") {
+                        pdfPage = step.displayChart(in: charts)?.sourcePage ?? step.pageNumber
+                    }
+                }.font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline)).padding(.horizontal, 4)
+            }
+            HStack(spacing: 9) {
+                if step.castOn == nil {
+                    Button {
+                        row(-1, step)
+                    } label: {
+                        Image(systemName: "minus").frame(width: 48, height: 48).background(
+                            PurlTheme.background, in: Circle())
+                    }.disabled(n == 0 || project?.review?.completedAt != nil).accessibilityLabel("Undo one row")
+                }
+                if expanded && (step.isComplete || complete) {
+                    Button("Back to guide") { full = false }.frame(maxWidth: .infinity).buttonStyle(
+                        PurlPrimaryButtonStyle())
+                } else if step.isComplete {
+                    Button("Choose section") { sections = true }.frame(maxWidth: .infinity).buttonStyle(
+                        PurlPrimaryButtonStyle())
+                } else if step.castOn != nil || complete {
+                    Button {
+                        tryFinish(step)
+                    } label: {
+                        Label(last ? "Finish guide" : "Next section", systemImage: "checkmark").frame(
+                            maxWidth: .infinity)
+                    }.buttonStyle(PurlPrimaryButtonStyle())
+                } else {
+                    Button {
+                        row(1, step)
+                    } label: {
+                        Label("Next row", systemImage: "arrow.up").frame(maxWidth: .infinity)
+                    }.disabled(project?.review?.completedAt != nil).buttonStyle(PurlPrimaryButtonStyle())
+                    if !expanded {
+                        Button {
+                            tryFinish(step)
+                        } label: {
+                            Image(systemName: "checkmark").frame(width: 48, height: 48).background(
+                                PurlTheme.background, in: Circle())
+                        }.accessibilityLabel("Finish section")
+                    }
+                }
+            }
+        }.padding(.horizontal, 18).padding(.vertical, 12).background(.regularMaterial)
+    }
+
+    private var sectionList: some View {
+        NavigationStack {
+            List(project?.pattern?.steps ?? []) { step in
+                Button {
+                    store.report { try store.changeProject(projectID) { $0.pattern?.activeStepID = step.id } }
+                    sections = false
+                } label: {
+                    HStack {
+                        Image(
+                            systemName: step.isComplete
+                                ? "checkmark.circle.fill" : step.id == active?.id ? "circle.inset.filled" : "circle")
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(step.title).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
+                            Text(step.castOn.map { "\($0.count) stitches" } ?? "\(step.rowsWorked ?? 0) rows").font(
+                                .caption)
+                        }
+                        Spacer()
+                        if step.chartID != nil { Image(systemName: "square.grid.3x3") }
+                    }
+                }
+            }.navigationTitle("Sections").navigationBarTitleDisplayMode(.inline)
+                .toolbar { Button("Done") { sections = false } }
+        }
+    }
+    private func change(_ id: UUID, _ update: (inout GuideStep) -> Void) {
+        store.report {
+            try store.changeProject(projectID) { p in
+                if let i = p.pattern?.steps.firstIndex(where: { $0.id == id }) {
+                    update(&p.pattern!.steps[i])
+                    p.recentUse = Date()
+                }
+            }
+        }
+    }
+    private func row(_ delta: Int, _ step: GuideStep) {
+        store.report { try store.changeData { try $0.workRow(projectID: projectID, stepID: step.id, delta: delta) } }
+        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+    }
+    private func tryFinish(_ step: GuideStep) {
+        if let c = step.castOn, let t = c.target, c.count != t {
+            warn = true
+        } else if let t = step.target(in: charts), (step.rowsWorked ?? 0) < t {
+            warn = true
+        } else {
+            finish(step)
+        }
+    }
+    private func finish(_ step: GuideStep) {
+        store.report {
+            try store.changeProject(projectID) {
+                $0.pattern?.finish(step.id)
+                $0.recentUse = Date()
+            }
+        }
+    }
+}
+
+@MainActor
+struct TimerPill: View {
+    @EnvironmentObject private var store: AppStore
+    let project: KnittingProject
+    var body: some View {
+        Button {
+            store.report { try store.setTimer(projectID: project.id, running: !project.clock.isRunning) }
+        } label: {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let time = project.clock.startedAt.map { context.date.timeIntervalSince($0) } ?? 0
+                Label(
+                    project.clock.isRunning ? KnittingClock.formatted(time) : "Start timer",
+                    systemImage: project.clock.isRunning ? "pause.fill" : "play.fill"
+                )
+                .font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline)).monospacedDigit().lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .padding(.horizontal, 14).padding(.vertical, 12).foregroundStyle(Color(chartHex: "582D3E"))
+                .background(PurlTheme.babyPink, in: Capsule())
+            }
+        }
+    }
+}
+
+private struct ThreadSketch: View {
+    var body: some View {
+        ZStack(alignment: .trailing) {
+            Path { p in
+                p.move(to: CGPoint(x: 0, y: 29))
+                p.addCurve(to: CGPoint(x: 40, y: 22), control1: CGPoint(x: 25, y: 31), control2: CGPoint(x: 27, y: 14))
+                p.addCurve(to: CGPoint(x: 19, y: 23), control1: CGPoint(x: 72, y: 45), control2: CGPoint(x: 4, y: 39))
+                p.addCurve(to: CGPoint(x: 61, y: 24), control1: CGPoint(x: 28, y: 8), control2: CGPoint(x: 58, y: 27))
+            }.stroke(Color(chartHex: "A77A93"), style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
+            FaunPortrait().frame(width: 42, height: 42)
+        }
+    }
+}

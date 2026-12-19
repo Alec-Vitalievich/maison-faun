@@ -1,0 +1,38 @@
+# Atelier de Maison Faun
+
+Open **START-HERE.html** for an illustrated tour and the upgrade steps. The tour uses fictional figures. The iPhone app opens from **PurlBloom.xcodeproj** in Xcode and targets iOS 17 or later.
+
+**Before updating**, pause your timer, export a backup from Projects → ••• → Export backup and keep the current app installed. Use your existing signing team and bundle identifiers. See [installation](INSTALLATION.md) for details.
+
+## Follow a section
+
+Open your project. The active instructions or chart sit directly above the row controls. A matching named counter supplies the current row. For example, Yoke at 27 opens the Yoke section on row 27. Tap the link beside Current row to assign a different counter. A shared Rows counter keeps its cumulative total separately.
+
+After updating, tap **Show / restart Lock Screen**. Only the linked counter shows guide instructions. Switch back to that counter after using an independent repeat counter. Charts stay in the app. Written chart instructions require a reviewed legend and a fully transcribed row, or written directions entered in the guide.
+
+## First knit
+
+1. Open **Home → Scan pattern → Try the Blossom Sampler**. The two-page practice pattern is also in [SamplePatterns](SamplePatterns/Blossom-Sampler.pdf).
+2. Check the chart names and boundaries on page two. Petal texture has 12 stitches and 4 rows. Heart colourwork has 12 stitches and 8 rows. Drag the dots or nudge a corner, check the close-ups and confirm each grid. Add missed charts or swipe away an extra one. Confirm the total.
+3. Check the sections and the size. This sample starts with 24 stitches. Work 4 rows of ribbing, 2 passes of chart A and 1 pass of chart B. The two motifs across each row count as one row. Bind off as written.
+4. On the project page, use **+** once for each row you finish. The rose outline moves to the next row. The sage tint marks completed rows. Use minus to undo. Pinch to zoom or double-tap to reset an imported chart. Finish the section to open the next one.
+5. Change the cover using the camera on a project card. Hold a project card to see its options.
+
+## Your patterns
+
+Import an unlocked PDF or image from Files, use a photo or scan paper pages on a supported iPhone. Scans use local PDF text and Apple Vision. Clear, upright photos with the whole grid in frame give the best results. Each PDF can contain up to 100 pages and 30 MB. Chart dimensions are limited to 100 stitches by 100 rows.
+
+The app suggests English headings, chart captions, references and repeats. Always check the draft against the original. It can miss skewed, faint, unusual or unruled grids, split a table into charts, or read an abbreviation incorrectly. Assign charts and set **vertical** repeats in the section editor. Choose the cast-on target for your size if several alternatives appear. Use the source PDF for the designer’s key, shaping, sizes and measurements.
+
+Scanned charts keep the original artwork visible. The separate chart editor supports symbol and colour tools. A section saves its own position so two sections can use the same chart. Rescanning an existing project replaces its guide and section progress on confirmation. Export a backup first if you need the previous arrangement.
+
+## Time and progress
+
+- Start and pause the timer to record sessions. Check **Last session** to see when you stopped and how long you knitted. Shorten or delete a forgotten timer entry. The correction adjusts time and preserves your rows.
+- The guide updates the project row counter. Counting those rows again separately would duplicate them. The project row counter and Lock Screen advance the active guide by default. An explicit opt-out is preserved. Cast-on stitches stay separate.
+- **Progress** shows time, rows, projects worked on and sessions by day, week or month. Select a project or tap a bar to inspect it. Weeks start on Monday. The day view splits time by hour. Earlier project totals can include time from before detailed records began.
+- **Story** in a project uses project totals. Sharing from Progress uses the selected period. Choose a photo or the garden, or copy the transparent overlay. The app creates a 1080 × 1920 PNG. Choose where to share it yourself.
+
+## Project files
+
+The app uses local storage and Apple frameworks. No account or API key is needed inside Maison Faun. Keep regular external backups of the projects, PDFs and photos you care about. [Testing notes](TESTING.md) distinguish portable checks from device checks. [Development notes](DEVELOPMENT.md) describe the source layout. The History folder preserves earlier release notes and setup material for reference only.

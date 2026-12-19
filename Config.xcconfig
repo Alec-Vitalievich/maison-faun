@@ -1,0 +1,7 @@
+// Upgrading? Copy the exact PB_BUNDLE_ID from your previous configuration.
+// If you changed it in Xcode, use the installed app's identifier here.
+// For a first installation only, choose a unique value.
+PB_BUNDLE_ID = com.yourname.purlbloom
+
+// Select your signing Team in both PurlBloom and PurlBloomLiveActivity.
+// The extension identifier is derived from PB_BUNDLE_ID.

@@ -1,0 +1,172 @@
+import XCTest
+#if SWIFT_PACKAGE
+@testable import PurlBloomCore
+#else
+@testable import PurlBloom
+#endif
+
+final class WorkspaceTests: XCTestCase {
+    private var calendar: Calendar { var cal=Calendar(identifier:.gregorian);cal.timeZone=TimeZone(identifier:"Australia/Adelaide")!;return cal }
+    private func date(_ value:String)->Date { let f=ISO8601DateFormatter();return f.date(from:value)! }
+
+    func testMigrationArchivesExistingPatternWithoutInventingPastSessions() throws {
+        var project=KnittingProject(name:"Cardigan")
+        project.clock=KnittingClock(accumulated:1800,startedAt:date("2026-09-20T10:00:00Z"))
+        project.pattern=PatternGuide(filename:"old.pdf",displayName:"My pattern",pages:[],steps:[],warnings:[])
+        var data=AppData(schemaVersion:2,projects:[project]);let now=date("2026-09-25T10:00:00Z")
+        data.migrateWorkspace(at:now);data.migrateWorkspace(at:now.addingTimeInterval(10))
+        XCTAssertEqual(data.patterns?.count,1);XCTAssertEqual(data.patterns?.first?.filename,"old.pdf")
+        XCTAssertEqual(data.statisticsSince,now);XCTAssertEqual(data.projects[0].statisticsSessionStart,now)
+        XCTAssertTrue((data.sessions ?? []).isEmpty);XCTAssertEqual(data.projects[0].clock.accumulated,1800)
+        XCTAssertEqual(data.projects[0].counters.map(\.countsTowardStatistics),[true,false]);try data.validate()
+    }
+    func testRemovedShelfEntryDoesNotReappearOnNextLaunch() {
+        var project=KnittingProject(name:"Project")
+        project.pattern=PatternGuide(filename:"old.pdf",displayName:"Pattern",pages:[],steps:[],warnings:[])
+        var data=AppData(schemaVersion:2,projects:[project]);data.migrateWorkspace()
+        XCTAssertEqual(data.patterns?.count,1)
+        data.patterns=[];data.migrateWorkspace()
+        XCTAssertEqual(data.patterns?.count,0)
+        XCTAssertEqual(data.allPatternFiles,["old.pdf"])
+    }
+
+    func testCounterSwitchKeepsOneProjectTimerAndOneSession() {
+        let start=date("2026-09-21T00:00:00Z")
+        var data=AppData(projects:[KnittingProject(name:"Neck and sleeves")]);data.migrateWorkspace(at:start)
+        let before=data;data.projects[0].clock.resume(at:start);data.reconcileTimers(previous:before,at:start)
+        let running=data;data.projects[0].selectNextCounter();data.reconcileTimers(previous:running,at:start.addingTimeInterval(1800))
+        XCTAssertEqual(data.projects[0].clock.elapsed(at:start.addingTimeInterval(2400)),2400)
+        XCTAssertEqual(data.projects[0].statisticsSessionStart,start);XCTAssertTrue((data.sessions ?? []).isEmpty)
+        let old=data;data.projects[0].clock.pause(at:start.addingTimeInterval(2400));data.reconcileTimers(previous:old,at:start.addingTimeInterval(2400))
+        let stopped=data;data.reconcileTimers(previous:stopped,at:start.addingTimeInterval(2500))
+        XCTAssertEqual(data.sessions?.count,1);XCTAssertEqual(data.sessions?.first?.end.timeIntervalSince(start),2400)
+    }
+    func testWeeklyTimeSplitsAcrossSundayMidnight() {
+        // Adelaide is UTC+9:30 here: 14:30Z is local Monday midnight.
+        let start=date("2026-09-27T14:00:00Z"),end=date("2026-09-27T15:00:00Z")
+        let data=AppData(sessions:[KnittingSession(projectID:UUID(),start:start,end:end)])
+        let first=KnittingStatistics.summary(data:data,weekStart:start,now:end,calendar:calendar)
+        let next=KnittingStatistics.summary(data:data,weekStart:end,now:end,calendar:calendar)
+        XCTAssertEqual(first.seconds,1800);XCTAssertEqual(next.seconds,1800)
+        XCTAssertEqual(first.end,next.start)
+    }
+    func testDSTWeekUsesCalendarBoundary() {
+        let interval=KnittingStatistics.week(containing:date("2026-10-04T05:00:00Z"),calendar:calendar)
+        XCTAssertEqual(interval.duration,7*24*3600-3600)
+    }
+    func testActiveSessionIncludedOnceInCurrentWeek() {
+        let start=date("2026-09-21T00:00:00Z")
+        var p=KnittingProject(name:"Sweater");p.clock.resume(at:start);p.statisticsSessionStart=start
+        let d=AppData(projects:[p])
+        XCTAssertEqual(KnittingStatistics.summary(data:d,weekStart:start,now:start.addingTimeInterval(3600),calendar:calendar).seconds,3600)
+    }
+    func testWeeklyRowsExcludeRepeatsAndRespectUndo() throws {
+        var p=KnittingProject(name:"Test");p.counters=[RowCounter(name:"Rows",countsTowardStatistics:true),RowCounter(name:"Repeats",countsTowardStatistics:false)]
+        var d=AppData(projects:[p]);let now=date("2026-09-21T00:00:00Z")
+        for _ in 0..<4 { try d.applyCounterChange(projectID:p.id,counterID:p.counters[0].id,delta:1,now:now) }
+        try d.applyCounterChange(projectID:p.id,counterID:p.counters[0].id,delta:-1,now:now)
+        try d.applyCounterChange(projectID:p.id,counterID:p.counters[1].id,delta:1,now:now)
+        XCTAssertEqual(KnittingStatistics.summary(data:d,weekStart:now,now:now,calendar:calendar).rows,3)
+    }
+    func testVersionThreeBackupRoundTripsLibraryAndStash() throws {
+        let yarn=YarnEntry(name:"Pure Silk",brand:"Knitting for Olive",colourway:"Baby pink",skeins:2.5,photoFilename:"yarn.jpg")
+        let pattern=SavedPattern(title:"Scarf",filename:"pattern.pdf",imageFilename:"cover.jpg")
+        let data=AppData(patterns:[pattern],yarns:[yarn],preferences:UserPreferences(name:"Jan",sundayReminder:true))
+        let archive=PurlBackup(data:data,pdfs:["pattern.pdf":Data("%PDF-test".utf8)],media:["yarn.jpg":Data([1]),"cover.jpg":Data([2])])
+        let loaded=try JSONDecoder().decode(PurlBackup.self,from:JSONEncoder().encode(archive))
+        XCTAssertEqual(loaded.data,data);XCTAssertEqual(Set(loaded.data.allMediaFiles),["cover.jpg","yarn.jpg"]);try loaded.data.validate()
+        XCTAssertEqual(loaded.data.yarns?.first?.gramsRemaining,125)
+    }
+    func testImagePatternIncludedInBackupEvenWithoutThumbnailField() throws {
+        let d=AppData(patterns:[SavedPattern(title:"Chart",filename:"chart.jpg")])
+        XCTAssertTrue(d.allMediaFiles.contains("chart.jpg"));try d.validate()
+    }
+    func testLibraryAndYarnRejectUnsafeOrInvalidData() {
+        XCTAssertThrowsError(try AppData(patterns:[SavedPattern(title:"Bad",filename:"../pattern.pdf")]).validate())
+        XCTAssertThrowsError(try AppData(yarns:[YarnEntry(name:"Bad",skeins:-1)]).validate())
+    }
+    func testGridDetectorFindsTwentyRowsWithPageMargins() {
+        let image=gridRaster(rows:20,columns:10,margin:12)
+        let grid=ChartRecognition.grid(in:image)
+        XCTAssertEqual(grid?.rows,20);XCTAssertEqual(grid?.columns,10)
+        XCTAssertEqual(grid?.crop.left ?? 0,12.0/Double(image.width),accuracy:0.01)
+    }
+    func testNoGridReturnsNilInsteadOfInventingDimensions() {
+        XCTAssertNil(ChartRecognition.grid(in:ChartRaster(width:100,height:100,rgba:Array(repeating:255,count:40000))))
+    }
+    func testColourScanGroupsRepeatedCellsAndKeepsBottomFirst() throws {
+        var image=gridRaster(rows:2,columns:3,margin:0)
+        fill(&image,left:2,top:2,width:16,height:16,rgb:[255,120,170])
+        fill(&image,left:22,top:2,width:16,height:16,rgb:[255,120,170])
+        fill(&image,left:42,top:22,width:16,height:16,rgb:[255,120,170])
+        let result=try ChartRecognition.scan(image,rows:2,columns:3,mode:.colours)
+        XCTAssertEqual(result.groups.count,2);XCTAssertEqual(result.cells[2],result.cells[3]);XCTAssertEqual(result.cells[3],result.cells[4])
+        XCTAssertNotEqual(result.cells[0],result.cells[2]);XCTAssertTrue(result.groups.allSatisfy{$0.symbol.instruction.isEmpty})
+    }
+    func testSymbolScanSeparatesOppositeDiagonalsAndBlanks() throws {
+        var image=gridRaster(rows:2,columns:3,margin:0)
+        for j in 5...14 {
+            for dx in 0...1 {
+                fill(&image,left:j+dx,top:j,width:1,height:1,rgb:[0,0,0])
+                fill(&image,left:20+j+dx,top:19-j,width:1,height:1,rgb:[0,0,0])
+                fill(&image,left:40+j+dx,top:20+j,width:1,height:1,rgb:[0,0,0])
+            }
+        }
+        let result=try ChartRecognition.scan(image,rows:2,columns:3,mode:.symbols)
+        XCTAssertEqual(result.groups.count,3);XCTAssertEqual(result.cells[2],result.cells[3]);XCTAssertNotEqual(result.cells[3],result.cells[4])
+    }
+    func testScanRejectsTinyOrMalformedImage() {
+        XCTAssertThrowsError(try ChartRecognition.scan(ChartRaster(width:10,height:10,rgba:[0]),rows:1,columns:1,mode:.symbols))
+        XCTAssertThrowsError(try ChartRecognition.scan(gridRaster(rows:2,columns:2,margin:0),rows:100,columns:100,mode:.symbols))
+    }
+    func testCropPreservesChosenPixelRegion() throws {
+        var image=ChartRaster(width:20,height:20,rgba:Array(repeating:255,count:1600))
+        fill(&image,left:10,top:0,width:10,height:10,rgb:[250,100,150])
+        let crop=try image.cropped(ChartCrop(left:0.5,top:0,width:0.5,height:0.5))
+        XCTAssertEqual(crop.width,10);XCTAssertEqual(crop.height,10);XCTAssertEqual(crop.rgb(x:0,y:0),[250,100,150])
+    }
+    private func gridRaster(rows:Int,columns:Int,margin:Int)->ChartRaster {
+        let w=columns*20+2*margin+1,h=rows*20+2*margin+1
+        var image=ChartRaster(width:w,height:h,rgba:Array(repeating:255,count:w*h*4))
+        for row in 0...rows { fill(&image,left:margin,top:margin+row*20,width:columns*20+1,height:1,rgb:[0,0,0]) }
+        for col in 0...columns { fill(&image,left:margin+col*20,top:margin,width:1,height:rows*20+1,rgb:[0,0,0]) }
+        return image
+    }
+    private func fill(_ image:inout ChartRaster,left:Int,top:Int,width:Int,height:Int,rgb:[UInt8]) {
+        for y in top..<(top+height) { for x in left..<(left+width) {
+            let index=(y*image.width+x)*4;image.rgba[index]=rgb[0];image.rgba[index+1]=rgb[1];image.rgba[index+2]=rgb[2]
+        } }
+    }
+}
+
+final class CounterTapTests: XCTestCase {
+    func testTapRecordsEachCounterAndSurvivesSave() throws {
+        let project = KnittingProject(name: "Cardigan")
+        var data = AppData(projects: [project])
+        let now = Date(timeIntervalSince1970: 10000)
+        try data.applyCounterChange(projectID: project.id, counterID: project.counters[0].id, delta: 1, now: now)
+        XCTAssertEqual(data.projects[0].counters[0].lastTap, CounterTap(date: now, delta: 1))
+        XCTAssertNil(data.projects[0].counters[1].lastTap)
+        try data.applyCounterChange(projectID: project.id, counterID: project.counters[0].id, delta: -1, now: now.addingTimeInterval(60))
+        let restored = try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(data))
+        XCTAssertEqual(restored.projects[0].counters[0].lastTap, CounterTap(date: now.addingTimeInterval(60), delta: -1))
+        try restored.validate()
+    }
+
+    func testOldCounterDecodesWithoutInventedTap() throws {
+        let json = "{\"id\":\"\(UUID().uuidString)\",\"name\":\"Rows\",\"value\":12}"
+        let counter = try JSONDecoder().decode(RowCounter.self, from: Data(json.utf8))
+        XCTAssertEqual(counter.value, 12)
+        XCTAssertNil(counter.lastTap)
+    }
+
+    func testElapsedLabelsAndClockMovingBackwards() {
+        let now = Date(timeIntervalSince1970: 10000)
+        let tap = CounterTap(date: now, delta: 1)
+        XCTAssertEqual(tap.label(at: now.addingTimeInterval(-60)), "Last tapped + · just now")
+        XCTAssertEqual(tap.label(at: now.addingTimeInterval(59)), "Last tapped + · just now")
+        XCTAssertEqual(tap.label(at: now.addingTimeInterval(60)), "Last tapped + · 1 minute ago")
+        XCTAssertEqual(tap.label(at: now.addingTimeInterval(600)), "Last tapped + · 10 minutes ago")
+        XCTAssertEqual(CounterTap(date: now, delta: -1).label(at: now), "Last tapped − · just now")
+    }
+}

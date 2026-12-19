@@ -1,0 +1,323 @@
+import PDFKit
+import SwiftUI
+import UniformTypeIdentifiers
+
+private struct PDFLocation: Identifiable {
+    let id = UUID()
+    let url: URL
+    let page: Int
+}
+
+@MainActor
+struct PatternView: View {
+    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var store: AppStore
+    let projectID: UUID
+    @State private var importing = false
+    @State private var rescan: SavedPattern?
+    @State private var confirmReplace = false
+    @State private var reviewing = false
+    @State private var editingStep: GuideStep?
+    @State private var pdfLocation: PDFLocation?
+    @State private var confirmRebuild = false
+
+    private var guide: PatternGuide? { store.project(projectID)?.pattern }
+
+    var body: some View {
+        List {
+            if let guide {
+                Section {
+                    Text(guide.displayName).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
+                    if !guide.steps.isEmpty {
+                        Button("Back to project", systemImage: "book") { dismiss() }
+                    }
+                    Label(
+                        guide.reviewed ? "Reviewed checklist" : "Draft · review before knitting",
+                        systemImage: guide.reviewed ? "checkmark.seal" : "exclamationmark.circle"
+                    )
+                    .foregroundStyle(guide.reviewed ? .secondary : PurlTheme.rose)
+                    if !guide.sizeNote.isEmpty { Text("Your size: \(guide.sizeNote)").font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)) }
+                    Text("\(guide.steps.filter(\.isComplete).count) of \(guide.steps.count) steps complete")
+                        .font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).foregroundStyle(.secondary)
+                    Button("Review notes & size", systemImage: "pencil.and.list.clipboard") { reviewing = true }
+                    Button("Open original PDF", systemImage: "doc.text.magnifyingglass") { openPDF(page: 1) }
+                    Button("Rebuild guide as pattern stages", systemImage: "arrow.triangle.2.circlepath") {
+                        confirmRebuild = true
+                    }
+                    if guide.previousSteps != nil {
+                        Button("Restore guide from before last rebuild") {
+                            store.report {
+                                try store.changeProject(projectID) { project in
+                                    guard let previous = project.pattern?.previousSteps else { return }
+                                    project.pattern?.steps = previous
+                                    project.pattern?.previousSteps = nil
+                                    project.pattern?.reviewed = false
+                                }
+                            }
+                        }
+                    }
+                }
+                if let reference = guide.referenceText, !reference.isEmpty {
+                    Section {
+                        DisclosureGroup("Materials, sizing & reference") {
+                            Text(reference).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)).textSelection(.enabled)
+                        }
+                    }
+                }
+                Section {
+                    Text(
+                        "Follow the original pattern when a step contains alternatives, charts, repeats or simultaneous shaping. The checklist keeps the extracted wording; it does not calculate a size-specific pattern."
+                    )
+                    .font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).foregroundStyle(.secondary)
+                }
+                Section(
+                    header: Text("Your step-by-step checklist"),
+                    footer: Text(
+                        "Use Edit to reorder or remove steps. Checking a step does not change your row counters.")
+                ) {
+                    ForEach(Array(guide.steps.enumerated()), id: \.element.id) { index, step in
+                        HStack(alignment: .top, spacing: 12) {
+                            Button {
+                                store.report {
+                                    try store.changeProject(projectID) { project in
+                                        guard let i = project.pattern?.steps.firstIndex(where: { $0.id == step.id })
+                                        else { return }
+                                        project.pattern?.steps[i].isComplete.toggle()
+                                    }
+                                }
+                            } label: {
+                                Image(systemName: step.isComplete ? "checkmark.circle.fill" : "circle")
+                                    .font(.custom("Gaegu-Regular", size: 27, relativeTo: .title2)).foregroundStyle(step.isComplete ? PurlTheme.rose : .secondary)
+                                    .frame(width: 36, height: 44)
+                            }.buttonStyle(.borderless)
+                                .accessibilityLabel(
+                                    step.isComplete ? "Mark step \(index + 1) incomplete" : "Complete step \(index + 1)"
+                                )
+                            VStack(alignment: .leading, spacing: 7) {
+                                Text(
+                                    "STAGE \(index + 1) · PAGES \((step.sourcePages ?? [step.pageNumber]).map(String.init).joined(separator:", "))"
+                                ).font(.custom("Gaegu-Bold", size: 14, relativeTo: .caption2)).foregroundStyle(.secondary)
+                                Text(step.title).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline)).strikethrough(step.isComplete)
+                                if let c = store.project(projectID)?.charts?.first(where: { $0.id == step.chartID }) {
+                                    Label(c.name, systemImage: "square.grid.3x3").font(.custom("Gaegu-Bold", size: 15, relativeTo: .caption))
+                                }
+                                Text(step.instruction).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)).foregroundStyle(.secondary).lineLimit(5)
+                                HStack {
+                                    Button("Read / edit") { editingStep = step }.buttonStyle(.borderless)
+                                    Spacer()
+                                    Button("Source PDF") { openPDF(page: step.pageNumber) }.buttonStyle(.borderless)
+                                }.font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+                                if index + 1 < guide.steps.count && step.castOn == nil && step.chartID == nil
+                                    && guide.steps[index + 1].castOn == nil && guide.steps[index + 1].chartID == nil
+                                {
+                                    Button("Join with next stage") {
+                                        store.report {
+                                            try store.changeProject(projectID) { project in
+                                                guard var steps = project.pattern?.steps,
+                                                    let i = steps.firstIndex(where: { $0.id == step.id }),
+                                                    i + 1 < steps.count
+                                                else { return }
+                                                let next = steps.remove(at: i + 1)
+                                                steps[i].instruction += "\n\n" + next.instruction
+                                                steps[i].sourcePages = Array(
+                                                    Set(
+                                                        (steps[i].sourcePages ?? [steps[i].pageNumber])
+                                                            + (next.sourcePages ?? [next.pageNumber]))
+                                                ).sorted()
+                                                steps[i].isComplete = steps[i].isComplete && next.isComplete
+                                                project.pattern?.steps = steps
+                                                project.pattern?.reviewed = false
+                                            }
+                                        }
+                                    }.font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).buttonStyle(.borderless)
+                                }
+                            }.padding(.vertical, 5)
+                        }
+                    }
+                    .onMove { source, destination in
+                        store.report {
+                            try store.changeProject(projectID) {
+                                $0.pattern?.steps.move(fromOffsets: source, toOffset: destination)
+                            }
+                        }
+                    }
+                    .onDelete { offsets in
+                        store.report {
+                            try store.changeProject(projectID) {
+                                $0.pattern?.steps.remove(atOffsets: offsets)
+                                $0.pattern?.reviewed = false
+                            }
+                        }
+                    }
+                    Button("Add a step", systemImage: "plus.circle") {
+                        editingStep = GuideStep(title: "", instruction: "", pageNumber: 1)
+                    }
+                }
+            } else {
+                Section {
+                    ContentUnavailableView {
+                        Label("Bring your knitting pattern", systemImage: "doc.text.viewfinder")
+                    } description: {
+                        Text("Choose a PDF or photo, or scan paper pages to find charts and written sections.")
+                    }
+                }
+            }
+            Section {
+                Button(guide == nil ? "Scan a PDF or photo" : "Import another pattern", systemImage: "doc.viewfinder") {
+                    if guide == nil { importing = true } else { confirmReplace = true }
+                }
+                if let guide {
+                    Button("Rescan current PDF for charts", systemImage: "viewfinder") {
+                        rescan = SavedPattern(title: guide.displayName, filename: guide.filename)
+                    }
+                }
+            }
+        }
+        .navigationTitle("Pattern & guide").navigationBarTitleDisplayMode(.inline)
+        .toolbar { if guide != nil { EditButton() } }
+        .confirmationDialog(
+            "Rebuild the guide? Current steps and completion marks will be replaced. A copy of the current steps is kept so you can restore them.",
+            isPresented: $confirmRebuild, titleVisibility: .visible
+        ) {
+            Button("Rebuild guide") {
+                guard let guide else { return }
+                let draft = PatternPlan.make(pages: guide.pages, charts: store.project(projectID)?.charts ?? [])
+                store.report {
+                    try store.changeProject(projectID) {
+                        $0.pattern?.previousSteps = guide.steps
+                        $0.pattern?.steps = draft.steps
+                        $0.pattern?.referenceText = draft.reference
+                        $0.pattern?.warnings = draft.warnings
+                        $0.pattern?.builderVersion = GuideBuilder.version
+                        $0.pattern?.reviewed = false
+                    }
+                }
+            }
+        }
+        .confirmationDialog(
+            "Replace this pattern and its checklist? Your counters and timer will stay as they are.",
+            isPresented: $confirmReplace, titleVisibility: .visible
+        ) {
+            Button("Choose replacement", role: .destructive) { importing = true }
+        }
+        .sheet(isPresented: $importing) { PatternSetup(projectID: projectID) }
+        .sheet(item: $rescan) { PatternSetup(projectID: projectID, source: $0) }
+        .sheet(item: $editingStep) { step in
+            SectionEditor(
+                original: step, charts: store.project(projectID)?.charts ?? [], pageCount: guide?.pages.count ?? 1
+            ) { edited in
+                store.report {
+                    try store.changeProject(projectID) { project in
+                        if let i = project.pattern?.steps.firstIndex(where: { $0.id == edited.id }) {
+                            project.pattern?.steps[i] = edited
+                        } else {
+                            project.pattern?.steps.append(edited)
+                        }
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $reviewing) {
+            if let guide { PatternReviewView(projectID: projectID, guide: guide) }
+        }
+        .sheet(item: $pdfLocation) { location in
+            PDFSheet(url: location.url, page: location.page)
+        }
+    }
+
+    private func openPDF(page: Int) {
+        guard let guide else { return }
+        pdfLocation = PDFLocation(url: AppStore.patternsDirectory.appendingPathComponent(guide.filename), page: page)
+    }
+
+}
+
+@MainActor
+private struct PatternReviewView: View {
+    @EnvironmentObject private var store: AppStore
+    @Environment(\.dismiss) private var dismiss
+    let projectID: UUID
+    let guide: PatternGuide
+    @State private var sizeNote: String
+    @State private var reviewed: Bool
+
+    init(projectID: UUID, guide: PatternGuide) {
+        self.projectID = projectID
+        self.guide = guide
+        _sizeNote = State(initialValue: guide.sizeNote)
+        _reviewed = State(initialValue: guide.reviewed)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    ForEach(Array(guide.warnings.enumerated()), id: \.offset) { _, warning in
+                        Text(warning).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
+                    }
+                } header: {
+                    Text("Before you follow the guide")
+                }
+                Section(
+                    header: Text("Your size reminder"),
+                    footer: Text(
+                        "This is a reminder only. All size alternatives stay in the extracted text. Edit each step yourself to keep the instructions for your size."
+                    )
+                ) {
+                    TextField("e.g. Size S · second number in brackets", text: $sizeNote, axis: .vertical)
+                }
+                Section {
+                    Toggle("I checked the checklist against the PDF", isOn: $reviewed)
+                } footer: {
+                    Text("You can use the counters while your guide is still a draft.")
+                }
+            }
+            .navigationTitle("Review your guide").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        store.report {
+                            try store.changeProject(projectID) {
+                                $0.pattern?.sizeNote = sizeNote
+                                $0.pattern?.reviewed = reviewed
+                            }
+                            dismiss()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@MainActor
+struct PDFSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    let url: URL
+    let page: Int
+    var body: some View {
+        NavigationStack {
+            PDFReader(url: url, page: page)
+                .navigationTitle("Original pattern").navigationBarTitleDisplayMode(.inline)
+                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
+    }
+}
+
+@MainActor
+private struct PDFReader: UIViewRepresentable {
+    let url: URL
+    let page: Int
+    func makeUIView(context: Context) -> PDFView {
+        let view = PDFView()
+        view.displayMode = .singlePageContinuous
+        view.displayDirection = .vertical
+        view.autoScales = true
+        view.backgroundColor = .systemBackground
+        view.document = PDFDocument(url: url)
+        if let destination = view.document?.page(at: max(0, page - 1)) { view.go(to: destination) }
+        return view
+    }
+    func updateUIView(_ uiView: PDFView, context: Context) {}
+}

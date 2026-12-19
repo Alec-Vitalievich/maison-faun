@@ -1,0 +1,342 @@
+import Combine
+import Foundation
+
+@MainActor
+final class AppStore: ObservableObject {
+    static let shared = AppStore()
+    @Published private(set) var data = AppData()
+    @Published var errorMessage: String?
+    private var loadFailed = false
+
+    static var directory: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("PurlBloom", isDirectory: true)
+    }
+    static var patternsDirectory: URL { directory.appendingPathComponent("Patterns", isDirectory: true) }
+    static var mediaDirectory: URL { directory.appendingPathComponent("Media", isDirectory: true) }
+    private static var stateURL: URL { directory.appendingPathComponent("projects.json") }
+
+    private init() {
+        do {
+            try Self.prepareDirectories()
+            if FileManager.default.fileExists(atPath: Self.stateURL.path) {
+                var loaded = try JSONDecoder().decode(AppData.self, from: Data(contentsOf: Self.stateURL))
+                try loaded.validate()
+                loaded.migrateWorkspace()
+                for i in loaded.projects.indices {
+                    loaded.projects[i].alignGuide(select: true)
+                }
+                try loaded.validate()
+                try JSONEncoder().encode(loaded).write(
+                    to: Self.stateURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                data = loaded
+            }
+        } catch {
+            loadFailed = true
+            errorMessage =
+                "Your saved data could not be opened. It has been left untouched. Try reopening after unlocking the phone, or restore a backup. \(error.localizedDescription)"
+        }
+    }
+
+    static func prepareDirectories() throws {
+        for url in [directory, patternsDirectory, mediaDirectory] {
+            try FileManager.default.createDirectory(
+                at: url, withIntermediateDirectories: true,
+                attributes: [
+                    .protectionKey: FileProtectionType.completeUntilFirstUserAuthentication
+                ])
+        }
+    }
+
+    func project(_ id: UUID) -> KnittingProject? { data.projects.first { $0.id == id } }
+
+    private func commit(
+        _ candidate: AppData, allowRecovery: Bool = false, reconcile: Bool = true, at instant: Date = Date()
+    ) throws {
+        var candidate = candidate
+        candidate.schemaVersion = 3
+        if candidate.statisticsSince == nil { candidate.migrateWorkspace() }
+        for i in candidate.projects.indices {
+            let current = candidate.projects[i]
+            let old = project(current.id)
+            if !allowRecovery, let old, old == current { continue }
+            let changed = old?.pattern?.active?.id != current.pattern?.active?.id
+                || old?.guideCounter?.id != current.guideCounter?.id
+                || old?.linkRowsToGuide != current.linkRowsToGuide || allowRecovery
+            candidate.projects[i].alignGuide(select: changed)
+        }
+        if reconcile { candidate.reconcileTimers(previous: data, at: instant) }
+        guard !loadFailed || allowRecovery else {
+            throw PurlError.message("Saved data could not be loaded. Restore a backup before making changes.")
+        }
+        try candidate.validate()
+        try Self.prepareDirectories()
+        let encoded = try JSONEncoder().encode(candidate)
+        // Write first. Publish only after success, so a failed save never looks saved.
+        try encoded.write(to: Self.stateURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        data = candidate
+        loadFailed = false
+        LiveActivityController.shared.scheduleRefresh()
+    }
+
+    @discardableResult
+    func addProject(name: String, counterCount: Int = 2, icon: ProjectIcon = .sweater) throws -> UUID {
+        var candidate = data
+        var project = KnittingProject(name: String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200)))
+        project.icon = icon
+        project.counters = (0..<max(0, counterCount)).map { index in
+            RowCounter(
+                name: index == 0 ? "Rows" : index == 1 ? "Pattern repeats" : "Counter \(index + 1)",
+                countsTowardStatistics: index == 0)
+        }
+        project.selectedCounterID = project.counters.first?.id
+        candidate.projects.append(project)
+        try commit(candidate)
+        return project.id
+    }
+
+    func changeProject(_ id: UUID, _ change: (inout KnittingProject) -> Void) throws {
+        var candidate = data
+        guard let index = candidate.projects.firstIndex(where: { $0.id == id }) else {
+            throw PurlError.message("This project no longer exists.")
+        }
+        change(&candidate.projects[index])
+        try commit(candidate)
+    }
+
+    func deleteProject(_ id: UUID) throws {
+        let filename = project(id)?.pattern?.filename
+        let oldMedia = project(id)?.mediaFiles ?? []
+        var candidate = data
+        candidate.projects.removeAll { $0.id == id }
+        candidate.pendingReminders?.removeAll { $0.projectID == id }
+        for i in candidate.yarns?.indices ?? 0..<0 where candidate.yarns?[i].projectID == id {
+            candidate.yarns?[i].projectID = nil
+        }
+        try commit(candidate)
+        removeUnusedMedia(oldMedia)
+        if let filename { removeUnusedPatterns([filename]) }
+    }
+
+    func count(projectID: UUID, counterID: UUID, delta: Int) throws {
+        var candidate = data
+        try candidate.countFromControl(projectID: projectID, counterID: counterID, delta: delta)
+        try commit(candidate)
+    }
+
+    func setTimer(projectID: UUID, running: Bool) throws {
+        var candidate = data
+        guard let index = candidate.projects.firstIndex(where: { $0.id == projectID }) else {
+            throw PurlError.message("Project not found.")
+        }
+        let now = Date()
+        if running {
+            try candidate.projects[index].requireActive()
+            candidate.recordKnitting(at: now)
+            // One person can knit one project at a time. Preserve other totals.
+            for i in candidate.projects.indices where i != index { candidate.projects[i].clock.pause(at: now) }
+            candidate.projects[index].onHold = false
+            candidate.projects[index].clock.resume(at: now)
+        } else {
+            candidate.projects[index].clock.pause(at: now)
+        }
+        candidate.projects[index].recentUse = now
+        try commit(candidate, at: now)
+    }
+
+    func report(_ operation: () throws -> Void) {
+        do { try operation() } catch { errorMessage = error.localizedDescription }
+    }
+
+    func markKnittedToday() throws {
+        var candidate = data
+        candidate.recordKnitting()
+        try commit(candidate)
+    }
+
+    func dismissReminders(ids: Set<UUID>) throws {
+        var candidate = data
+        candidate.pendingReminders?.removeAll { ids.contains($0.id) }
+        try commit(candidate)
+    }
+
+    func changeChart(
+        projectID: UUID, chartID: UUID, knitting: Bool = false, undoRow: Bool = false,
+        _ change: (inout KnittingChart) -> Void
+    ) throws {
+        var candidate = data
+        guard let p = candidate.projects.firstIndex(where: { $0.id == projectID }),
+            let c = candidate.projects[p].charts?.firstIndex(where: { $0.id == chartID })
+        else { throw PurlError.message("Chart not found.") }
+        if knitting || undoRow { try candidate.projects[p].requireActive() }
+        let before = candidate.projects[p].charts![c]
+        change(&candidate.projects[p].charts![c])
+        let after = candidate.projects[p].charts![c]
+        if knitting, before.countsTowardStatistics == true,
+            after.currentRow != before.currentRow || after.repeatNumber != before.repeatNumber
+                || (!before.finished && after.finished)
+        {
+            candidate.logRows(projectID: projectID, sourceID: chartID, delta: 1)
+        }
+        if knitting {
+            candidate.recordKnitting()
+            candidate.projects[p].recentUse = Date()
+        }
+        if undoRow && before.countsTowardStatistics == true
+            && (before.finished && !after.finished || after.repeatNumber < before.repeatNumber
+                || (after.repeatNumber == before.repeatNumber && after.currentRow == before.currentRow - 1))
+            && before.cells == after.cells && before.crop == after.crop
+        {
+            candidate.logRows(projectID: projectID, sourceID: chartID, delta: -1)
+        }
+        try commit(candidate)
+    }
+
+    func saveImage(_ bytes: Data) throws -> String {
+        let jpeg = try MediaFiles.normalizedJPEG(bytes)
+        try Self.prepareDirectories()
+        let name = UUID().uuidString + ".jpg"
+        try jpeg.write(
+            to: Self.mediaDirectory.appendingPathComponent(name),
+            options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+        return name
+    }
+
+    func removeUnusedMedia(_ names: [String]) {
+        let used = Set(data.allMediaFiles)
+        for name in names where !used.contains(name) && AppData.safeMediaName(name) {
+            try? FileManager.default.removeItem(at: Self.mediaDirectory.appendingPathComponent(name))
+        }
+    }
+
+    func setCover(projectID: UUID, bytes: Data?) throws {
+        let old = project(projectID)?.coverFilename
+        let name = try bytes.map { try saveImage($0) }
+        do { try changeProject(projectID) { $0.coverFilename = name; $0.framing = nil } } catch {
+            if let name { removeUnusedMedia([name]) }
+            throw error
+        }
+        if let old { removeUnusedMedia([old]) }
+    }
+
+    func changeData(_ change: (inout AppData) throws -> Void) throws {
+        var candidate = data
+        try change(&candidate)
+        try commit(candidate)
+    }
+
+    func removeUnusedPatterns(_ names: [String]) {
+        let used = Set(data.allPatternFiles)
+        for name in names where !used.contains(name) && AppData.safePatternName(name) {
+            try? FileManager.default.removeItem(at: Self.patternsDirectory.appendingPathComponent(name))
+        }
+    }
+
+    func saveYarn(_ yarn: YarnEntry) throws {
+        try changeData { candidate in
+            if let i = candidate.yarns?.firstIndex(where: { $0.id == yarn.id }) {
+                candidate.yarns?[i] = yarn
+            } else {
+                candidate.yarns = (candidate.yarns ?? []) + [yarn]
+            }
+        }
+    }
+
+    func makeBackup() throws -> Data {
+        guard !loadFailed else {
+            throw PurlError.message("Saved data could not be read. Do not overwrite your previous backup.")
+        }
+        var snapshot = data
+        let now = Date()
+        for i in snapshot.projects.indices { snapshot.projects[i].clock.pause(at: now) }
+        snapshot.reconcileTimers(previous: data, at: now)
+        var pdfs: [String: Data] = [:]
+        var media: [String: Data] = [:]
+        for name in snapshot.allPatternFiles {
+            pdfs[name] = try Data(contentsOf: Self.patternsDirectory.appendingPathComponent(name))
+        }
+        for name in Set(snapshot.allMediaFiles) {
+            media[name] = try Data(contentsOf: Self.mediaDirectory.appendingPathComponent(name))
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        return try encoder.encode(PurlBackup(data: snapshot, pdfs: pdfs, media: media))
+    }
+
+    func restore(_ bytes: Data) throws {
+        guard bytes.count < 300_000_000 else {
+            throw PurlError.message("That backup is too large to restore on this device.")
+        }
+        var archive = try JSONDecoder().decode(PurlBackup.self, from: bytes)
+        guard ["PurlBloom-1", "PurlBloom-2", "PurlBloom-3"].contains(archive.format) else {
+            throw PurlError.message("Choose a Maison Faun or PurlBloom backup file.")
+        }
+        try archive.data.validate()
+        archive.data.migrateWorkspace()
+        try Self.prepareDirectories()
+        var created: [URL] = []
+        do {
+            var images: [String: String] = [:]
+            var pdfs: [String: String] = [:]
+            for oldName in Set(archive.data.allMediaFiles) {
+                guard let bytes = archive.media?[oldName] else {
+                    throw PurlError.message("An image is missing from this backup.")
+                }
+                let name = try saveImage(bytes)
+                created.append(Self.mediaDirectory.appendingPathComponent(name))
+                images[oldName] = name
+            }
+            for oldName in archive.data.allPatternFiles {
+                guard let bytes = archive.pdfs[oldName], bytes.starts(with: Data("%PDF-".utf8)) else {
+                    throw PurlError.message("A PDF is missing or invalid in this backup.")
+                }
+                let name = UUID().uuidString + ".pdf"
+                let url = Self.patternsDirectory.appendingPathComponent(name)
+                try bytes.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+                created.append(url)
+                pdfs[oldName] = name
+            }
+            for i in archive.data.projects.indices {
+                if let name = archive.data.projects[i].coverFilename {
+                    archive.data.projects[i].coverFilename = images[name]
+                }
+                for c in archive.data.projects[i].charts?.indices ?? 0..<0 {
+                    if let name = archive.data.projects[i].charts?[c].imageFilename {
+                        archive.data.projects[i].charts?[c].imageFilename = images[name]
+                    }
+                }
+                archive.data.projects[i].clock.startedAt = nil
+                archive.data.projects[i].statisticsSessionStart = nil
+                if let name = archive.data.projects[i].pattern?.filename {
+                    archive.data.projects[i].pattern?.filename = pdfs[name]!
+                }
+            }
+            for i in archive.data.patterns?.indices ?? 0..<0 {
+                let old = archive.data.patterns![i]
+                archive.data.patterns?[i].filename = (old.isPDF ? pdfs[old.filename] : images[old.filename])!
+                if let image = old.imageFilename { archive.data.patterns?[i].imageFilename = images[image] }
+                if old.guide != nil {
+                    archive.data.patterns?[i].guide?.filename = (old.isPDF ? pdfs[old.filename] : images[old.filename])!
+                }
+            }
+            for i in archive.data.yarns?.indices ?? 0..<0 {
+                if let name = archive.data.yarns?[i].photoFilename {
+                    archive.data.yarns?[i].photoFilename = images[name]
+                }
+            }
+            if loadFailed, FileManager.default.fileExists(atPath: Self.stateURL.path) {
+                try FileManager.default.copyItem(
+                    at: Self.stateURL, to: Self.directory.appendingPathComponent("unreadable-\(UUID().uuidString).json")
+                )
+            }
+            let oldFiles = data.allPatternFiles
+            let oldMedia = data.allMediaFiles
+            try commit(archive.data, allowRecovery: true, reconcile: false)
+            removeUnusedMedia(oldMedia)
+            removeUnusedPatterns(oldFiles)
+        } catch {
+            for url in created { try? FileManager.default.removeItem(at: url) }
+            throw error
+        }
+    }
+}
