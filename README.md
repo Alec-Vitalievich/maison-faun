@@ -3,7 +3,7 @@
 # Atelier de Maison Faun
 
 **iPhone · iOS 17+ · SwiftUI · v2.2.0**  
-[Download source ZIP](https://github.com/Alec-Vitalievich/maison-faun/archive/refs/heads/main.zip) · [Install](#install) · [User guide](GUIDE.md) · [Release notes](CHANGELOG.md)
+[Interactive preview](https://alec-vitalievich.github.io/maison-faun/) · [BariStore & updates](https://alec-vitalievich.github.io/maison-faun/#install) · [Download source ZIP](https://github.com/Alec-Vitalievich/maison-faun/archive/refs/heads/main.zip) · [Install](#install) · [User guide](GUIDE.md) · [Release notes](CHANGELOG.md)
 
 Pick up your knitting where you left off. Open a project to see the current instruction or chart just above the counter. Tap **+** after finishing a row, or **−** to undo a tap.
 
@@ -21,7 +21,9 @@ Choose **Home → Scan pattern → Try the Blossom Sampler**. The [practice PDF]
 
 ## Install
 
-This is a source release. You need a Mac with Xcode. For a quick trial, open **PurlBloom.xcodeproj**, choose an iPhone simulator and press **⌘R**.
+**On iPhone** open the [installation page](https://alec-vitalievich.github.io/maison-faun/#install) in Safari. It shows when an IPA is available. Install from the BariStore source to receive new versions under **My Apps → Updates**. Back up before replacing a file installation. Reuse the original App ID and signing team.
+
+**To build from source** you need a Mac with Xcode. The source on this branch and the packaged IPA can have different versions. For a quick trial, open **PurlBloom.xcodeproj**, choose an iPhone simulator and press **⌘R**.
 
 1. Download and unzip the source. Set a unique `PB_BUNDLE_ID` in [Config.xcconfig](Config.xcconfig).
 2. Open **PurlBloom.xcodeproj**. Select your signing team for both **PurlBloom** and **PurlBloomLiveActivity**.
