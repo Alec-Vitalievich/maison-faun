@@ -96,7 +96,7 @@ struct ProjectView: View {
         if project.showingGuideCounter {
             EmptyView()
         } else if let counter = project.selectedCounter {
-            mainCounter(counter, project: project)
+            mainCounter(counter, project: project).overlay { FaunLace() }
                 .disabled(project.review?.completedAt != nil)
         } else {
             Button("Add your first counter", systemImage: "plus") {

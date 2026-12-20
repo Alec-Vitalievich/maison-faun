@@ -142,6 +142,7 @@ struct CastOnCard: View {
                 Button("Reset stitches") { reset = true }.font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).disabled(value.count == 0)
             }
         }
+        .overlay { FaunLace() }
         .alert("Cast-on target", isPresented: $edit) {
             TextField("Stitches", text: $field).keyboardType(.numberPad)
             Button("Save") { update(CastOn(count: value.count, target: Int(field))) }

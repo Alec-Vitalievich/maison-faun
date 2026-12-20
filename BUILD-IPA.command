@@ -59,7 +59,7 @@ build(){
     fi
     ditto "$app" "$dest/Payload/$target.app"
     cd "$dest"
-    ditto -c -k --keepParent Payload "$label.ipa"
+    ditto -c -k --norsrc --noextattr --keepParent Payload "$label.ipa"
     unzip -tq "$label.ipa"
     unzip -Z1 "$label.ipa" | grep -Fx "Payload/$target.app/$(readkey "$app" CFBundleExecutable)"
     mv -f "$label.ipa" "$out/$label.ipa"

@@ -255,3 +255,47 @@ extension SizeSelectionTests {
         XCTAssertEqual(options.render("K1 (2, 3, 4), K5 (6, 7)."), "K1 (2, 3, 4), K7.")
     }
 }
+
+extension WorkspaceTests {
+    func testColourwayIdentityAndStock() throws {
+        var yarn = YarnEntry.starters[0]
+        yarn.stockGrams=12.5
+        yarn.colourway="Blush"
+        yarn.dyeLot="123"
+        yarn.projectID=UUID()
+        yarn.photoFilename="photo"
+        let decoded = try JSONDecoder().decode(YarnEntry.self,from:JSONEncoder().encode(yarn))
+        XCTAssertEqual(decoded.skeins,0.5)
+        XCTAssertEqual(decoded.gramsRemaining,12.5)
+        let copy = decoded.colourCopy()
+        XCTAssertNotEqual(copy.id,yarn.id)
+        XCTAssertEqual(copy.brand,yarn.brand)
+        XCTAssertEqual(copy.metresPerSkein,150)
+        XCTAssertEqual(copy.colourway,"")
+        XCTAssertEqual(copy.dyeLot,"")
+        XCTAssertNil(copy.projectID)
+        XCTAssertNil(copy.photoFilename)
+        XCTAssertEqual(YarnEntry.catalogue([copy,yarn]).count,2)
+        yarn.stockGrams=0
+        XCTAssertEqual(yarn.skeins,0)
+    }
+    func testYarnImport() throws {
+        let json = #"{"yarns":{"1":{"id":1,"name":"Sample","yarn_company":{"name":"Brand"},"yarn_weight":{"name":"DK"},"grams":50,"yardage":100,"yarn_fibers":[{"fiber_type":{"name":"Silk"},"percentage":100}]}}}"#
+        let rows = try YarnLookup.parse(Data(json.utf8))
+        let entry = YarnLookup.entry(try XCTUnwrap(rows.first))
+        XCTAssertEqual(entry.brand,"Brand")
+        XCTAssertEqual(entry.weight,"DK")
+        XCTAssertEqual(entry.gramsPerSkein,50)
+        XCTAssertEqual(entry.fibre,"100% Silk")
+        XCTAssertEqual(entry.metresPerSkein,91)
+        XCTAssertTrue(try YarnLookup.parse(Data(#"{"yarns":[]}"#.utf8)).isEmpty)
+    }
+    func testPastedListing() throws {
+        let item = try XCTUnwrap(YarnLookup.pasted("Weight\nLace ?\nMeterage\n164 yards (150 meters)\nUnit weight\n25 grams\nFibers\n74% Alpaca\n26% Silk",base:YarnEntry()))
+        XCTAssertEqual(item.metresPerSkein,150)
+        XCTAssertEqual(item.gramsPerSkein,25)
+        XCTAssertEqual(item.weight,"Lace")
+        XCTAssertEqual(item.fibre,"74% Alpaca, 26% Silk")
+        XCTAssertNil(YarnLookup.pasted("No match",base:item))
+    }
+}

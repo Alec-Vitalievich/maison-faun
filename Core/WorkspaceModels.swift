@@ -175,3 +175,86 @@ extension AppData {
         rowEvents?.append(RowEvent(projectID: projectID, sourceID: sourceID, date: date, delta: delta))
     }
 }
+
+extension YarnEntry {
+    func colourCopy() -> YarnEntry {
+        YarnEntry(name: name, brand: brand, fibre: fibre, weight: weight,
+                  gramsPerSkein: gramsPerSkein, metresPerSkein: metresPerSkein)
+    }
+    static let starters = [
+        YarnEntry(name:"Cumulus",brand:"Fyberspates",fibre:"74% baby Suri alpaca, 26% silk",weight:"Lace",gramsPerSkein:25,metresPerSkein:150),
+        YarnEntry(name:"Soft Silk Mohair",brand:"Knitting for Olive",fibre:"70% mohair, 30% silk",weight:"Lace",gramsPerSkein:25,metresPerSkein:225)
+    ]
+    mutating func applySpecs(_ source: YarnEntry) {
+        name = source.name
+        brand = source.brand
+        fibre = source.fibre
+        weight = source.weight
+        gramsPerSkein = source.gramsPerSkein
+        metresPerSkein = source.metresPerSkein
+    }
+    var stockGrams: Double {
+        get { gramsRemaining }
+        set { if gramsPerSkein > 0 { skeins = newValue / gramsPerSkein } }
+    }
+    static func catalogue(_ stash: [YarnEntry]) -> [YarnEntry] {
+        var seen = Set<String>()
+        return (stash.reversed() + starters).filter {
+            seen.insert(($0.brand.trimmingCharacters(in:.whitespaces)+"|"+$0.name.trimmingCharacters(in:.whitespaces)).lowercased()).inserted
+        }.sorted { $0.brand + $0.name < $1.brand + $1.name }
+    }
+}
+
+enum YarnLookup {
+    typealias Row = [String:Any]
+    static func parse(_ data: Data) throws -> [Row] {
+        guard let root = try JSONSerialization.jsonObject(with:data) as? Row else { return [] }
+        if let yarn = root["yarn"] as? Row { return [yarn] }
+        if let map = root["yarns"] as? [String:Row] { return Array(map.values) }
+        return root["yarns"] as? [Row] ?? []
+    }
+    static func entry(_ row: Row) -> YarnEntry {
+        func string(_ v: Any?) -> String {
+            if let s = v as? String { return s }
+            if let n = v as? NSNumber { return n.stringValue }
+            return (v as? Row)?["name"] as? String ?? ""
+        }
+        let blend = (row["yarn_fibers"] as? [Row] ?? []).compactMap { part -> String? in
+            let pct = string(part["percentage"])
+            let fiber = string(part["fiber_type"] ?? part["fiber"] ?? part["name"])
+            return fiber.isEmpty ? nil : (pct.isEmpty ? "" : pct+"% ")+fiber
+        }
+        let metres = Double(string(row["meterage"] ?? row["meters"])) ?? ((Double(string(row["yardage"])) ?? 0)*0.9144).rounded()
+        let company = string(row["yarn_company"])
+        return YarnEntry(name:string(row["name"]),brand:company.isEmpty ? string(row["yarn_company_name"]) : company,
+                         fibre:blend.isEmpty ? string(row["fiber_content"]) : blend.joined(separator:", "),
+                         weight:string(row["yarn_weight"] ?? row["yarn_weight_name"]),
+                         gramsPerSkein:Double(string(row["grams"])) ?? 0,metresPerSkein:metres)
+    }
+}
+
+extension YarnLookup {
+    static func pasted(_ text: String, base: YarnEntry) -> YarnEntry? {
+        let lines = text.components(separatedBy:.newlines).map { $0.trimmingCharacters(in:.whitespaces) }.filter { !$0.isEmpty }
+        let raw = lines.joined(separator:" ")
+        func first(_ pattern: String) -> String? {
+            guard let range = raw.range(of:pattern,options:[.regularExpression,.caseInsensitive]) else { return nil }
+            return String(raw[range])
+        }
+        func number(_ unit:String) -> Double? {
+            guard let match = first(#"\b[0-9]+(?:\.[0-9]+)?\s*(?:"# + unit + #")\b"#) else { return nil }
+            return Double(String(match.prefix { $0.isNumber || $0 == "." }))
+        }
+        var yarn = base
+        var found = false
+        if let g = number("g|grams?") { yarn.gramsPerSkein=g;found=true }
+        if let m = number("m|meters?|metres?") { yarn.metresPerSkein=m;found=true }
+        else if let yd = number("yards?|yds?") { yarn.metresPerSkein=(yd*0.9144).rounded();found=true }
+        if let w = first(#"(?<=weight )(?:(?:light|heavy|super) )?(?:lace|fingering|sport|dk|worsted|aran|bulky|chunky|jumbo|cobweb)\b"#) {
+            yarn.weight=w;found=true
+        }
+        let fibres = lines.filter { $0.range(of:#"^\d{1,3}(?:\.\d+)?\s*%\s*\p{L}"#,options:.regularExpression) != nil }
+        if !fibres.isEmpty { yarn.fibre=fibres.joined(separator:", ");found=true }
+        return found ? yarn : nil
+    }
+}

@@ -88,3 +88,28 @@ struct FaunPortrait: View {
         }
     }
 }
+
+// Repeated scallops and eyelets follow the same rounded seam in both targets.
+struct FaunLace: View {
+    var small = false
+    var body: some View {
+        let width: CGFloat = small ? 4 : 9
+        let radius: CGFloat = small ? 9 : 22
+        let seam = RoundedRectangle(cornerRadius: radius, style: .circular)
+        let rose = Color(red: 0.66, green: 0.37, blue: 0.48)
+        let cream = Color(red: 1, green: 0.975, blue: 0.94)
+        ZStack {
+            seam.stroke(
+                rose.opacity(0.8), style: StrokeStyle(lineWidth: width + 1, lineCap: .round, dash: [0.1, width + 0.6]))
+            seam.stroke(cream, style: StrokeStyle(lineWidth: width, lineCap: .round, dash: [0.1, width + 0.6]))
+            seam.stroke(
+                rose.opacity(0.76),
+                style: StrokeStyle(lineWidth: width * 0.32, lineCap: .round, dash: [0.1, width + 0.6]))
+            seam.inset(by: width * 0.45).stroke(rose.opacity(0.65), lineWidth: 0.7)
+            if !small {
+                seam.inset(by: 7).stroke(
+                    rose.opacity(0.55), style: StrokeStyle(lineWidth: 0.9, lineCap: .round, dash: [2, 3]))
+            }
+        }.padding(width * 0.5 + 0.5).allowsHitTesting(false).accessibilityHidden(true)
+    }
+}

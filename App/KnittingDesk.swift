@@ -255,7 +255,7 @@ struct KnittingDesk: View {
             }.font(.custom("Gaegu-Regular", size: 18))
         }.padding(16).foregroundStyle(PurlTheme.ink)
             .background(PurlTheme.blush, in: RoundedRectangle(cornerRadius: 22))
-            .overlay(RoundedRectangle(cornerRadius: 22).stroke(Color(chartHex: "A77A93").opacity(0.5)))
+            .overlay { FaunLace() }
     }
 
     private func deskTools(_ p: KnittingProject, _ step: GuideStep) -> some View {

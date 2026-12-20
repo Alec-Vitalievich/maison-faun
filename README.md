@@ -2,7 +2,7 @@
 
 # Atelier de Maison Faun
 
-**iPhone · iOS 17+ · SwiftUI · v2.2.0**  
+**iPhone · iOS 17+ · SwiftUI · v2.3.0**  
 [Interactive preview](https://alec-vitalievich.github.io/maison-faun/) · [BariStore & updates](https://alec-vitalievich.github.io/maison-faun/#install) · [Download source ZIP](https://github.com/Alec-Vitalievich/maison-faun/archive/refs/heads/main.zip) · [Install](#install) · [User guide](GUIDE.md) · [Release notes](CHANGELOG.md)
 
 Pick up your knitting where you left off. Open a project to see the current instruction or chart just above the counter. Tap **+** after finishing a row, or **−** to undo a tap.
@@ -40,3 +40,8 @@ Projects, patterns and photos are stored locally. Pattern recognition uses Apple
 Open **START-HERE.html** locally for an illustrated tour. Run `swift test` for core checks. Test device features separately.
 
 [Installation and updates](INSTALLATION.md) · [Development](DEVELOPMENT.md) · [Testing](TESTING.md) · [Report a bug](https://github.com/Alec-Vitalievich/maison-faun/issues/new/choose) · [Usage rights](RIGHTS.md)
+
+
+## Publishing updates
+
+A push to main that raises the Xcode marketing version triggers the release workflow. Increase the build number too. Use the commit subject for public release notes. The workflow runs core tests, builds the unsigned device IPA, uploads a versioned GitHub Release and verifies the download before updating the BariStore feed. Existing versions are skipped. To retry after a fix, choose Actions → Publish to BariStore → Run workflow on main.

@@ -29,8 +29,8 @@ struct PurlBloomLiveActivity: Widget {
                 }
                 if let instruction = state.instruction {
                     Text(instruction).font(.system(size: 15, weight: .medium)).lineLimit(2).minimumScaleFactor(0.86)
-                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 9).padding(.vertical, 3)
-                        .background(ivory, in: RoundedRectangle(cornerRadius: 9)).layoutPriority(1)
+                        .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 11).padding(.vertical, 5)
+                        .background(ivory, in: RoundedRectangle(cornerRadius: 9)).overlay { FaunLace(small:true) }.layoutPriority(1)
                 }
                 HStack(spacing: 6) {
                     Button(intent: NextCounterIntent(projectID: id)) {
@@ -80,6 +80,8 @@ struct PurlBloomLiveActivity: Widget {
                     VStack(alignment: .leading, spacing: 4) {
                         if let line = context.state.instruction {
                             Text(line).font(.subheadline).lineLimit(2).minimumScaleFactor(0.85)
+                            .frame(maxWidth:.infinity,alignment:.leading).padding(.horizontal,11).padding(.vertical,5)
+                            .overlay { FaunLace(small:true) }
                         } else {
                             ActivityLastTap(state: context.state)
                         }

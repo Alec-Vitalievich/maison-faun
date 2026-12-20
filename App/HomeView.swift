@@ -1,3 +1,4 @@
+import UIKit
 import SwiftUI
 import UserNotifications
 
@@ -300,6 +301,7 @@ private struct PreferencesView: View {
                         "If a running timer still prevents the card from appearing on your iOS version, enable this and restart the controls. The timer keeps counting; its Lock Screen number refreshes when you tap a control or return to the app."
                     ).font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).foregroundStyle(.secondary)
                 }
+                BariStoreUpdates()
             }.navigationTitle("Settings").toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -358,5 +360,73 @@ enum WeeklyReminder {
             UNNotificationRequest(
                 identifier: "purlbloom.sunday", content: content,
                 trigger: UNCalendarNotificationTrigger(dateMatching: components, repeats: true)))
+    }
+}
+
+// Only contacts the public release feed when the user asks.
+private struct PublishedVersions: Decodable {
+    struct App: Decodable {
+        struct Release: Decodable { let version: String }
+        let bundleIdentifier: String
+        let versions: [Release]
+    }
+    let apps: [App]
+}
+
+@MainActor
+private struct BariStoreUpdates: View {
+    private let source = "https://raw.githubusercontent.com/Alec-Vitalievich/maison-faun/gh-pages/source.json"
+    private let bundle = "com.jan.purlbloom2026"
+    private let current = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+    @State private var checking = false
+    @State private var message = ""
+    @State private var available = false
+
+    var body: some View {
+        Section {
+            LabeledContent("Installed version", value: current)
+            Button(checking ? "Checking…" : "Check for updates") {
+                Task { await check() }
+            }.disabled(checking)
+            if !message.isEmpty { Text(message).font(.footnote) }
+            if available {
+                Button("Open in BariStore") {
+                    let command = "baristore open sourceapp " + source + " " + bundle
+                    let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+                    if let escaped = command.addingPercentEncoding(withAllowedCharacters: allowed),
+                       let url = URL(string: "ashell://" + escaped) {
+                        UIApplication.shared.open(url) { opened in
+                            if !opened { message = "Open BariStore and add the source from the installation guide." }
+                        }
+                    }
+                }
+            }
+            Link("Installation guide", destination: URL(string: "https://alec-vitalievich.github.io/maison-faun/#install")!)
+        } header: { Text("App updates") }
+          footer: { Text("Checks GitHub on request. Back up first and keep your existing signing team and app ID in BariStore.") }
+    }
+
+    private func check() async {
+        checking = true
+        available = false
+        message = ""
+        defer { checking = false }
+        do {
+            let request = URLRequest(url: URL(string: source)!, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: 15)
+            let (data, response) = try await URLSession.shared.data(for: request)
+            guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+            let feed = try JSONDecoder().decode(PublishedVersions.self, from: data)
+            guard let latest = feed.apps.first(where: { $0.bundleIdentifier == bundle })?.versions.first?.version else {
+                message = "No IPA has been published yet."
+                return
+            }
+            guard latest.range(of: #"^[0-9]+\.[0-9]+\.[0-9]+$"#, options: .regularExpression) != nil else {
+                throw URLError(.cannotParseResponse)
+            }
+            available = latest.compare(current, options: .numeric) == .orderedDescending
+            message = available ? "Version \(latest) is available." : "No newer version is available."
+        } catch {
+            message = "Couldn’t check for updates. Try again later or check BariStore."
+        }
     }
 }
