@@ -12,11 +12,14 @@ final class LiveActivityController {
 
     private func content(for project: KnittingProject) -> KnittingActivity.ContentState {
         let counter = project.selectedCounter
+        let sectionTitle = project.pattern.flatMap { guide in
+            guide.active.map { guide.wording($0.title) }
+        }
         let index = project.counters.firstIndex { $0.id == counter?.id } ?? 0
         return KnittingActivity.ContentState(
             projectName: String(project.name.prefix(60)), counterID: counter?.id.uuidString ?? "",
             counterName: String(
-                ((project.showingGuideCounter ? project.pattern?.active?.title : nil) ?? counter?.name
+                ((project.showingGuideCounter ? sectionTitle : nil) ?? counter?.name
                     ?? "Add a counter in the app").prefix(50)),
             count: project.displayCount,
             counterPosition: project.counters.isEmpty ? "0 counters" : "\(index + 1) of \(project.counters.count)",

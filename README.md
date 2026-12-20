@@ -2,10 +2,14 @@
 
 # Atelier de Maison Faun
 
-**iPhone · iOS 17+ · SwiftUI · v2.1.0**  
+**iPhone · iOS 17+ · SwiftUI · v2.2.0**  
 [Download source ZIP](https://github.com/Alec-Vitalievich/maison-faun/archive/refs/heads/main.zip) · [Install](#install) · [User guide](GUIDE.md) · [Release notes](CHANGELOG.md)
 
 Pick up your knitting where you left off. Open a project to see the current instruction or chart just above the counter. Tap **+** after finishing a row, or **−** to undo a tap.
+
+## Knit your size
+
+Tap **Choose size** above the instructions and confirm the order in your pattern. For S, M, L, choosing M turns “Cast on 80 (84, 88) sts” into “Cast on 84 sts”. The guide and linked Lock Screen use the same choice. Switch back to **All sizes** at any time. See the [size guide](GUIDE.md#choose-size) for supported formats.
 
 ## Try a pattern
 

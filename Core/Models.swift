@@ -86,6 +86,7 @@ struct PatternGuide: Codable, Equatable {
     var steps: [GuideStep]
     var warnings: [String]
     var sizeNote = ""
+    var sizing: PatternSizing? = nil
     var reviewed = false
     var referenceText: String? = nil
     var builderVersion: Int? = nil

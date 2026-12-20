@@ -12,8 +12,8 @@ struct PurlBloomApp: App {
 
     init() {
         let bar = UINavigationBar.appearance()
-        if let title = UIFont(name: "Ballet28pt-Regular", size: 30) { bar.titleTextAttributes = [.font: title] }
-        if let large = UIFont(name: "Ballet28pt-Regular", size: 40) { bar.largeTitleTextAttributes = [.font: large] }
+        if let title = UIFont(name: "Ballet28pt-Regular", size: 21) { bar.titleTextAttributes = [.font: title] }
+        if let large = UIFont(name: "Ballet28pt-Regular", size: 29) { bar.largeTitleTextAttributes = [.font: large] }
     }
 
     var body: some Scene {
@@ -166,5 +166,17 @@ struct Ribbon: Shape {
         p.move(to: CGPoint(x: 25, y: 12))
         p.addCurve(to: CGPoint(x: 38, y: 29), control1: CGPoint(x: 30, y: 13), control2: CGPoint(x: 27, y: 26))
         return p.applying(CGAffineTransform(scaleX: rect.width / 50, y: rect.height / 30))
+    }
+}
+
+extension Text {
+    // Ballet's swashes extend beyond the advance width of the first letter.
+    // Leave space inside clipping parents and allow wrapped lines to grow.
+    func balletHeading(_ points: CGFloat, relativeTo style: Font.TextStyle = .title2) -> some View {
+        self.font(.custom("Ballet28pt-Regular", size: points, relativeTo: style))
+            .lineSpacing(4)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, points * 0.23)
+            .padding(.vertical, points * 0.16)
     }
 }

@@ -7,7 +7,7 @@
 @media(max-width:880px){main{gap:24px;grid-template-columns:1fr minmax(330px,40vw);padding:0 0 36px}h1{font-size:42px}}@media(max-width:750px){main{display:flex;flex-direction:column;align-items:center}.intro,.hint{max-width:none}.copy{display:contents}.lead{order:0}.instructions{order:2}figure{order:1;width:min(408px,100%)}header{margin-bottom:22px}h1{font-size:38px}.screen{padding:15px;min-height:620px}.wordmark{font-size:25px}.tabs{gap:5px;margin:16px 0}.tabs button{padding:8px 12px}.hint{min-height:0}.story .metric{font-size:48px}.story{min-height:515px}.tag{letter-spacing:1.3px}.feature h3{font-size:21px}.screen h3{font-size:20px}}
 </style></head>
 <body>
-<div class="shell"><header><span class="wordmark">Atelier de Maison Faun</span><span class="tag">iPhone &nbsp; / &nbsp; Edition 2.1</span></header>
+<div class="shell"><header><span class="wordmark">Atelier de Maison Faun</span><span class="tag">iPhone &nbsp; / &nbsp; Edition 2.2</span></header>
 <style>
 @font-face{font-family:Gaegu;src:url(Resources/Gaegu-Bold.ttf)}@font-face{font-family:Ballet;src:url(Resources/Ballet_28pt-Regular.ttf)}
 .shell>header .wordmark{font:36px/1.25 Ballet,serif}
@@ -45,6 +45,7 @@
 <div class="flexline"><span>☰ Section 3 of 8</span><span style="background:#f8cddb;border-radius:22px;padding:8px 12px;font-size:17px">▷ Start timer</span></div>
 <div class="flexline"><div class="scriptname">Yoke</div><svg width="48" height="48"><use href="#faun"/></svg></div>
 <div style="height:4px;border-radius:4px;background:linear-gradient(90deg,#b95677 26%,#e6d6df 26%);margin-bottom:16px"></div>
+<label class="flexline">My size<select id="trySize" style="color:#582f40;background:#fce6ed;border:1px solid #c8909c;font:18px Gaegu,sans-serif;border-radius:18px;padding:7px 14px"><option>All sizes</option><option>S</option><option selected>M</option><option>L</option></select></label>
 <div class="wordline" aria-live="polite"></div>
 <div class="panel">
 <div class="flexline"><span>Current row</span><span>Yoke</span></div>
@@ -55,7 +56,7 @@
 <section>
 <div class="tag">Interactive preview · Sample instructions</div>
 <h2>One row, two views</h2>
-<p>Use + or − in either view to try rows 25–29. The project and Lock Screen follow the same row. This example leaves your saved project untouched.</p>
+<p>Choose a size on row 27 to update both instructions. Use + or − in either view to try rows 25–29. The project and Lock Screen follow the same row. This example leaves your saved project untouched.</p>
 <div class="demoLock">
 <div class="flexline"><svg width="32" height="32"><use href="#faun"/></svg><b style="margin-right:auto">Betty slipover</b>04:52:53</div>
 <div class="flexline"><strong></strong><span style="margin-right:auto">Yoke</span><button data-move="-1" aria-label="Previous Lock Screen row">−</button><button data-move="1" aria-label="Next Lock Screen row">+</button></div>
@@ -66,7 +67,8 @@
 </section></div>
 <script>
 (()=>{let row=27;const sample=document.getElementById('knitSample'),lines=['Knit.','Purl.','K5, increase, K6 and repeat.','Knit.','K3, P2 and repeat.'];
-function update(){sample.querySelectorAll('strong').forEach(el=>el.textContent=row);sample.querySelector('.wordline').textContent=lines[row-25];sample.querySelector('.liveText').textContent='Row '+row+' · '+lines[row-25];sample.querySelectorAll('button').forEach(b=>{const n=row+Number(b.dataset.move);b.disabled=n<25||n>29;b.onclick=()=>{row=n;update()}})}update()})();
+const sizes=sample.querySelector('select');sizes.onchange=update;
+function update(){lines[2]=['K4 (5, 6), increase, K5 (6, 7) and repeat.','K4, increase, K5 and repeat.','K5, increase, K6 and repeat.','K6, increase, K7 and repeat.'][sizes.selectedIndex];sample.querySelectorAll('strong').forEach(el=>el.textContent=row);sample.querySelector('.wordline').textContent=lines[row-25];sample.querySelector('.liveText').textContent='Row '+row+' · '+lines[row-25];sample.querySelectorAll('button').forEach(b=>{const n=row+Number(b.dataset.move);b.disabled=n<25||n>29;b.onclick=()=>{row=n;update()}})}update()})();
 </script>
 <main>
 <section class="copy"><div class="lead">

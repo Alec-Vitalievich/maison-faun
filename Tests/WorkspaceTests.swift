@@ -170,3 +170,88 @@ final class CounterTapTests: XCTestCase {
         XCTAssertEqual(CounterTap(date: now, delta: -1).label(at: now), "Last tapped − · just now")
     }
 }
+
+final class SizeSelectionTests: XCTestCase {
+    let medium = PatternSizing(order: "XS, S, M, L, XL", selection: "M")
+
+    func testSizesAndGroups() {
+        XCTAssertEqual(medium.render("CO 80 (84, 88, 92, 96) sts."), "CO 88 sts.")
+        XCTAssertEqual(medium.render("K5 (6) 7 (8) 9, P2[3,4,5,6]."), "K7, P4.")
+        XCTAssertEqual(medium.render("K5 (6, 7) [8, 9], then 2/3/4/5/6 rows"), "K7, then 4 rows")
+        XCTAssertEqual(medium.render("Work 1 (1.5) 2 (2.5) 3 cm."), "Work 2 cm.")
+        XCTAssertEqual(medium.render("🧶 10 (12 14 16 18) stitches"), "🧶 14 stitches")
+        XCTAssertEqual(medium.render("K(1, 2, 3, 4, 5)"), "K3")
+    }
+
+    func testNoGuessing() {
+        for text in ["K1, P2, K3, P4, K5", "Rows 1–5 (RS): (K2, P2) 5 times",
+                     "K2 (3,4,5) sts", "10 (12,14,16,18,20)", "3/4 sleeve, 3.5 mm", "3 (4) 5 (6) 7 (8)"] {
+            XCTAssertEqual(medium.render(text), text)
+        }
+        let group = "40 (44, 48)"
+        XCTAssertEqual(PatternSizing(order: "S M L").render(group), group)
+        XCTAssertEqual(PatternSizing(order: "S M M", selection: "M").render(group), group)
+        XCTAssertEqual(PatternSizing(order: "1 2 3", selection: "2").render(group), "44")
+        XCTAssertEqual(PatternSizing(order: "S M", selection: "M").render("1/2"), "1/2")
+    }
+
+    func testSuggestionRequiresSelection() {
+        let option = PatternSizing.suggested([PatternPage(number: 1, text: "SIZES:\nXS (S) M (L) XL", usedOCR: true)])
+        XCTAssertEqual(option.labels, medium.labels)
+        XCTAssertNil(option.selected)
+    }
+
+    func testExistingGuideAndLiveRow() throws {
+        var p = KnittingProject(name: "Example")
+        let text = "Row 1: K1 (2) 3 (4) 5.\nRow 2: P6 (7) 8 (9) 10."
+        let step = GuideStep(title: "Yoke", instruction: text, pageNumber: 1)
+        p.pattern = PatternGuide(filename: "a", displayName: "a", pages: [], steps: [step], warnings: [], sizeNote: "old")
+        p.alignGuide(select: true)
+        let old = try JSONDecoder().decode(KnittingProject.self, from: JSONEncoder().encode(p))
+        XCTAssertEqual(old.currentInstruction, "K1 (2) 3 (4) 5.")
+        p.pattern?.sizing = medium
+        XCTAssertEqual(p.liveRow, "Row 1 · K3.")
+        var data = AppData(projects: [p])
+        try data.countFromControl(projectID: p.id, counterID: XCTUnwrap(p.guideCounter?.id), delta: 1)
+        p = try JSONDecoder().decode(KnittingProject.self, from: JSONEncoder().encode(data.projects[0]))
+        XCTAssertEqual(p.liveRow, "Row 2 · P8.")
+        p.pattern?.sizing?.selection = "XL"
+        XCTAssertEqual(p.liveRow, "Row 2 · P10.")
+        p.pattern?.sizing?.selection = nil
+        XCTAssertEqual(p.liveRow, "Row 2 · P6 (7) 8 (9) 10.")
+        XCTAssertEqual(p.pattern?.active?.instruction, text)
+        XCTAssertEqual(p.pattern?.sizeNote, "old")
+    }
+
+    func testCastTarget() {
+        let step = GuideStep(title:"Cast on", instruction:"Cast on 24 (26, 28, 30, 32) sts.", pageNumber:1, castOn: CastOn())
+        XCTAssertEqual(medium.castTarget(step), 28)
+        XCTAssertNil(step.castOn?.target)
+    }
+}
+
+extension SizeSelectionTests {
+    func testPDFScanToGuide() throws {
+        let pages = [PatternPage(number: 1, text: """
+            SWEATER
+            Sizes: XS (S) M (L) XL
+            INSTRUCTIONS
+            Cast on 60 (64) 68 (72) 76 stitches.
+            Row 1: K1 (2) 3 (4) 5, purl to end.
+            Row 2: Purl.
+            """, usedOCR: false)]
+        let draft = PatternPlan.make(pages: pages, charts: [])
+        var options = PatternSizing.suggested(pages)
+        options.selection = "M"
+        let cast = try XCTUnwrap(draft.steps.first(where: { $0.castOn != nil }))
+        XCTAssertEqual(options.castTarget(cast), 68)
+        let first = try XCTUnwrap(draft.steps.first(where: { $0.instruction.contains("Row 1") }))
+        XCTAssertEqual(PatternPlan.rowText(options.render(first.instruction), row: 1), "K3, purl to end.")
+    }
+    func testUnitRunsAndNumberedAlternatives() {
+        let options = PatternSizing(order:"1, 2, 3", selection:"3")
+        XCTAssertEqual(options.render("Cast on 40-44-48 sts, work 6 (8:10) rounds."), "Cast on 48 sts, work 10 rounds.")
+        XCTAssertEqual(options.render("2026-12-20, rows 1–3, (k2, p2) twice."), "2026-12-20, rows 1–3, (k2, p2) twice.")
+        XCTAssertEqual(options.render("K1 (2, 3, 4), K5 (6, 7)."), "K1 (2, 3, 4), K7.")
+    }
+}

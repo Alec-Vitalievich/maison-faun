@@ -25,7 +25,7 @@ struct ActivityView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 17) {
                     HStack {
-                        Text("Knitting journal").font(.custom("Ballet28pt-Regular", size: 36, relativeTo: .title))
+                        Text("Knitting journal").balletHeading(36, relativeTo: .title)
                         Spacer()
                         Button {
                             share = true
@@ -186,7 +186,7 @@ struct ActivityView: View {
         let skip = (Calendar.current.component(.weekday, from: summary.interval.start) + 5) % 7
         return PurlCard {
             VStack(spacing: 12) {
-                Text("Days on the needles").font(.custom("Ballet28pt-Regular", size: 29))
+                Text("Days on the needles").balletHeading(29)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 9) {
                     ForEach(0..<7, id: \.self) { i in
                         Text(["M", "T", "W", "T", "F", "S", "S"][i]).font(.custom("Gaegu-Bold", size: 14, relativeTo: .caption2))

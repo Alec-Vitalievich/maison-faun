@@ -1,4 +1,8 @@
-# Verification for Maison Faun 2.1
+# Verification for Maison Faun 2.2
+
+The 77 portable tests include a multi-size scan, reversible filtering, saved selections, linked row changes and Live Activity text. On iPhone, check the home title and long card names with larger text. Verify the size picker in a new import and an existing project. Compare the pattern with its Lock Screen cue, change size without advancing and confirm the original text in Edit section.
+
+## Earlier verification for 2.1
 
 ## Checks completed outside Xcode
 

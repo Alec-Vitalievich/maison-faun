@@ -78,8 +78,7 @@ struct PatternLibraryView: View {
                                             .background(PurlTheme.blush, in: Capsule()).padding(9)
                                     }
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(pattern.title).font(.custom("Ballet28pt-Regular", size: 26))
-                                        .lineLimit(2, reservesSpace: true)
+                                    Text(pattern.title).balletHeading(26).lineLimit(3).minimumScaleFactor(0.75)
                                     Text(pattern.designer.isEmpty ? "Add a designer" : pattern.designer)
                                         .font(.custom("Gaegu-Regular", size: 17)).lineLimit(1)
                                     Text(pattern.difficulty.isEmpty ? pattern.notes : pattern.difficulty)

@@ -36,10 +36,10 @@ struct PatternView: View {
                         systemImage: guide.reviewed ? "checkmark.seal" : "exclamationmark.circle"
                     )
                     .foregroundStyle(guide.reviewed ? .secondary : PurlTheme.rose)
-                    if !guide.sizeNote.isEmpty { Text("Your size: \(guide.sizeNote)").font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)) }
+                    if !guide.sizeNote.isEmpty { Text(guide.sizeNote).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)) }
                     Text("\(guide.steps.filter(\.isComplete).count) of \(guide.steps.count) steps complete")
                         .font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).foregroundStyle(.secondary)
-                    Button("Review notes & size", systemImage: "pencil.and.list.clipboard") { reviewing = true }
+                    Button(guide.sizing?.selected.map { "Size \($0) · Review notes & size" } ?? "Choose size & review notes", systemImage: "pencil.and.list.clipboard") { reviewing = true }
                     Button("Open original PDF", systemImage: "doc.text.magnifyingglass") { openPDF(page: 1) }
                     Button("Rebuild guide as pattern stages", systemImage: "arrow.triangle.2.circlepath") {
                         confirmRebuild = true
@@ -66,7 +66,7 @@ struct PatternView: View {
                 }
                 Section {
                     Text(
-                        "Follow the original pattern when a step contains alternatives, charts, repeats or simultaneous shaping. The checklist keeps the extracted wording; it does not calculate a size-specific pattern."
+                        "Check remaining alternatives, charts and shaping against the PDF. Edit section always opens the original wording."
                     )
                     .font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).foregroundStyle(.secondary)
                 }
@@ -97,11 +97,11 @@ struct PatternView: View {
                                 Text(
                                     "STAGE \(index + 1) · PAGES \((step.sourcePages ?? [step.pageNumber]).map(String.init).joined(separator:", "))"
                                 ).font(.custom("Gaegu-Bold", size: 14, relativeTo: .caption2)).foregroundStyle(.secondary)
-                                Text(step.title).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline)).strikethrough(step.isComplete)
+                                Text(guide.wording(step.title)).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline)).strikethrough(step.isComplete)
                                 if let c = store.project(projectID)?.charts?.first(where: { $0.id == step.chartID }) {
                                     Label(c.name, systemImage: "square.grid.3x3").font(.custom("Gaegu-Bold", size: 15, relativeTo: .caption))
                                 }
-                                Text(step.instruction).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)).foregroundStyle(.secondary).lineLimit(5)
+                                Text(guide.wording(step.instruction)).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)).foregroundStyle(.secondary).lineLimit(5)
                                 HStack {
                                     Button("Read / edit") { editingStep = step }.buttonStyle(.borderless)
                                     Spacer()
@@ -233,17 +233,19 @@ struct PatternView: View {
 }
 
 @MainActor
-private struct PatternReviewView: View {
+struct PatternReviewView: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.dismiss) private var dismiss
     let projectID: UUID
     let guide: PatternGuide
+    @State private var sizing: PatternSizing
     @State private var sizeNote: String
     @State private var reviewed: Bool
 
     init(projectID: UUID, guide: PatternGuide) {
         self.projectID = projectID
         self.guide = guide
+        _sizing = State(initialValue: guide.sizing ?? PatternSizing.suggested(guide.pages))
         _sizeNote = State(initialValue: guide.sizeNote)
         _reviewed = State(initialValue: guide.reviewed)
     }
@@ -251,6 +253,7 @@ private struct PatternReviewView: View {
     var body: some View {
         NavigationStack {
             Form {
+                PatternSizeFields(sizing: $sizing, steps: guide.steps)
                 Section {
                     ForEach(Array(guide.warnings.enumerated()), id: \.offset) { _, warning in
                         Text(warning).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
@@ -258,13 +261,8 @@ private struct PatternReviewView: View {
                 } header: {
                     Text("Before you follow the guide")
                 }
-                Section(
-                    header: Text("Your size reminder"),
-                    footer: Text(
-                        "This is a reminder only. All size alternatives stay in the extracted text. Edit each step yourself to keep the instructions for your size."
-                    )
-                ) {
-                    TextField("e.g. Size S · second number in brackets", text: $sizeNote, axis: .vertical)
+                Section("Size notes") {
+                    TextField("Optional notes about fit", text: $sizeNote, axis: .vertical)
                 }
                 Section {
                     Toggle("I checked the checklist against the PDF", isOn: $reviewed)
@@ -279,6 +277,7 @@ private struct PatternReviewView: View {
                     Button("Save") {
                         store.report {
                             try store.changeProject(projectID) {
+                                $0.pattern?.sizing = sizing
                                 $0.pattern?.sizeNote = sizeNote
                                 $0.pattern?.reviewed = reviewed
                             }
@@ -320,4 +319,62 @@ private struct PDFReader: UIViewRepresentable {
         return view
     }
     func updateUIView(_ uiView: PDFView, context: Context) {}
+}
+
+@MainActor
+struct PatternSizeFields: View {
+    @Binding var sizing: PatternSizing
+    let steps: [GuideStep]
+
+    private var example: (original: String, filtered: String)? {
+        guard sizing.selected != nil else { return nil }
+        for step in steps {
+            for line in step.instruction.components(separatedBy: .newlines) {
+                let result = sizing.render(line)
+                if result != line { return (line, result) }
+            }
+        }
+        return nil
+    }
+
+    var body: some View {
+        Section {
+            Text("Check or enter every size in the printed order, including sizes outside brackets.")
+                .font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
+            TextField("XS, S, M, L, XL", text: Binding(
+                get: { sizing.order },
+                set: { sizing.order = String($0.prefix(320)); sizing.selection = nil }
+            ), axis: .vertical)
+            .autocorrectionDisabled()
+            .textInputAutocapitalization(.characters)
+            .accessibilityLabel("Size order")
+            if !sizing.labels.isEmpty {
+                Picker("My size", selection: $sizing.selection) {
+                    Text("All sizes").tag(nil as String?)
+                    ForEach(sizing.labels, id: \.self) { label in
+                        Text(label).tag(Optional(label))
+                    }
+                }.pickerStyle(.menu)
+                if let selected = sizing.selected,
+                   let position = sizing.labels.firstIndex(of: selected) {
+                    Text("Size \(selected) · number \(position + 1) of \(sizing.labels.count)")
+                        .foregroundStyle(PurlTheme.rose)
+                    if let example {
+                        Text(example.filtered).fixedSize(horizontal: false, vertical: true)
+                        DisclosureGroup("Compare with original") {
+                            Text(example.original).fixedSize(horizontal: false, vertical: true)
+                        }
+                    } else {
+                        Text("No matching groups found. Check the size order or edit the section wording.")
+                    }
+                }
+            } else if !sizing.order.isEmpty {
+                Text("Use 2–32 different labels, separated by commas or spaces. All sizes are shown for now.")
+            }
+        } header: {
+            Text("Pattern sizes")
+        } footer: {
+            Text("Check the order against the pattern. For S, M, L the middle size shows 84 in 80 (84, 88). Unmatched groups stay visible. Manual targets take priority. Choose All sizes to see the original.")
+        }
+    }
 }

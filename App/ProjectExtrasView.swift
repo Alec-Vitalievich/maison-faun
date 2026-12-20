@@ -130,7 +130,7 @@ struct ProjectCover: View {
             HStack {
                 ProjectIconView(icon: project.icon ?? .sweater).frame(width: 38, height: 38)
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(project.name).font(.custom("Ballet28pt-Regular", size: 32, relativeTo: .title2))
+                    Text(project.name).balletHeading(32, relativeTo: .title2)
                     if project.review?.completedAt != nil {
                         Label("Finished", systemImage: "checkmark.seal").font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
                     }

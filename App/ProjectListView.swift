@@ -59,7 +59,7 @@ struct ProjectListView: View {
                 if status != "All" { Button("Showing \(status.lowercased())  ×") { status = "All" }.font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)) }
                 if filtered.isEmpty {
                     FawnArt().frame(height: 155)
-                    Text(store.data.projects.isEmpty ? "Your first project" : "No matching projects").font(.custom("Ballet28pt-Regular", size: 31, relativeTo: .title2))
+                    Text(store.data.projects.isEmpty ? "Your first project" : "No matching projects").balletHeading(31, relativeTo: .title2)
                     Button("New project", systemImage: "plus") { addingProject = true }.buttonStyle(
                         PurlPrimaryButtonStyle())
                 } else {
@@ -241,8 +241,7 @@ private struct ProjectTile: View {
                                 ).padding(9)
                         }
                     VStack(alignment: .leading, spacing: 6) {
-                        Text(project.name).font(.custom("Ballet28pt-Regular", size: 26, relativeTo: .headline)).lineLimit(
-                            2, reservesSpace: true)
+                        Text(project.name).balletHeading(26, relativeTo: .headline).lineLimit(3).minimumScaleFactor(0.75)
                         HStack(spacing: 2) {
                             Text(project.lastUsed, style: .relative)
                             Text("ago")

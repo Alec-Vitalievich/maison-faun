@@ -59,7 +59,11 @@ struct SectionEditor: View {
                         TextField("Leave blank for length-based instructions", text: $goal).keyboardType(.numberPad)
                     }
                 }
-                Section("Pattern wording") { TextEditor(text: $draft.instruction).frame(minHeight: 175) }
+                Section("Pattern wording · all sizes") {
+                    TextEditor(text: $draft.instruction).frame(minHeight: 175)
+                    Text("Keep each size in the printed order, for example 80 (84, 88) sts. The guide filters the wording after you save.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
             }.navigationTitle("Edit section").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -84,6 +88,8 @@ struct SectionEditor: View {
 @MainActor
 struct CastOnCard: View {
     let value: CastOn
+    var suggestedTarget: Int? = nil
+    private var target: Int? { value.target ?? suggestedTarget }
     var update: (CastOn) -> Void
     @State private var edit = false
     @State private var field = ""
@@ -95,14 +101,18 @@ struct CastOnCard: View {
                 HStack {
                     Label("Cast on", systemImage: "plus.circle").font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
                     Spacer()
-                    Button(value.target.map { "\($0) sts   ✎" } ?? "Set target") {
+                    Button(target.map { "\($0) sts   ✎" } ?? "Set target") {
                         field = value.target.map(String.init) ?? ""
                         edit = true
                     }.font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline))
                 }
                 Text("\(value.count)").font(.system(size: 68, weight: .semibold, design: .rounded))
                     .monospacedDigit().contentTransition(.numericText()).minimumScaleFactor(0.5).lineLimit(1)
-                if let target = value.target {
+                if let suggestedTarget, let manual = value.target, suggestedTarget != manual {
+                    Text("Manual target \(manual) · pattern suggests \(suggestedTarget). Clear the target to use the pattern.")
+                        .font(.footnote)
+                }
+                if let target = self.target {
                     ProgressView(value: Double(min(value.count, target)), total: Double(target)).tint(PurlTheme.thread)
                     Text(
                         value.count == target
@@ -138,7 +148,7 @@ struct CastOnCard: View {
                 .disabled(!field.isEmpty && !(1...999_999).contains(Int(field) ?? 0))
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("Leave blank for an open count.")
+            Text(suggestedTarget.map { "Leave blank to use the pattern target of \($0)." } ?? "Leave blank for an open count.")
         }
         .confirmationDialog("Reset the cast-on count?", isPresented: $reset, titleVisibility: .visible) {
             Button("Reset", role: .destructive) { update(CastOn(target: value.target)) }
@@ -154,7 +164,7 @@ struct CastOnView: View {
         ScrollView {
             if let project = store.project(projectID) {
                 VStack(spacing: 16) {
-                    Text(project.name).font(.custom("Ballet28pt-Regular", size: 31, relativeTo: .title2))
+                    Text(project.name).balletHeading(31, relativeTo: .title2)
                     CastOnCard(value: project.castOn ?? CastOn()) { next in
                         store.report {
                             try store.changeProject(projectID) {

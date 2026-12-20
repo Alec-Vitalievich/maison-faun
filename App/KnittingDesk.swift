@@ -11,6 +11,7 @@ struct KnittingDesk: View {
     @State private var warn = false
     @State private var session: KnittingSession?
     @State private var notes = false
+    @State private var choosingSize = false
 
     private var project: KnittingProject? { store.project(projectID) }
     private var charts: [KnittingChart] { project?.charts ?? [] }
@@ -21,8 +22,8 @@ struct KnittingDesk: View {
                 VStack(alignment: .leading, spacing: 14) {
                     header(guide, p, step)
                     if let cast = step.castOn {
-                        if !step.instruction.isEmpty { wording(step.instruction) }
-                        CastOnCard(value: cast) { next in
+                        if !step.instruction.isEmpty { wording(guide.wording(step.instruction)) }
+                        CastOnCard(value: cast, suggestedTarget: guide.sizing?.castTarget(step)) { next in
                             change(step.id) {
                                 $0.castOn = next
                                 $0.lastWorkedAt = Date()
@@ -48,7 +49,7 @@ struct KnittingDesk: View {
                     deskTools(p, step)
                     if !step.instruction.isEmpty && step.castOn == nil {
                         DisclosureGroup("Full instructions") {
-                            Text(step.instruction).padding(.top, 8).textSelection(.enabled)
+                            Text(guide.wording(step.instruction)).padding(.top, 8).textSelection(.enabled)
                         }
                     }
                     if let tap = step.lastWorkedAt {
@@ -73,6 +74,11 @@ struct KnittingDesk: View {
         .sheet(isPresented: Binding(get: { pdfPage != nil }, set: { if !$0 { pdfPage = nil } })) {
             if let guide = project?.pattern {
                 PDFSheet(url: AppStore.patternsDirectory.appendingPathComponent(guide.filename), page: pdfPage ?? 1)
+            }
+        }
+        .sheet(isPresented: $choosingSize) {
+            if let guide = project?.pattern {
+                PatternReviewView(projectID: projectID, guide: guide)
             }
         }
         .sheet(isPresented: $sections) { sectionList }
@@ -131,10 +137,18 @@ struct KnittingDesk: View {
                 TimerPill(project: p).disabled(p.review?.completedAt != nil)
             }
             HStack {
-                Text(step.title).font(.custom("Ballet28pt-Regular", size: 36, relativeTo: .title)).foregroundStyle(
+                Text(guide.wording(step.title)).balletHeading(36, relativeTo: .title).foregroundStyle(
                     PurlTheme.ink)
                 Spacer()
                 ThreadSketch().frame(width: 98, height: 42).accessibilityHidden(true)
+            }
+            Button {
+                choosingSize = true
+            } label: {
+                Label(guide.sizing?.selected.map { "Size · " + $0 } ?? "Choose size", systemImage: "ruler")
+                    .font(.custom("Gaegu-Bold", size: 19, relativeTo: .headline))
+                    .padding(.horizontal, 14).padding(.vertical, 7)
+                    .background(PurlTheme.blush, in: Capsule())
             }
             if !guide.sizeNote.isEmpty {
                 Text(guide.sizeNote).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)).foregroundStyle(
@@ -341,7 +355,7 @@ struct KnittingDesk: View {
                             systemName: step.isComplete
                                 ? "checkmark.circle.fill" : step.id == active?.id ? "circle.inset.filled" : "circle")
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(step.title).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
+                            Text(project?.pattern?.wording(step.title) ?? step.title).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
                             Text(step.castOn.map { "\($0.count) stitches" } ?? "\(step.rowsWorked ?? 0) rows").font(
                                 .caption)
                         }
@@ -368,7 +382,7 @@ struct KnittingDesk: View {
         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
     }
     private func tryFinish(_ step: GuideStep) {
-        if let c = step.castOn, let t = c.target, c.count != t {
+        if let c = step.castOn, let t = c.target ?? project?.pattern?.sizing?.castTarget(step), c.count != t {
             warn = true
         } else if let t = step.target(in: charts), (step.rowsWorked ?? 0) < t {
             warn = true

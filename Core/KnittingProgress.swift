@@ -150,7 +150,7 @@ extension KnittingProject {
         if let guide = pattern, !guide.steps.isEmpty {
             let fraction = guide.steps.reduce(0.0) { total, step in
                 if step.isComplete { return total + 1 }
-                if let cast = step.castOn, let target = cast.target {
+                if let cast = step.castOn, let target = cast.target ?? guide.sizing?.castTarget(step) {
                     return total + min(1, Double(cast.count) / Double(target))
                 }
                 if let goal = step.target(in: charts ?? []) {
@@ -297,7 +297,7 @@ extension KnittingProject {
         if sectionAtEnd { return "Section complete · Choose the next section" }
         let chart = step.displayChart(in: charts ?? [])
         let row = chart?.currentRow ?? guideRow ?? 1
-        let text = step.instruction.trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = (pattern?.wording(step.instruction) ?? step.instruction).trimmingCharacters(in: .whitespacesAndNewlines)
         if let line = PatternPlan.rowText(text, row: row) { return line }
         if let written = chart?.writtenRow { return written }
         if text.range(of: #"(?im)^\s*(row|round|rnd)s?\.?\s*\d"#, options: .regularExpression) != nil {

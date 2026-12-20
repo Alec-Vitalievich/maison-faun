@@ -257,3 +257,98 @@ enum PatternPlan {
         return draft
     }
 }
+
+/// The order is the designer's, not an assumed XS-to-XL size chart.
+/// Keep the source string immutable so changing sizes is reversible.
+struct PatternSizing: Codable, Equatable {
+    var order = ""
+    var selection: String? = nil
+
+    var labels: [String] {
+        let parts = order.split { $0.isWhitespace || ",()[]/;|".contains($0) }.map(String.init)
+        guard (2...32).contains(parts.count), Set(parts.map { $0.lowercased() }).count == parts.count,
+              parts.allSatisfy({ $0.count <= 24 }) else { return [] }
+        return parts
+    }
+
+    var selected: String? {
+        guard let selection, labels.contains(selection) else { return nil }
+        return selection
+    }
+
+    static func suggested(_ pages: [PatternPage]) -> Self {
+        for page in pages.prefix(5) {
+            let lines = page.text.prefix(16000).components(separatedBy: .newlines)
+            for (i, line) in lines.enumerated() {
+                guard let start = line.range(of: #"(?i)^\s*(?:sizes?|sizing)\b\s*[:–-]?\s*"#,
+                                             options: .regularExpression) else { continue }
+                var list = String(line[start.upperBound...])
+                if list.isEmpty { list = lines.dropFirst(i+1).first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? "" }
+                let candidate = Self(order: list)
+                let labels = candidate.labels
+                if !labels.isEmpty && labels.allSatisfy({
+                    $0.range(of: #"(?i)^(?:[0-9]{1,3}|[0-9]?X{1,6}[SL]?|[SML]|[0-9]XL|[A-Z])$"#,
+                             options: .regularExpression) != nil
+                }) { return Self(order: labels.joined(separator: ", ")) }
+            }
+        }
+        return Self()
+    }
+
+    // Match a complete group before checking its length. Do not consume plain
+    // comma lists, row ranges, stitch repeats or a single fraction.
+    private static let number = #"[0-9]{1,6}(?:\.[0-9]{1,3})?"#
+    private static let digits = try! NSRegularExpression(pattern: number)
+    private static let alternatives: NSRegularExpression = {
+        let n = number
+        let space = #"[ \t\u00A0]*"#
+        let sep = #"(?:[ \t\u00A0]+|[ \t\u00A0]*[,;:/][ \t\u00A0]*)"#
+        let list = n + "(?:" + sep + n + ")*"
+        func group(_ items: String) -> String {
+            let inner = space + items + space
+            return #"(?:\("# + inner + #"\)|\["# + inner + #"\])"#
+        }
+        let bracket = group(list)
+        let tail = "(?:" + space + bracket + "(?:" + space + n + ")?)*"
+        // Hyphenated runs need a unit to distinguish them from ranges and dates.
+        let measured = n + "(?:" + space + "[-–]" + space + n + "){2,}"
+            + #"(?=(?i:[ \t]*(?:sts?|stitches|rows|rounds|rnds|cm|mm|inches|times)\b))"#
+        let series = "(?:" + n + space + bracket + "(?:" + space + n + ")?" + tail
+            + "|" + bracket + "(?:" + space + n + ")?" + tail
+            + "|" + measured + "|" + n + "(?:" + space + "/" + space + n + "){2,})"
+        return try! NSRegularExpression(pattern: #"(?<![0-9./–—-])"# + series + #"(?![0-9/–—-]|\.[0-9])"#)
+    }()
+
+    func render(_ text: String) -> String {
+        let names = labels
+        guard let selection, let index = names.firstIndex(of: selection),
+              text.contains("(") || text.contains("[") || text.contains("/")
+                || text.contains("-") || text.contains("–") else { return text }
+        let source = text as NSString
+        let output = NSMutableString(string: text)
+        for match in Self.alternatives.matches(in: text, range: NSRange(location: 0, length: source.length)).reversed() {
+            let values = Self.digits.matches(in: text, range: match.range)
+            guard values.count == names.count else { continue }
+            let raw = source.substring(with: match.range)
+            // A lone parenthesised list can be the tail of an unmatched series.
+            if raw.first == "(" || raw.first == "[" {
+                let before = source.substring(with: NSRange(location: max(0, match.range.location-12),
+                                                            length: min(12, match.range.location)))
+                if before.range(of: #"[0-9)\]]\s*$"#, options: .regularExpression) != nil { continue }
+            }
+            output.replaceCharacters(in: match.range, with: source.substring(with: values[index].range))
+        }
+        return output as String
+    }
+
+    func castTarget(_ step: GuideStep) -> Int? {
+        guard step.castOn != nil, selection != nil else { return nil }
+        let text = render(step.instruction)
+        guard text != step.instruction, PatternPlan.castCount(step.instruction) == nil else { return nil }
+        return PatternPlan.castCount(text)
+    }
+}
+
+extension PatternGuide {
+    func wording(_ text: String) -> String { sizing?.render(text) ?? text }
+}

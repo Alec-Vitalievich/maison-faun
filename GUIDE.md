@@ -4,6 +4,14 @@ Open **START-HERE.html** for an illustrated tour and the upgrade steps. The tour
 
 **Before updating**, pause your timer, export a backup from Projects → ••• → Export backup and keep the current app installed. Use your existing signing team and bundle identifiers. See [installation](INSTALLATION.md) for details.
 
+## Choose size
+
+Open an existing project and tap **Choose size** under the section title. For a new import, look for **Pattern sizes** in **Check sections**. Confirm the size order or enter it exactly as printed, including the first size. Use commas between labels. If a label contains spaces, use a short name or use column numbers like 1, 2, 3 instead.
+
+Choose **My size**, check the example against **Compare with original**, then save. The selection is local to this project's guide. To change it, tap the size beside the ruler icon. **All sizes** restores the unfiltered view. Changing size keeps your row and stitch progress. Check your fit notes and any custom targets after switching.
+
+For S, M, L, choosing M displays 84 from 80 (84, 88), 80 (84) 88, 80 [84, 88] or 80/84/88. Hyphenated groups of three or more values need a unit such as stitches. The filter uses position and group length. It cannot interpret every designer’s notation, conditional paragraphs, charts or OCR errors. Check the PDF when in doubt. The section editor always opens the source wording. Manual cast-on targets override suggestions. Clear the manual target to use the size suggestion. Row goals remain manual.
+
 ## Follow a section
 
 Open your project. The active instructions or chart sit directly above the row controls. A matching named counter supplies the current row. For example, Yoke at 27 opens the Yoke section on row 27. Tap the link beside Current row to assign a different counter. A shared Rows counter keeps its cumulative total separately.

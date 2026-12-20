@@ -24,6 +24,7 @@ struct PatternSetup: View {
     @State private var draft: GuideBuilder.Draft?
     @State private var title = ""
     @State private var size = ""
+    @State private var sizing = PatternSizing()
     @State private var section: GuideStep?
     @State private var preview = false
     @State private var saving = false
@@ -140,7 +141,7 @@ struct PatternSetup: View {
         Form {
             Section {
                 Image("Garden").resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 15))
-                Text("From pattern to project").font(.custom("Ballet28pt-Regular", size: 31, relativeTo: .title2))
+                Text("From pattern to project").balletHeading(31, relativeTo: .title2)
                 Text(
                     "Check each chart and the written sections before saving. Your original stays available as you knit."
                 ).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
@@ -181,12 +182,12 @@ struct PatternSetup: View {
     private func checkCharts(_ scan: PatternScan) -> some View {
         List {
             Section {
-                Text("How many charts?").font(.custom("Ballet28pt-Regular", size: 31, relativeTo: .title2))
+                Text("How many charts?").balletHeading(31, relativeTo: .title2)
                 Text(
                     "Found \(candidates.count) possible charts in \(scan.pages.count) pages. Open each one to check its edges and stitch count. Swipe to remove a table or partial chart."
                 )
                 TextField("Pattern title", text: $title)
-                TextField("My size (optional)", text: $size)
+                TextField("Fit notes (optional)", text: $size)
             }
             Section("Chart list") {
                 ForEach(candidates) { item in
@@ -241,7 +242,7 @@ struct PatternSetup: View {
     private func sections(_ value: GuideBuilder.Draft) -> some View {
         List {
             Section {
-                Text(trimmed).font(.custom("Ballet28pt-Regular", size: 31, relativeTo: .title2))
+                Text(trimmed).balletHeading(31, relativeTo: .title2)
                 Text(
                     "Tap a section to check its chart, cast-on target or row count. Reorder with Edit. Keep your size and any simultaneous shaping in mind."
                 ).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
@@ -257,23 +258,24 @@ struct PatternSetup: View {
                 }
                 EditButton()
             }
+            PatternSizeFields(sizing: $sizing, steps: value.steps)
             Section("\(value.steps.count) sections") {
                 ForEach(value.steps) { step in
                     Button {
                         section = step
                     } label: {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(step.title).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
+                            Text(sizing.render(step.title)).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
                             if let c = charts.first(where: { $0.id == step.chartID }) {
                                 Label("\(c.name)  ·  ×\(step.chartPasses ?? 1)", systemImage: "square.grid.3x3").font(
                                     .caption.weight(.semibold))
                             }
                             if let count = step.castOn {
-                                Text(count.target.map { "Cast on \($0) stitches" } ?? "Choose a cast-on target").font(
+                                Text((count.target ?? sizing.castTarget(step)).map { "Cast on \($0) stitches" } ?? "Choose a cast-on target").font(
                                     .caption.bold())
                             }
                             if !step.instruction.isEmpty {
-                                Text(step.instruction).lineLimit(4).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)).foregroundStyle(.secondary)
+                                Text(sizing.render(step.instruction)).lineLimit(4).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -370,6 +372,7 @@ struct PatternSetup: View {
                 let scan = try await job.value
                 if !job.isCancelled {
                     self.title = scan.title
+                    sizing = PatternSizing.suggested(scan.pages)
                     result = scan
                 }
             } catch is CancellationError { cleanup() } catch {
@@ -384,7 +387,7 @@ struct PatternSetup: View {
         defer { saving = false }
         do {
             let id = try store.savePatternScan(
-                scan: result, draft: draft, title: trimmed, size: size,
+                scan: result, draft: draft, title: trimmed, size: size, sizing: sizing,
                 url: url, temporary: temporary, projectID: projectID, icon: source?.category ?? .sweater)
             cleanup()
             onSave(id)
@@ -396,7 +399,7 @@ struct PatternSetup: View {
 @MainActor
 extension AppStore {
     func savePatternScan(
-        scan: PatternScan, draft: GuideBuilder.Draft, title: String, size: String,
+        scan: PatternScan, draft: GuideBuilder.Draft, title: String, size: String, sizing: PatternSizing,
         url: URL, temporary: Bool, projectID: UUID?, icon: ProjectIcon
     ) throws -> UUID {
         try Self.prepareDirectories()
@@ -425,7 +428,7 @@ extension AppStore {
             }
             let guide = PatternGuide(
                 filename: filename, displayName: title, pages: scan.pages, steps: draft.steps,
-                warnings: scan.warnings + draft.warnings, sizeNote: size, reviewed: true,
+                warnings: scan.warnings + draft.warnings, sizeNote: size, sizing: sizing, reviewed: true,
                 referenceText: draft.reference, builderVersion: GuideBuilder.version)
             try changeData { data in
                 if projectID == nil {

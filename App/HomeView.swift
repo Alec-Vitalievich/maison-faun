@@ -25,7 +25,7 @@ struct HomeView: View {
                     currentCard(project)
                 } else {
                     VStack(spacing: 12) {
-                        Text("What shall we knit?").font(.custom("Ballet28pt-Regular", size: 32, relativeTo: .title2))
+                        Text("What shall we knit?").balletHeading(32, relativeTo: .title2)
                         Button {
                             newScan()
                         } label: {
@@ -42,7 +42,7 @@ struct HomeView: View {
                             ActivityView()
                         } label: {
                             HStack {
-                                Text("This week").font(.custom("Ballet28pt-Regular", size: 32, relativeTo: .title2))
+                                Text("This week").balletHeading(32, relativeTo: .title2)
                                 Spacer()
                                 Text("Progress").font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
                                 Image(systemName: "chevron.right").font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
@@ -121,6 +121,10 @@ struct HomeView: View {
                 }
             }.padding(.horizontal, 18).padding(.bottom, 28).padding(.top, 12)
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            masthead.padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 6)
+                .background(PurlTheme.background)
+        }
         .foregroundStyle(PurlTheme.ink)
         .background(PurlTheme.background)
         .toolbar(.hidden, for: .navigationBar)
@@ -137,28 +141,37 @@ struct HomeView: View {
         created = nil
         importing = true
     }
+    private var masthead: some View {
+        HStack(spacing: 5) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) {
+                    Text("Atelier de Maison Faun").balletHeading(27, relativeTo: .title)
+                    Ribbon().stroke(PurlTheme.thread, style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
+                        .frame(width: 23, height: 16).rotationEffect(.degrees(9))
+                }.fixedSize()
+                Text("Atelier de Maison Faun").balletHeading(28, relativeTo: .title)
+                    .lineLimit(2).minimumScaleFactor(0.72).multilineTextAlignment(.center)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+            Button {
+                adding = true
+            } label: {
+                Image(systemName: "plus").frame(width: 44, height: 44).background(PurlTheme.blush, in: Circle())
+            }
+            .accessibilityLabel("New project")
+            Button {
+                settings = true
+            } label: {
+                Image(systemName: "gearshape").frame(width: 44, height: 44).background(
+                    PurlTheme.blush, in: Circle())
+            }
+            .accessibilityLabel("Settings")
+        }
+    }
+
     private var garden: some View {
         VStack(spacing: 12) {
-            HStack {
-                Text("Atelier de Maison Faun").font(.custom("Ballet28pt-Regular", size: 36, relativeTo: .largeTitle)).lineLimit(1).minimumScaleFactor(0.65)
-                Ribbon().stroke(PurlTheme.thread, style: StrokeStyle(lineWidth: 1.4, lineCap: .round)).frame(
-                    width: 24, height: 16
-                ).rotationEffect(.degrees(9))
-                Spacer()
-                Button {
-                    adding = true
-                } label: {
-                    Image(systemName: "plus").frame(width: 42, height: 42).background(PurlTheme.blush, in: Circle())
-                }
-                .accessibilityLabel("New project")
-                Button {
-                    settings = true
-                } label: {
-                    Image(systemName: "gearshape").frame(width: 42, height: 42).background(
-                        PurlTheme.blush, in: Circle())
-                }
-                .accessibilityLabel("Settings")
-            }
             Image("Garden").resizable().scaledToFit()
                 .clipShape(RoundedRectangle(cornerRadius: 23))
             HStack(spacing: 12) {
@@ -168,7 +181,7 @@ struct HomeView: View {
                         Text(
                             "Good \(hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"), \(store.data.preferences?.name ?? "Jan")"
                         )
-                        .font(.custom("Ballet28pt-Regular", size: 32, relativeTo: .headline))
+                        .balletHeading(32, relativeTo: .headline)
                         .foregroundStyle(Color(chartHex: "633346")).lineLimit(2).minimumScaleFactor(0.78)
                     }
                 Spacer(minLength: 0)
@@ -181,10 +194,10 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 7) {
                     Text(project.clock.isRunning ? "TIMER RUNNING" : "ON MY NEEDLES").tracking(1.3).font(
                         .caption2.bold())
-                    Text(project.name).font(.custom("Ballet28pt-Regular", size: 32, relativeTo: .title2)).lineLimit(2)
+                    Text(project.name).balletHeading(32, relativeTo: .title2).lineLimit(3).minimumScaleFactor(0.75)
                     if let step = project.pattern?.active {
                         Text(
-                            step.title
+                            (project.pattern?.wording(step.title) ?? step.title)
                                 + (step.castOn == nil
                                     ? "  ·  Row \(project.guideRow ?? 1)" : "  ·  \(step.castOn?.count ?? 0) sts")
                         ).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)).lineLimit(2)
