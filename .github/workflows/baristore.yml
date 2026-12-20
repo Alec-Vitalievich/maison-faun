@@ -1,0 +1,40 @@
+name: Publish to BariStore
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**/project.pbxproj'
+      - '.github/workflows/baristore.yml'
+      - 'release.py'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: baristore-production
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository_owner == 'Alec-Vitalievich'
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check release version
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ -f release.py ]]; then python3 release.py plan; fi
+      - name: Test and build unsigned IPA
+        if: steps.plan.outputs.publish == 'yes'
+        run: |
+          set -eo pipefail
+          if [[ -f Package.swift ]]; then swift test; else bash Scripts/run-core-tests.sh; fi
+          python3 release.py build
+      - name: Verify and publish
+        if: steps.plan.outputs.publish == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 release.py publish
