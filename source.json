@@ -4,6 +4,27 @@
   "sourceURL": "https://raw.githubusercontent.com/Alec-Vitalievich/maison-faun/gh-pages/source.json",
   "website": "https://alec-vitalievich.github.io/maison-faun/",
   "iconURL": "https://raw.githubusercontent.com/Alec-Vitalievich/maison-faun/gh-pages/icon.png",
-  "apps": [],
+  "apps": [
+    {
+      "name": "Maison Faun",
+      "developerName": "Alec-Vitalievich",
+      "bundleIdentifier": "com.jan.purlbloom2026",
+      "iconURL": "https://raw.githubusercontent.com/Alec-Vitalievich/maison-faun/gh-pages/icon.png",
+      "subtitle": "Knitting patterns, project notes and a linked row counter.",
+      "localizedDescription": "Knitting patterns, project notes and a linked row counter.",
+      "versions": [
+        {
+          "version": "2.2.1",
+          "buildVersion": "11",
+          "size": 10011835,
+          "sha256": "fb296d39007c5e477b5b495d472fc98e4b9d1b47117df5bfc5aa391af813c519",
+          "minOSVersion": "17.0",
+          "downloadURL": "https://github.com/Alec-Vitalievich/maison-faun/releases/download/v2.2.1/MaisonFaun.ipa",
+          "date": "2026-12-20T04:10:04Z",
+          "localizedDescription": "Maison Faun 2.2.1 for iPhone. Check for future updates in Settings."
+        }
+      ]
+    }
+  ],
   "news": []
 }
