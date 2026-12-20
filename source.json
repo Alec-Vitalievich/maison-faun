@@ -14,6 +14,16 @@
       "localizedDescription": "Knitting patterns, project notes and a linked row counter.",
       "versions": [
         {
+          "version": "2.3.0",
+          "buildVersion": "13",
+          "size": 10199919,
+          "sha256": "51f8d275a9ba0c2a0de687e217588e011f65574f0acbde628b1b53b40ae9ba8d",
+          "minOSVersion": "17.0",
+          "downloadURL": "https://github.com/Alec-Vitalievich/maison-faun/releases/download/v2.3.0/MaisonFaun.ipa",
+          "date": "2026-12-20T09:08:18Z",
+          "localizedDescription": "Maison Faun 2.3.0 · Yarn groups, grams and colourways, Ravelry search, full-screen stories and lace counters"
+        },
+        {
           "version": "2.2.2",
           "buildVersion": "12",
           "size": 10095408,
