@@ -37,7 +37,7 @@ validate(){
     exe="$(readkey "$bundle" CFBundleExecutable)"
     [[ "$(readkey "$bundle" CFBundleSupportedPlatforms:0)" == iPhoneOS ]] || { echo 'Wrong platform'; exit 1; }
     [[ -f "$bundle/$exe" ]] || { echo 'Missing executable'; exit 1; }
-    xcrun lipo -verify_arch arm64 "$bundle/$exe"
+    xcrun lipo "$bundle/$exe" -verify_arch arm64
 }
 build(){
     local folder="$1" target="$2" label="$3" id="$4" key="$5" dest="$work/$3"

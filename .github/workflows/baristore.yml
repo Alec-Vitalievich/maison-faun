@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
     paths:
+      - "BUILD-IPA.command"
       - "Package.swift"
       - '**/project.pbxproj'
       - '.github/workflows/baristore.yml'
