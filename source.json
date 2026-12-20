@@ -14,6 +14,16 @@
       "localizedDescription": "Knitting patterns, project notes and a linked row counter.",
       "versions": [
         {
+          "version": "2.2.2",
+          "buildVersion": "12",
+          "size": 10095408,
+          "sha256": "7f1ca2441048e8b1b62874c0fff98c85106e35d552c7072424ad34554ee1a617",
+          "minOSVersion": "17.0",
+          "downloadURL": "https://github.com/Alec-Vitalievich/maison-faun/releases/download/v2.2.2/MaisonFaun.ipa",
+          "date": "2026-12-20T04:35:35Z",
+          "localizedDescription": "Maison Faun 2.2.2 for iPhone. Drag, resize and recolour story elements. Edit captions and save layouts."
+        },
+        {
           "version": "2.2.1",
           "buildVersion": "11",
           "size": 10011835,
