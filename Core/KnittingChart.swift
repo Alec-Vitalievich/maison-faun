@@ -54,6 +54,7 @@ struct KnittingChart: Identifiable, Codable, Equatable {
     var cells: [String]
     var legend = ChartSymbol.starterLegend
     var imageFilename: String? = nil
+    var alignedOnDesk: Bool? = nil
     var crop = ChartCrop()
     var direction = ChartDirection.flatRight
     var rowOneIsRightSide = true

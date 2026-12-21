@@ -89,27 +89,61 @@ struct FaunPortrait: View {
     }
 }
 
-// Repeated scallops and eyelets follow the same rounded seam in both targets.
 struct FaunLace: View {
     var small = false
     var body: some View {
-        let width: CGFloat = small ? 4 : 9
-        let radius: CGFloat = small ? 9 : 22
-        let seam = RoundedRectangle(cornerRadius: radius, style: .circular)
-        let rose = Color(red: 0.66, green: 0.37, blue: 0.48)
-        let cream = Color(red: 1, green: 0.975, blue: 0.94)
+        let thread = Color(red: 0.65, green: 0.41, blue: 0.50)
+        let trim = Valenciennes(small: small)
         ZStack {
-            seam.stroke(
-                rose.opacity(0.8), style: StrokeStyle(lineWidth: width + 1, lineCap: .round, dash: [0.1, width + 0.6]))
-            seam.stroke(cream, style: StrokeStyle(lineWidth: width, lineCap: .round, dash: [0.1, width + 0.6]))
-            seam.stroke(
-                rose.opacity(0.76),
-                style: StrokeStyle(lineWidth: width * 0.32, lineCap: .round, dash: [0.1, width + 0.6]))
-            seam.inset(by: width * 0.45).stroke(rose.opacity(0.65), lineWidth: 0.7)
-            if !small {
-                seam.inset(by: 7).stroke(
-                    rose.opacity(0.55), style: StrokeStyle(lineWidth: 0.9, lineCap: .round, dash: [2, 3]))
+            trim.stroke(Color.white.opacity(0.95), lineWidth: small ? 1 : 1.6)
+            trim.stroke(thread.opacity(0.56), style: StrokeStyle(lineWidth: small ? 0.4 : 0.58, lineCap: .round))
+        }.allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+private struct Valenciennes: Shape {
+    let small: Bool
+    func path(in rect: CGRect) -> Path {
+        let depth: CGFloat = small ? 4 : 9
+        let box = rect.insetBy(dx: depth + 1, dy: depth + 1)
+        guard box.width > 4, box.height > 4 else { return Path() }
+        let radius = min(small ? CGFloat(6) : 14, min(box.width, box.height) / 2)
+        var lace = Path(roundedRect: box, cornerRadius: radius)
+        // Bend the fan motifs along the seam, including the four quarter circles.
+        for side in 0..<4 {
+            let length = (side.isMultiple(of: 2) ? box.width : box.height) - 2 * radius
+            let span = length + radius * .pi / 2
+            let count = max(1, Int((span / (depth * 2.35)).rounded()))
+            let pitch = span / CGFloat(count)
+            let origins = [CGPoint(x: box.minX, y: box.minY), CGPoint(x: box.maxX, y: box.minY),
+                           CGPoint(x: box.maxX, y: box.maxY), CGPoint(x: box.minX, y: box.maxY)]
+            let origin = origins[side]
+            let transform = CGAffineTransform(translationX: origin.x, y: origin.y).rotated(by: CGFloat(side) * .pi / 2)
+            for i in 0..<count {
+                func point(_ u: CGFloat, _ v: CGFloat) -> CGPoint {
+                    let s = (CGFloat(i) + u) * pitch
+                    let d = depth * v
+                    if s <= length { return CGPoint(x: radius + s, y: -d).applying(transform) }
+                    let a = (s - length) / radius
+                    let r = radius + d
+                    return CGPoint(x: length + radius + r * sin(a), y: radius - r * cos(a)).applying(transform)
+                }
+                for h: CGFloat in [0.82, 0.98] {
+                    lace.move(to: point(0, 0))
+                    for j in 1...16 {
+                        let u = CGFloat(j) / 16
+                        lace.addLine(to: point(u, h * sin(.pi * u)))
+                    }
+                }
+                for j in -1...1 {
+                    let x = 0.5 + CGFloat(j) * 0.21
+                    let y: CGFloat = j == 0 ? 0.81 : 0.62
+                    lace.move(to: point(0.5, 0))
+                    lace.addQuadCurve(to: point(x, y), control: point(x - 0.15, 0.43))
+                    lace.addQuadCurve(to: point(0.5, 0), control: point(x + 0.15, 0.43))
+                }
             }
-        }.padding(width * 0.5 + 0.5).allowsHitTesting(false).accessibilityHidden(true)
+        }
+        return lace
     }
 }

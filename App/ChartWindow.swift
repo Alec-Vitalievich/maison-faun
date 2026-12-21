@@ -7,6 +7,7 @@ import UIKit
 struct ChartWindow: View {
     let chart: KnittingChart
     var height: CGFloat = 265
+    @State private var uncertain = false
     @State private var photo: UIImage?
     @State private var loaded = false
     @State private var size = 22.0
@@ -15,11 +16,16 @@ struct ChartWindow: View {
         Group {
             if let photo {
                 let natural = max(95, CGFloat(chart.rows) * 29)
+                if uncertain {
+                    Image(uiImage: photo).resizable().scaledToFit().frame(height: min(height, 340))
+                    Text("Check the grid with Adjust chart. Showing the full page.").font(.caption).foregroundStyle(.black)
+                } else {
                 TrackedImage(image: photo, chart: chart)
                     .frame(height: min(natural, height))
                     .accessibilityLabel(
                         chart.finished
                             ? "Chart finished" : "Chart row \(chart.currentRow) of \(chart.rows). Pinch to zoom.")
+                }
             } else if chart.imageFilename == nil {
                 ScrollView([.vertical, .horizontal]) {
                     ChartCanvas(chart: chart, cellSize: size, showImage: false, editing: false) { _, _ in }.padding(5)
@@ -34,17 +40,32 @@ struct ChartWindow: View {
         .frame(maxWidth: .infinity)
         .background(.white, in: RoundedRectangle(cornerRadius: 16))
         .clipShape(RoundedRectangle(cornerRadius: 16))
-        .task(id: chart.imageFilename) {
+        .task(id: ChartKey(file: chart.imageFilename, crop: chart.crop, manual: chart.alignedOnDesk)) {
+            uncertain = false
             loaded = false
             photo = nil
             if let name = chart.imageFilename, let raw = MediaFiles.preview(name, maxSize: 3000)?.cgImage {
-                let c = chart.crop
+                var c = chart.crop
+                if chart.sourcePage != nil && chart.alignedOnDesk != true {
+                    let saved = c
+                    let rows = chart.rows
+                    let columns = chart.columns
+                    let result = await Task.detached(priority: .userInitiated) {
+                        recoverGrid(raw, saved, rows, columns)
+                    }.value
+                    guard !Task.isCancelled else { return }
+                    if let result { c = result }
+                    else {
+                        uncertain = true
+                        c = ChartCrop()
+                    }
+                }
                 let w = CGFloat(raw.width)
                 let h = CGFloat(raw.height)
                 let rect = CGRect(x: c.left * w, y: c.top * h, width: c.width * w, height: c.height * h).insetBy(
                     dx: -1, dy: -1
                 ).integral
-                if let piece = raw.cropping(to: rect) { photo = UIImage(cgImage: piece) }
+                if let piece = raw.cropping(to: rect.intersection(CGRect(x: 0, y: 0, width: w, height: h))) { photo = UIImage(cgImage: piece) }
             }
             loaded = true
         }
@@ -152,4 +173,26 @@ private final class RowScroll: UIScrollView, UIScrollViewDelegate {
                 x: chart.rightToLeft ? right : -contentInset.left, y: min(bottom, max(-contentInset.top, mid)))
         }
     }
+}
+
+private struct ChartKey: Equatable {
+    var file: String?
+    var crop: ChartCrop
+    var manual: Bool?
+}
+
+// A caption can contain plenty of dark pixels but leaves most of the crop empty.
+// Never jump between two charts with identical dimensions.
+private func recoverGrid(_ image: CGImage, _ saved: ChartCrop, _ rows: Int, _ columns: Int) -> ChartCrop? {
+    guard let page = try? PDFScanner.raster(image),
+          let area = try? page.cropped(saved) else { return saved }
+    var occupied = Set<Int>()
+    for y in 0..<area.height {
+        for x in 0..<area.width where area.dark(x: x, y: y) {
+            occupied.insert(4 * (y * 4 / area.height) + x * 4 / area.width)
+            if occupied.count >= 7 { return saved }
+        }
+    }
+    let candidates = GridFinder.find(page).filter { $0.rows == rows && $0.columns == columns }
+    return candidates.count == 1 ? candidates[0].crop : nil
 }

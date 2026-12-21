@@ -1,3 +1,4 @@
+import PhotosUI
 import UIKit
 import SwiftUI
 import UserNotifications
@@ -171,10 +172,10 @@ struct HomeView: View {
         }
     }
 
+    @AppStorage("homeBannerRevision") private var bannerRevision = ""
     private var garden: some View {
         VStack(spacing: 12) {
-            Image("Garden").resizable().scaledToFit()
-                .clipShape(RoundedRectangle(cornerRadius: 23))
+            HomeBanner(revision: bannerRevision)
             HStack(spacing: 12) {
                 FawnArt().frame(width: 82, height: 82)
                     TimelineView(.periodic(from: .now, by: 300)) { context in
@@ -281,6 +282,8 @@ struct HeartWeek: View {
 private struct PreferencesView: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("homeBannerRevision") private var bannerRevision = ""
+    @State private var selection: PhotosPickerItem?
     @State private var name = "Jan"
     @State private var sunday = false
     @State private var simple = false
@@ -294,6 +297,37 @@ private struct PreferencesView: View {
                     Text(
                         "An optional reminder each Sunday at 7 pm invites you to open Progress. The current totals are calculated when you open the app."
                     ).font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).foregroundStyle(.secondary)
+                }
+                Section("Home screen photo") {
+                    HomeBanner(revision: bannerRevision)
+                    PhotosPicker(selection: $selection, matching: .images) {
+                        Label(bannerRevision.isEmpty ? "Choose photo" : "Replace photo", systemImage: "photo")
+                    }
+                    if !bannerRevision.isEmpty {
+                        Button("Remove photo", role: .destructive) {
+                            store.report {
+                                if FileManager.default.fileExists(atPath: HomeBanner.url.path) {
+                                    try FileManager.default.removeItem(at: HomeBanner.url)
+                                }
+                                bannerRevision = ""
+                                selection = nil
+                            }
+                        }
+                    }
+                }.task(id: selection) {
+                    guard let selection else { return }
+                    do {
+                        guard let bytes = try await selection.loadTransferable(type: Data.self) else {
+                            throw PurlError.message("Could not read this photo.")
+                        }
+                        try Task.checkCancellation()
+                        let jpeg = try MediaFiles.normalizedJPEG(bytes)
+                        try FileManager.default.createDirectory(at: HomeBanner.url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                        try jpeg.write(to: HomeBanner.url, options: .atomic)
+                        bannerRevision = UUID().uuidString
+                    } catch {
+                        if !Task.isCancelled { store.report { throw error } }
+                    }
                 }
                 Section("Lock Screen compatibility") {
                     Toggle("Simple Lock Screen timer", isOn: $simple)
@@ -427,6 +461,23 @@ private struct BariStoreUpdates: View {
             message = available ? "Version \(latest) is available." : "No newer version is available."
         } catch {
             message = "Couldn’t check for updates. Try again later or check BariStore."
+        }
+    }
+}
+
+private struct HomeBanner: View {
+    static let url = URL.applicationSupportDirectory.appendingPathComponent("home-banner.jpg")
+    let revision: String
+    @State private var image: UIImage?
+    var body: some View {
+        ZStack {
+            if let image {
+                Color.clear.aspectRatio(2.6, contentMode: .fit)
+                    .overlay { Image(uiImage: image).resizable().scaledToFill() }
+                    .clipShape(RoundedRectangle(cornerRadius: 23))
+            } else { Color.clear.frame(height: 0) }
+        }.task(id: revision) {
+            image = revision.isEmpty ? nil : UIImage(contentsOfFile: Self.url.path)
         }
     }
 }

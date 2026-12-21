@@ -11,6 +11,8 @@ struct KnittingDesk: View {
     @State private var warn = false
     @State private var session: KnittingSession?
     @State private var notes = false
+    @State private var aligning = false
+    @State private var alignment = ChartCrop()
     @State private var choosingSize = false
 
     private var project: KnittingProject? { store.project(projectID) }
@@ -188,6 +190,35 @@ struct KnittingDesk: View {
                 Text("Repeat \(c.repeatNumber) of \(step.chartPasses ?? 1)")
             }.font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline))
             ChartWindow(chart: c).id(c.id)
+            if let file = c.imageFilename {
+                Button("Adjust chart", systemImage: "crop") {
+                    alignment = c.crop
+                    aligning = true
+                }.sheet(isPresented: $aligning) {
+                    NavigationStack {
+                        if let page = MediaFiles.preview(file, maxSize: 3000) {
+                            VStack {
+                                Text("Drag the corners to the outer grid lines. Leave out headings and row numbers.")
+                                InteractiveChartCrop(image: page, crop: $alignment, rows: c.rows, columns: c.columns)
+                            }.padding().navigationTitle("Adjust chart").navigationBarTitleDisplayMode(.inline)
+                            .toolbar {
+                                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { aligning = false } }
+                                ToolbarItem(placement: .confirmationAction) {
+                                    Button("Save") {
+                                        store.report {
+                                            try store.changeChart(projectID: projectID, chartID: c.id) {
+                                                $0.crop = alignment
+                                                $0.alignedOnDesk = true
+                                            }
+                                            aligning = false
+                                        }
+                                    }
+                                }
+                            }
+                        } else { Text("Chart image unavailable. Check the original PDF.") }
+                    }
+                }
+            }
             Text("Rose marks your row. Sage shows completed rows. Pinch to zoom or double-tap to reset.").font(
                 .custom("Gaegu-Regular", size: 15, relativeTo: .caption)
             )
@@ -247,10 +278,21 @@ struct KnittingDesk: View {
                 }.disabled(p.sectionAtEnd).accessibilityLabel("Next row")
             }.font(.title2.bold()).buttonStyle(.plain).disabled(p.review?.completedAt != nil || step.isComplete)
             HStack {
-                Text("Total time")
+                Button {
+                    store.report { try store.setTimer(projectID: p.id, running: !p.clock.isRunning) }
+                } label: {
+                    Label(p.clock.isRunning ? "Pause" : (p.clock.elapsed(at: Date()) > 0 ? "Resume" : "Start"),
+                          systemImage: p.clock.isRunning ? "pause.fill" : "play.fill")
+                        .font(.custom("Gaegu-Bold", size: 18))
+                        .padding(.horizontal, 14).frame(minHeight: 44)
+                        .background(Color(chartHex: "F2D7E1"), in: Capsule())
+                }.buttonStyle(.plain).disabled(p.review?.completedAt != nil)
                 Spacer()
                 TimelineView(.periodic(from: .now, by: 1)) { tick in
-                    Text(KnittingClock.formatted(p.clock.elapsed(at: tick.date))).monospacedDigit()
+                    VStack(alignment: .trailing, spacing: 0) {
+                        Text("Total time").font(.custom("Gaegu-Regular", size: 15))
+                        Text(KnittingClock.formatted(p.clock.elapsed(at: tick.date))).monospacedDigit()
+                    }
                 }
             }.font(.custom("Gaegu-Regular", size: 18))
         }.padding(16).foregroundStyle(PurlTheme.ink)
