@@ -14,6 +14,16 @@
       "localizedDescription": "Knitting patterns, project notes and a linked row counter.",
       "versions": [
         {
+          "version": "2.5.0",
+          "buildVersion": "16",
+          "size": 10266087,
+          "sha256": "4eb8f4e1c78d502ca3a4a3c85ba02859f0ffeb3fa092194195cdc9a0c3923e84",
+          "minOSVersion": "17.0",
+          "downloadURL": "https://github.com/Alec-Vitalievich/maison-faun/releases/download/v2.5.0/MaisonFaun.ipa",
+          "date": "2026-12-24T15:08:01Z",
+          "localizedDescription": "See about how much knitting time is left, based on your own pace"
+        },
+        {
           "version": "2.4.0",
           "buildVersion": "15",
           "size": 10247241,
