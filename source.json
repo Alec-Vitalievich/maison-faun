@@ -14,6 +14,16 @@
       "localizedDescription": "Knitting patterns, project notes and a linked row counter.",
       "versions": [
         {
+          "version": "2.6.1",
+          "buildVersion": "18",
+          "size": 10389141,
+          "sha256": "fbc71abbe4d6005655eafc1f3e1cec5b6f3debcf0c43ef5996c4ca56721465f0",
+          "minOSVersion": "17.0",
+          "downloadURL": "https://github.com/Alec-Vitalievich/maison-faun/releases/download/v2.6.1/MaisonFaun.ipa",
+          "date": "2026-12-24T17:07:10Z",
+          "localizedDescription": "Line up PDF charts on the desk, read every button in dark mode, and count quickly with long histories"
+        },
+        {
           "version": "2.6.0",
           "buildVersion": "17",
           "size": 10371878,
