@@ -6,6 +6,8 @@ final class AppStore: ObservableObject {
     static let shared = AppStore()
     @Published private(set) var data = AppData()
     @Published var errorMessage: String?
+    /// A page covers the whole screen and shows its own notices.
+    @Published var fullScreenOpen = false
     private var loadFailed = false
     private var saveEncoder = SaveEncoder()
     private static let largestBackup = 300_000_000

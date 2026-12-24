@@ -115,7 +115,7 @@ struct KnittingDesk: View {
                         ChartWindow(chart: c, height: geo.size.height).frame(maxHeight: .infinity).id(c.id)
                     }
                     controls(step, guide: guide, expanded: true)
-                }.background(PurlTheme.background)
+                }.background(PurlTheme.background).modifier(AppNotices(fullScreen: true))
             }
         }
         .confirmationDialog(

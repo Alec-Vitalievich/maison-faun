@@ -1,6 +1,8 @@
 # Maison Faun 2.6.1
 
 - The Lock Screen keeps the counter you chose after iOS closes the app, so your next tap is no longer missed.
+- Charts found in a PDF now line up on your knitting desk, and pattern pages fill the frame when you check them. If an older chart shows the wrong part of its page, use Adjust chart or add the pattern again.
+- A row note no longer closes the full-screen chart.
 - Counting stays quick when you have thousands of rows in your history.
 - Dark mode: the row and timer buttons, project icons and the chosen bar in Progress are easy to see.
 - Knitting time on Home and your project cards keeps up while the timer runs.

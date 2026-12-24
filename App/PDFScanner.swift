@@ -26,7 +26,11 @@ enum PDFScanner {
         else { throw PurlError.message("Unable to render the pattern page.") }
         ctx.setFillColor(gray: 1, alpha: 1)
         ctx.fill(rect)
-        ctx.concatenate(ref.getDrawingTransform(.mediaBox, rect: rect, rotate: 0, preserveAspectRatio: true))
+        // getDrawingTransform shrinks a page to fit but never enlarges it, so fit it at its own size and scale the rest.
+        ctx.scaleBy(x: CGFloat(width) / size.width, y: CGFloat(height) / size.height)
+        ctx.concatenate(
+            ref.getDrawingTransform(
+                .mediaBox, rect: CGRect(origin: .zero, size: size), rotate: 0, preserveAspectRatio: true))
         ctx.drawPDFPage(ref)
         guard let image = ctx.makeImage() else { throw PurlError.message("Could not render the page.") }
         return image

@@ -7,7 +7,6 @@ struct PurlBloomApp: App {
     @StateObject private var store = AppStore.shared
     @Environment(\.scenePhase) private var scenePhase
     @State private var path: [UUID] = []
-    @State private var notice: AppNotice?
     @State private var tab = 0
 
     init() {
@@ -30,7 +29,6 @@ struct PurlBloomApp: App {
                 NavigationStack { YarnStashView() }.tabItem { Label("Stash", systemImage: "shippingbox") }.tag(3)
                 NavigationStack { ActivityView() }.tabItem { Label("Progress", systemImage: "chart.bar") }.tag(4)
             }
-            .environmentObject(store)
             .font(.custom("Gaegu-Regular", size: 20, relativeTo: .body))
             .tint(PurlTheme.rose)
             .task { await WeeklyReminder.reconcile(enabled: store.data.preferences?.sundayReminder ?? false) }
@@ -45,13 +43,33 @@ struct PurlBloomApp: App {
                 path = [id]
             }
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active {
-                    showNoticeIfNeeded()
-                    Task { await LiveActivityController.shared.refresh() }
-                }
+                if phase == .active { Task { await LiveActivityController.shared.refresh() } }
+            }
+            .modifier(AppNotices())
+            .environmentObject(store)
+        }
+    }
+}
+
+/// Shows errors and row notes. A page that covers the whole screen needs its own copy,
+/// because an alert from the page underneath would close it.
+@MainActor
+struct AppNotices: ViewModifier {
+    var fullScreen = false
+    @EnvironmentObject private var store: AppStore
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var notice: AppNotice?
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { if fullScreen { store.fullScreenOpen = true } }
+            .onDisappear { if fullScreen { store.fullScreenOpen = false } }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { showNoticeIfNeeded() }
             }
             .onReceive(store.$data) { _ in DispatchQueue.main.async { showNoticeIfNeeded() } }
             .onReceive(store.$errorMessage) { _ in DispatchQueue.main.async { showNoticeIfNeeded() } }
+            .onReceive(store.$fullScreenOpen) { _ in DispatchQueue.main.async { showNoticeIfNeeded() } }
             .alert(
                 notice?.title ?? "Atelier de Maison Faun",
                 isPresented: Binding(get: { notice != nil }, set: { if !$0 { dismissNotice() } })
@@ -60,11 +78,10 @@ struct PurlBloomApp: App {
             } message: {
                 Text(notice?.message ?? "")
             }
-        }
     }
 
     private func showNoticeIfNeeded() {
-        guard scenePhase == .active, notice == nil else { return }
+        guard scenePhase == .active, notice == nil, store.fullScreenOpen == fullScreen else { return }
         if let error = store.errorMessage {
             notice = AppNotice(title: "Atelier de Maison Faun", message: error, error: error, reminderIDs: [])
         } else {
