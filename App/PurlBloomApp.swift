@@ -98,10 +98,10 @@ private struct AppNotice {
     var reminderIDs: Set<UUID>
 }
 
-@MainActor
 /// "1 project" or "3 projects".
 func counted(_ count: Int, _ noun: String) -> String { "\(count) \(noun)\(count == 1 ? "" : "s")" }
 
+@MainActor
 enum PurlTheme {
     static let babyPink = Color(chartHex: "F8CDDB")
     static let thread = Color(chartHex: "B95677")
