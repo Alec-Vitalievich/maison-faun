@@ -223,10 +223,7 @@ private struct YarnWeighingEditor: View {
 
     private var weightSection: some View {
         Section("On the scale") {
-            LabeledContent("Grams left") {
-                TextField("0", text: $grams).keyboardType(.decimalPad).multilineTextAlignment(.trailing)
-                    .accessibilityLabel("Grams left")
-            }
+            numberRow("Grams left", text: $grams, keyboard: .decimalPad)
             if let stashGrams {
                 Button("Use \(YarnWeighing.number(stashGrams)) g from your stash", systemImage: "shippingbox") {
                     grams = YarnWeighing.number(stashGrams, grouping: false)
@@ -244,10 +241,7 @@ private struct YarnWeighingEditor: View {
                     if !counters.contains(where: { $0.id == counterID }) { Text("Deleted counter").tag(counterID) }
                 }
             }
-            LabeledContent(countsRows ? "Rows finished" : "Count") {
-                TextField("0", text: $rows).keyboardType(.numberPad).multilineTextAlignment(.trailing)
-                    .accessibilityLabel(countsRows ? "Rows finished" : "Count")
-            }
+            numberRow(countsRows ? "Rows finished" : "Count", text: $rows, keyboard: .numberPad)
             note("Filled in from your counter. Weigh at the end of a row, and leave out the row you’re about to start.")
         }
     }
@@ -260,6 +254,14 @@ private struct YarnWeighingEditor: View {
             } else {
                 note("Turn this on if you’ve bought or found another ball. The weighing becomes a new starting point.")
             }
+        }
+    }
+
+    /// LabeledContent would make VoiceOver read the label twice.
+    private func numberRow(_ label: String, text: Binding<String>, keyboard: UIKeyboardType) -> some View {
+        HStack {
+            Text(label).accessibilityHidden(true)
+            TextField("0", text: text).keyboardType(keyboard).multilineTextAlignment(.trailing).accessibilityLabel(label)
         }
     }
 
