@@ -65,7 +65,10 @@ final class AppStore: ObservableObject {
                 || old?.linkRowsToGuide != current.linkRowsToGuide || allowRecovery
             candidate.projects[i].alignGuide(select: changed)
         }
-        if reconcile { candidate.reconcileTimers(previous: data, at: instant) }
+        if reconcile {
+            candidate.reconcileTimers(previous: data, at: instant)
+            candidate.noteCountResets(previous: data)
+        }
         guard !loadFailed || allowRecovery else {
             throw PurlError.message("Saved data could not be loaded. Restore a backup before making changes.")
         }

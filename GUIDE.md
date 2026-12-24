@@ -42,6 +42,20 @@ Scanned charts keep the original artwork visible. The separate chart editor supp
 - **Time left** appears under a counter with a goal, or a guide section with a row or chart target. It uses your recent pace: the time between taps on that counter while the timer is running. Long breaks, rows counted with the timer off and undone rows are left out. It appears after at least 8 timed rows and 10 minutes of knitting. The estimate is rounded, and stays hidden if your rows are too uneven to judge. Select a project in **Progress** to see its recent pace.
 - **Story** in a project uses project totals. Sharing from Progress uses the selected period. Choose a photo or the garden, or copy the transparent overlay. The app creates a 1080 × 1920 PNG. Choose where to share it yourself.
 
+## Do I have enough yarn?
+
+Open a project and tap **Do I have enough yarn?** under the charts.
+
+1. Weigh all the yarn you have left for the project, unopened balls too. Tap **Weigh my yarn** and enter the grams. If one yarn in your stash is linked to the project, you can fill in its weight. The stash itself never changes.
+2. Knit a few rows and weigh again. You see how much each row uses. A change of less than 3 g is too small to judge.
+3. Set a goal on the counter, or row targets in your guide. The answer covers the rows left to your counter’s goal. Without a goal it covers the whole guide if every section has a target, or else the current section.
+
+- **Looks like enough** means there is yarn to spare: 15% of what you still need, plus an allowance for scales that show whole grams. That allowance shrinks as you weigh off more yarn. **It’s close** means it should just reach. **Probably not enough** shows about how many grams you may be short.
+- The estimate averages your last three stretches between weighings. Shaped rows use different amounts. Rows that get longer will need more than it suggests. Keep extra for casting off, edgings and sewing up.
+- Bought another ball? Weigh everything together and turn on **I’ve added yarn since the last weighing**. A higher weight is treated as added yarn too.
+- Setting a counter back, such as for a second sleeve, asks for a fresh weighing. Weigh again too if you knitted part of the project on another counter.
+- Tap a weighing to correct it. Swipe it to delete it.
+
 ## Project files
 
 The app uses local storage and Apple frameworks. No account or API key is needed inside Maison Faun. Keep regular external backups of the projects, PDFs and photos you care about. [Testing notes](TESTING.md) distinguish portable checks from device checks. [Development notes](DEVELOPMENT.md) describe the source layout. The History folder preserves earlier release notes and setup material for reference only.

@@ -113,6 +113,7 @@ struct KnittingProject: Identifiable, Codable, Equatable {
     var onHold: Bool? = nil
     var recentUse: Date? = nil
     var linkRowsToGuide: Bool? = nil
+    var weighings: [YarnWeighing]? = nil
 
     var mediaFiles: [String] {
         ([coverFilename] + (charts ?? []).map(\.imageFilename)).compactMap { $0 }
@@ -244,6 +245,7 @@ struct AppData: Codable, Equatable {
                 throw PurlError.message("The saved project contains invalid counters or timing data.")
             }
             try project.castOn?.validate()
+            try project.validateWeighings()
             if let guide = project.pattern {
                 for step in guide.steps { try step.validateProgress() }
                 guard guide.filename == URL(fileURLWithPath: guide.filename).lastPathComponent,

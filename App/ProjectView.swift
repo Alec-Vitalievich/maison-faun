@@ -208,6 +208,7 @@ struct ProjectView: View {
                 ).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
             }
         }.buttonStyle(.plain)
+        yarnCheckLink(project)
         NavigationLink {
             ProjectReviewView(project: project)
         } label: {
@@ -236,6 +237,21 @@ struct ProjectView: View {
                 }
             }
         }
+    }
+
+    private func yarnCheckLink(_ project: KnittingProject) -> some View {
+        NavigationLink {
+            YarnCheckView(projectID: projectID)
+        } label: {
+            PurlCard {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Do I have enough yarn?", systemImage: "scalemass")
+                        .font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
+                    Text(project.yarnAnswer.headline).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }.buttonStyle(.plain)
     }
 
     @ViewBuilder
@@ -400,7 +416,7 @@ struct ProjectView: View {
 }
 
 @MainActor
-private struct CounterEditor: View {
+struct CounterEditor: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.dismiss) private var dismiss
     let projectID: UUID

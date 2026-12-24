@@ -1,4 +1,9 @@
-# Maison Faun 2.5.0
+# Maison Faun 2.6.0
+
+- Find out if you have enough yarn. Weigh what’s left, knit a few rows and weigh it again to see how much each row uses and whether it should last.
+- Weighings are saved with your project and included in backups. Correct or delete one at any time.
+
+## Maison Faun 2.5.0
 
 - See about how much knitting time is left for a counter goal or guide section, based on your own recent pace.
 - Select a project in Progress to see your recent rows per hour. Long breaks and rows counted with the timer off are left out.
