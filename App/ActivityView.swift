@@ -68,6 +68,7 @@ struct ActivityView: View {
                             period == .day ? "Best hour" : "Best day", summary.best.map { stamp($0.start) } ?? "—",
                             "star")
                     }
+                    if let id = filter { paceCard(id, now: context.date) }
                     if period == .month { month(summary) }
                     if let last = store.data.latestSession(for: filter) {
                         Button {
@@ -88,7 +89,7 @@ struct ActivityView: View {
                             maxWidth: .infinity)
                     }.buttonStyle(PurlPrimaryButtonStyle())
                     Text(
-                        "\(store.data.projects.count) projects in your collection. Figures above count projects with recorded time or rows. Weeks run Monday to Sunday."
+                        "\(store.data.projects.count) project\(store.data.projects.count == 1 ? "" : "s") in your collection. Figures above count projects with recorded time or rows. Weeks run Monday to Sunday."
                     ).font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).foregroundStyle(.secondary)
                     if let since = store.data.statisticsSince {
                         Text(
@@ -181,6 +182,26 @@ struct ActivityView: View {
             Text(number).font(.system(.title2, design: .rounded, weight: .bold)).minimumScaleFactor(0.6).lineLimit(1)
         }.frame(maxWidth: .infinity, alignment: .leading).padding(15).background(
             PurlTheme.blush, in: RoundedRectangle(cornerRadius: 17))
+    }
+    @ViewBuilder
+    private func paceCard(_ id: UUID, now: Date) -> some View {
+        let pace = store.data.recentPace(projectID: id, now: now)
+        // A finished project without a pace has no use for the hint.
+        if pace != nil || store.project(id)?.review?.completedAt == nil {
+            VStack(alignment: .leading, spacing: 9) {
+                Label("Recent pace", systemImage: "gauge").font(.custom("Gaegu-Bold", size: 15, relativeTo: .caption))
+                if let pace {
+                    Text(pace.label).font(.system(.title3, design: .rounded, weight: .bold))
+                }
+                Text(
+                    pace == nil
+                        ? "Keep the timer running and tap after each row. Your pace appears here after a little knitting."
+                        : "From your latest rows counted with the timer running. Long breaks are left out."
+                ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+            }.foregroundStyle(PurlTheme.ink).frame(maxWidth: .infinity, alignment: .leading).padding(15).background(
+                PurlTheme.blush, in: RoundedRectangle(cornerRadius: 17)
+            ).accessibilityElement(children: .combine)
+        }
     }
     private func month(_ summary: ActivityReport) -> some View {
         let skip = (Calendar.current.component(.weekday, from: summary.interval.start) + 5) % 7

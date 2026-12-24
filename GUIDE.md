@@ -39,6 +39,7 @@ Scanned charts keep the original artwork visible. The separate chart editor supp
 - Start and pause the timer to record sessions. Check **Last session** to see when you stopped and how long you knitted. Shorten or delete a forgotten timer entry. The correction adjusts time and preserves your rows.
 - The guide updates the project row counter. Counting those rows again separately would duplicate them. The project row counter and Lock Screen advance the active guide by default. An explicit opt-out is preserved. Cast-on stitches stay separate.
 - **Progress** shows time, rows, projects worked on and sessions by day, week or month. Select a project or tap a bar to inspect it. Weeks start on Monday. The day view splits time by hour. Earlier project totals can include time from before detailed records began.
+- **Time left** appears under a counter with a goal, or a guide section with a row or chart target. It uses your recent pace: the time between taps on that counter while the timer is running. Long breaks, rows counted with the timer off and undone rows are left out. It appears after at least 8 timed rows and 10 minutes of knitting. The estimate is rounded, and stays hidden if your rows are too uneven to judge. Select a project in **Progress** to see its recent pace.
 - **Story** in a project uses project totals. Sharing from Progress uses the selected period. Choose a photo or the garden, or copy the transparent overlay. The app creates a 1080 × 1920 PNG. Choose where to share it yourself.
 
 ## Project files

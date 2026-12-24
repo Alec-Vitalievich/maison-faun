@@ -14,7 +14,7 @@ The app and Live Activity share Swift sources from Core and Shared. The Xcode sc
 
 App/AppStore.swift writes local state under Application Support/PurlBloom. Progress fields added to existing models are optional, so older saves decode with their original counts. The backup envelope remains PurlBloom-3. Restore also accepts versions 1 and 2. A backup includes PDF and image payloads. Do not use a previous app build to edit a 2.0 workspace, as it could discard newer optional fields.
 
-The timer uses a saved start timestamp. Pauses and project switches close sessions during the state commit. Editing a session changes accumulated time by the duration difference. Row events remain separate. Core/ActivityReport.swift allocates elapsed seconds across calendar boundaries with project filters. The activity calendar and self-reported streaks have distinct sources.
+The timer uses a saved start timestamp. Pauses and project switches close sessions during the state commit. Editing a session changes accumulated time by the duration difference. Row events remain separate. Core/ActivityReport.swift allocates elapsed seconds across calendar boundaries with project filters. KnittingPace in the same file derives rows per hour from saved row events and sessions. It stores nothing. The activity calendar and self-reported streaks have distinct sources.
 
 The Story view renders at 360 × 640 points with scale 3. Only a user action writes to Photos, exports to the share sheet or copies a PNG to the clipboard. The app keeps the original pattern on device.
 
