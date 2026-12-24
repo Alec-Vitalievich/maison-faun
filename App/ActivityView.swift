@@ -140,7 +140,7 @@ struct ActivityView: View {
                 }.pickerStyle(.segmented)
                 Text(
                     chartMode == 0
-                        ? summary.duration : chartMode == 1 ? "\(summary.rows) rows" : "\(summary.projects) projects"
+                        ? summary.duration : chartMode == 1 ? counted(summary.rows, "row") : counted(summary.projects, "project")
                 )
                 .font(.system(.largeTitle, design: .rounded, weight: .bold)).monospacedDigit()
                 Chart {
@@ -149,7 +149,7 @@ struct ActivityView: View {
                             .cornerRadius(4)
                             .foregroundStyle(selection == index ? Color(chartHex: "8B3A58") : Color(chartHex: "DC8DA9"))
                             .accessibilityLabel(Text(stamp(bucket.start)))
-                            .accessibilityValue(Text("\(ActivityReport.duration(bucket.seconds)), \(bucket.rows) rows"))
+                            .accessibilityValue(Text("\(ActivityReport.duration(bucket.seconds)), \(counted(bucket.rows, "row"))"))
                     }
                 }
                 .chartXScale(domain: -0.5...(Double(summary.buckets.count) - 0.5))
@@ -164,7 +164,7 @@ struct ActivityView: View {
                 if let selected = selection, summary.buckets.indices.contains(selected) {
                     let bin = summary.buckets[selected]
                     Text(
-                        "\(stamp(bin.start))  ·  \(ActivityReport.duration(bin.seconds))  ·  \(bin.rows) rows  ·  \(bin.projects.count) projects"
+                        "\(stamp(bin.start))  ·  \(ActivityReport.duration(bin.seconds))  ·  \(counted(bin.rows, "row"))  ·  \(counted(bin.projects.count, "project"))"
                     ).font(.custom("Gaegu-Bold", size: 15, relativeTo: .caption))
                 } else {
                     Text(period == .day ? "Tap an hour to see its totals." : "Tap a day to see its totals.").font(
