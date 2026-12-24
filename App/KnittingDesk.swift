@@ -264,6 +264,7 @@ struct KnittingDesk: View {
                     row(-1, step)
                 } label: {
                     Image(systemName: "minus").frame(width: 60, height: 54)
+                        .foregroundStyle(Color(chartHex: "582D3E"))
                         .background(Color(chartHex: "EFE4E9"), in: Capsule())
                 }.disabled((step.rowsWorked ?? 0) == 0).accessibilityLabel("Previous row")
                 Spacer()
@@ -274,6 +275,7 @@ struct KnittingDesk: View {
                     row(1, step)
                 } label: {
                     Image(systemName: "plus").frame(width: 60, height: 54)
+                        .foregroundStyle(Color(chartHex: "582D3E"))
                         .background(Color(chartHex: "C8909C"), in: Capsule())
                 }.disabled(p.sectionAtEnd).accessibilityLabel("Next row")
             }.font(.title2.bold()).buttonStyle(.plain).disabled(p.review?.completedAt != nil || step.isComplete)
@@ -290,6 +292,7 @@ struct KnittingDesk: View {
                           systemImage: p.clock.isRunning ? "pause.fill" : "play.fill")
                         .font(.custom("Gaegu-Bold", size: 18))
                         .padding(.horizontal, 14).frame(minHeight: 44)
+                        .foregroundStyle(Color(chartHex: "582D3E"))
                         .background(Color(chartHex: "F2D7E1"), in: Capsule())
                 }.buttonStyle(.plain).disabled(p.review?.completedAt != nil)
                 Spacer()
@@ -403,7 +406,7 @@ struct KnittingDesk: View {
                                 ? "checkmark.circle.fill" : step.id == active?.id ? "circle.inset.filled" : "circle")
                         VStack(alignment: .leading, spacing: 4) {
                             Text(project?.pattern?.wording(step.title) ?? step.title).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
-                            Text(step.castOn.map { "\($0.count) stitches" } ?? "\(step.rowsWorked ?? 0) rows").font(
+                            Text(step.castOn.map { "\($0.count) stitch\($0.count == 1 ? "" : "es")" } ?? counted(step.rowsWorked ?? 0, "row")).font(
                                 .caption)
                         }
                         Spacer()

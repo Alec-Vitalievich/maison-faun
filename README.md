@@ -2,7 +2,7 @@
 
 # Atelier de Maison Faun
 
-**iPhone · iOS 17+ · SwiftUI · v2.6.0**
+**iPhone · iOS 17+ · SwiftUI · v2.6.1**
 [Interactive preview](https://alec-vitalievich.github.io/maison-faun/) · [BariStore & updates](https://alec-vitalievich.github.io/maison-faun/#install) · [Download source ZIP](https://github.com/Alec-Vitalievich/maison-faun/archive/refs/heads/main.zip) · [Install](#install) · [User guide](GUIDE.md) · [Release notes](CHANGELOG.md)
 
 Pick up your knitting where you left off. Open a project to see the current instruction or chart just above the counter. Tap **+** after finishing a row, or **−** to undo a tap.

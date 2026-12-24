@@ -82,6 +82,7 @@ struct ProjectIconView: View {
 
 @MainActor
 struct ProjectIconPicker: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Binding var selection: ProjectIcon
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 72))], spacing: 12) {
@@ -93,6 +94,8 @@ struct ProjectIconPicker: View {
                         ProjectIconView(icon: icon).frame(width: 40, height: 40)
                         Text(icon.title).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
                     }.frame(maxWidth: .infinity).padding(8)
+                        // The chosen icon sits on pale pink in both appearances.
+                        .environment(\.colorScheme, selection == icon ? .light : colorScheme)
                         .background(
                             selection == icon ? PurlTheme.babyPink : Color.clear, in: RoundedRectangle(cornerRadius: 14)
                         )
@@ -117,7 +120,8 @@ struct ProjectCover: View {
                         colors: [PurlTheme.babyPink, Color(red: 1, green: 0.96, blue: 0.97)], startPoint: .topLeading,
                         endPoint: .bottomTrailing)
                     ProjectIconView(icon: project.icon ?? .sweater).frame(width: 96, height: 96).frame(
-                        maxWidth: .infinity, maxHeight: .infinity)
+                        maxWidth: .infinity, maxHeight: .infinity
+                    ).environment(\.colorScheme, .light)
                 }
                 Button {
                     customizing = true

@@ -7,6 +7,8 @@ final class AppStore: ObservableObject {
     @Published private(set) var data = AppData()
     @Published var errorMessage: String?
     private var loadFailed = false
+    private var saveEncoder = SaveEncoder()
+    private static let largestBackup = 300_000_000
 
     static var directory: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -24,7 +26,7 @@ final class AppStore: ObservableObject {
                 try loaded.validate()
                 loaded.migrateWorkspace()
                 for i in loaded.projects.indices {
-                    loaded.projects[i].alignGuide(select: true)
+                    loaded.projects[i].openGuide()
                 }
                 try loaded.validate()
                 try JSONEncoder().encode(loaded).write(
@@ -74,7 +76,7 @@ final class AppStore: ObservableObject {
         }
         try candidate.validate()
         try Self.prepareDirectories()
-        let encoded = try JSONEncoder().encode(candidate)
+        let encoded = try saveEncoder.encode(candidate)
         // Write first. Publish only after success, so a failed save never looks saved.
         try encoded.write(to: Self.stateURL, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
         data = candidate
@@ -263,11 +265,17 @@ final class AppStore: ObservableObject {
         }
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        return try encoder.encode(PurlBackup(data: snapshot, pdfs: pdfs, media: media))
+        let bytes = try encoder.encode(PurlBackup(data: snapshot, pdfs: pdfs, media: media))
+        guard bytes.count < Self.largestBackup else {
+            throw PurlError.message(
+                "This backup would be too large to restore. Remove some patterns or photos you no longer need, then export again."
+            )
+        }
+        return bytes
     }
 
     func restore(_ bytes: Data) throws {
-        guard bytes.count < 300_000_000 else {
+        guard bytes.count < Self.largestBackup else {
             throw PurlError.message("That backup is too large to restore on this device.")
         }
         var archive = try JSONDecoder().decode(PurlBackup.self, from: bytes)

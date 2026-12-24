@@ -330,4 +330,127 @@ extension WorkspaceTests {
         XCTAssertEqual(medium.render("Knit 5½ (6) inches"), "Knit 5½ (6) inches")
         XCTAssertEqual(medium.render("Cast on 80 (84, 88) sts"), "Cast on 84 sts")
     }
+
+    // MARK: Saving, opening and totals
+
+    private func assertSaves(_ data: AppData, with encoder: inout SaveEncoder, line: UInt = #line) throws {
+        let saved = try JSONDecoder().decode(AppData.self, from: encoder.encode(data))
+        XCTAssertEqual(saved, data, line: line)
+    }
+
+    func testSavingKeepsEveryRowAsHistoryChanges() throws {
+        var data = AppData()
+        var encoder = SaveEncoder()
+        try assertSaves(data, with: &encoder)
+        data.projects = [KnittingProject(name: "Café “rows”:[]}")]
+        data.migrateWorkspace(at: Date(timeIntervalSince1970: 0))
+        data.rowEvents = []
+        try assertSaves(data, with: &encoder)
+        data.rowEvents = nil
+        let id = data.projects[0].id
+        let sources = [data.projects[0].counters[0].id, data.projects[0].counters[1].id]
+        for row in 1...600 {
+            data.logRows(
+                projectID: id, sourceID: sources[row % 2], delta: 1, at: Date(timeIntervalSince1970: Double(row) * 61.7))
+            if [1, 2, 255, 256, 257, 511, 512, 513, 600].contains(row) { try assertSaves(data, with: &encoder) }
+        }
+        // Undo, a change deep in the history, fewer rows, an unmatched undo, a restored backup and no rows at all.
+        data.logRows(projectID: id, sourceID: sources[0], delta: -1)
+        XCTAssertEqual(data.rowEvents?.count, 599)
+        try assertSaves(data, with: &encoder)
+        data.rowEvents?.remove(at: 3)
+        try assertSaves(data, with: &encoder)
+        data.rowEvents?.removeLast(100)
+        try assertSaves(data, with: &encoder)
+        data.logRows(projectID: id, sourceID: UUID(), delta: -1)
+        try assertSaves(data, with: &encoder)
+        data.rowEvents = data.rowEvents?.map {
+            RowEvent(projectID: $0.projectID, sourceID: $0.sourceID, date: $0.date, delta: 1)
+        }
+        try assertSaves(data, with: &encoder)
+        data.rowEvents = nil
+        try assertSaves(data, with: &encoder)
+        data.logRows(projectID: id, sourceID: sources[0], delta: 1)
+        try assertSaves(data, with: &encoder)
+    }
+
+    func testSavingALongHistoryAgainIsMuchQuicker() throws {
+        var data = AppData()
+        let (project, counter) = (UUID(), UUID())
+        data.rowEvents = (0..<20_000).map {
+            RowEvent(projectID: project, sourceID: counter, date: Date(timeIntervalSince1970: Double($0) * 60), delta: 1)
+        }
+        var encoder = SaveEncoder()
+        var start = Date()
+        _ = try encoder.encode(data)
+        let first = Date().timeIntervalSince(start)
+        data.logRows(projectID: project, sourceID: counter, delta: 1)
+        start = Date()
+        let bytes = try encoder.encode(data)
+        XCTAssertLessThan(Date().timeIntervalSince(start), first / 2)
+        XCTAssertEqual(try JSONDecoder().decode(AppData.self, from: bytes), data)
+    }
+
+    func testOpeningKeepsTheChosenCounter() throws {
+        var project = KnittingProject(name: "Socks")
+        let step = GuideStep(title: "Leg", instruction: "Knit", pageNumber: 1)
+        project.pattern = PatternGuide(filename: "a.pdf", displayName: "A", pages: [], steps: [step], warnings: [])
+        let repeats = project.counters[1].id
+        project.chooseCounter(repeats)
+        project.openGuide()
+        XCTAssertEqual(project.selectedCounter?.id, repeats)
+        // Without a choice, or once that counter has gone, the guide's counter comes first.
+        project.selectedCounterID = nil
+        project.openGuide()
+        XCTAssertEqual(project.selectedCounterID, project.guideCounter?.id)
+        project.selectedCounterID = UUID()
+        project.openGuide()
+        XCTAssertEqual(project.selectedCounterID, project.guideCounter?.id)
+    }
+
+    func testALongSectionNameStillMakesAValidCounter() throws {
+        var project = KnittingProject(name: "Shawl", counters: [])
+        project.counters = [RowCounter(name: "Repeats", countsTowardStatistics: false)]
+        let step = GuideStep(title: String(repeating: "Lace ", count: 80), instruction: "Knit", pageNumber: 1)
+        project.pattern = PatternGuide(filename: "a.pdf", displayName: "A", pages: [], steps: [step], warnings: [])
+        project.alignGuide(select: true)
+        XCTAssertEqual(project.counters.count, 2)
+        XCTAssertNoThrow(try AppData(projects: [project]).validate())
+    }
+
+    func testProjectTotalIncludesRowsEnteredByHand() throws {
+        var project = KnittingProject(name: "Blanket")
+        project.counters[0].value = 120
+        let (id, counter) = (project.id, project.counters[0].id)
+        var data = AppData(projects: [project])
+        XCTAssertEqual(data.totalRows(projectID: id), 120)
+        try data.countFromControl(projectID: id, counterID: counter, delta: 1)
+        XCTAssertEqual(data.totalRows(projectID: id), 121)
+        // After the counter is set back for a second piece, the rows counted by tapping remain.
+        for _ in 0..<3 { try data.countFromControl(projectID: id, counterID: counter, delta: 1) }
+        data.projects[0].counters[0].value = 0
+        XCTAssertEqual(data.totalRows(projectID: id), 4)
+        XCTAssertEqual(data.totalRows(projectID: UUID()), 0)
+    }
+
+    func testProjectTotalDoesNotCountTheRowBeingKnitted() throws {
+        var project = KnittingProject(name: "Hat")
+        project.counters = [RowCounter(name: "Brim", countsTowardStatistics: true)]
+        let step = GuideStep(title: "Brim", instruction: "Knit", pageNumber: 1, rowGoal: 10)
+        project.pattern = PatternGuide(filename: "a.pdf", displayName: "A", pages: [], steps: [step], warnings: [])
+        project.alignGuide(select: true)
+        var data = AppData(projects: [project])
+        for _ in 0..<3 { try data.workRow(projectID: project.id, stepID: step.id, delta: 1) }
+        XCTAssertEqual(data.projects[0].counters[0].value, 4)
+        XCTAssertEqual(data.totalRows(projectID: project.id), 3)
+    }
+
+    func testSkeinsAreShownInFull() {
+        let uk = Locale(identifier: "en_GB")
+        let expected: [(Double, String)] = [
+            (1, "1 skein"), (0, "0 skeins"), (1.25, "1.25 skeins"), (12.5, "12.5 skeins"), (125, "125 skeins"),
+            (0.999, "1 skein"), (1.01, "1.01 skeins"),
+        ]
+        for (skeins, text) in expected { XCTAssertEqual(YarnEntry(skeins: skeins).skeinsText(locale: uk), text) }
+    }
 }

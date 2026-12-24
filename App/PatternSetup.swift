@@ -184,7 +184,7 @@ struct PatternSetup: View {
             Section {
                 Text("How many charts?").balletHeading(31, relativeTo: .title2)
                 Text(
-                    "Found \(candidates.count) possible charts in \(scan.pages.count) pages. Open each one to check its edges and stitch count. Swipe to remove a table or partial chart."
+                    "Found \(counted(candidates.count, "possible chart")) in \(counted(scan.pages.count, "page")). Open each one to check its edges and stitch count. Swipe to remove a table or partial chart."
                 )
                 TextField("Pattern title", text: $title)
                 TextField("Fit notes (optional)", text: $size)
@@ -220,7 +220,9 @@ struct PatternSetup: View {
                         grid: DetectedGrid(rows: 10, columns: 10, crop: box))
                 }
                 Toggle(
-                    candidates.isEmpty ? "This pattern has no charts" : "I checked all \(candidates.count) charts",
+                    candidates.isEmpty
+                        ? "This pattern has no charts"
+                        : candidates.count == 1 ? "I checked the chart" : "I checked all \(candidates.count) charts",
                     isOn: $countChecked
                 )
                 .disabled(!candidates.allSatisfy(\.confirmed))
@@ -259,7 +261,7 @@ struct PatternSetup: View {
                 EditButton()
             }
             PatternSizeFields(sizing: $sizing, steps: value.steps)
-            Section("\(value.steps.count) sections") {
+            Section(counted(value.steps.count, "section")) {
                 ForEach(value.steps) { step in
                     Button {
                         section = step

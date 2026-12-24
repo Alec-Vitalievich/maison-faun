@@ -106,6 +106,9 @@ struct ActivityView: View {
             }
             .onChange(of: offset) { _, _ in selected = nil }
             .onChange(of: filter) { _, _ in selected = nil }
+            .onChange(of: store.data.projects.map(\.id)) { _, ids in
+                if let id = filter, !ids.contains(id) { filter = nil }
+            }
             .sheet(item: $edit) { SessionEditor(original: $0) }
             .sheet(isPresented: $share) { StoryStudio(projectID: filter, report: report(Date())) }
     }
@@ -126,6 +129,15 @@ struct ActivityView: View {
         if chartMode == 1 { return Double(max(0, item.rows)) }
         if chartMode == 2 { return Double(item.projects.count) }
         return item.seconds / 60
+    }
+    /// Stands out from the other bars by being darker, or lighter on a dark background.
+    private var chosenBar: Color {
+        Color(
+            uiColor: UIColor { traits in
+                traits.userInterfaceStyle == .dark
+                    ? UIColor(red: 1, green: 0.94, blue: 0.96, alpha: 1)
+                    : UIColor(red: 0.545, green: 0.227, blue: 0.345, alpha: 1)
+            })
     }
     /// Charts clears its selection when the finger lifts. Keep the last bar, so its totals stay on screen.
     private var keptSelection: Binding<Double?> {
@@ -151,7 +163,7 @@ struct ActivityView: View {
                     ForEach(Array(summary.buckets.enumerated()), id: \.offset) { index, bucket in
                         BarMark(x: .value("Interval", Double(index)), y: .value("Amount", value(bucket)))
                             .cornerRadius(4)
-                            .foregroundStyle(selection == index ? Color(chartHex: "8B3A58") : Color(chartHex: "DC8DA9"))
+                            .foregroundStyle(selection == index ? chosenBar : Color(chartHex: "DC8DA9"))
                             .accessibilityLabel(Text(stamp(bucket.start)))
                             .accessibilityValue(Text("\(ActivityReport.duration(bucket.seconds)), \(counted(bucket.rows, "row"))"))
                     }

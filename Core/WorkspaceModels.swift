@@ -184,7 +184,50 @@ extension AppData {
     }
 }
 
+/// Writes the usual save format, but re-encodes only the row history that changed since the last save.
+/// Encoding every past row again on each tap grows slower with every year of knitting.
+struct SaveEncoder {
+    private static let blockSize = 256
+    private var blocks: [(events: [RowEvent], json: Data)] = []
+
+    mutating func encode(_ data: AppData) throws -> Data {
+        let encoder = JSONEncoder()
+        guard let events = data.rowEvents, !events.isEmpty else {
+            blocks = []
+            return try encoder.encode(data)
+        }
+        var rest = data
+        rest.rowEvents = nil
+        var json = try encoder.encode(rest)
+        // Reopen the finished object, {…}, to add the history as its last field.
+        guard json.last == UInt8(ascii: "}"), json.count > 2 else { return try encoder.encode(data) }
+        json.removeLast()
+        json.append(contentsOf: Data(",\"rowEvents\":[".utf8))
+        var fresh: [(events: [RowEvent], json: Data)] = []
+        for start in stride(from: 0, to: events.count, by: Self.blockSize) {
+            let part = events[start..<min(events.count, start + Self.blockSize)]
+            if blocks.indices.contains(fresh.count), blocks[fresh.count].events.elementsEqual(part) {
+                fresh.append(blocks[fresh.count])
+            } else {
+                // Drop the brackets of the encoded array, so that blocks can be joined.
+                let copy = Array(part)
+                fresh.append((copy, Data(try encoder.encode(copy).dropFirst().dropLast())))
+            }
+            if start > 0 { json.append(UInt8(ascii: ",")) }
+            json.append(fresh[fresh.count - 1].json)
+        }
+        json.append(contentsOf: Data("]}".utf8))
+        blocks = fresh
+        return json
+    }
+}
+
 extension YarnEntry {
+    /// "1 skein", "12.5 skeins" or "0.25 skeins".
+    func skeinsText(locale: Locale = .current) -> String {
+        let one = (skeins * 100).rounded() == 100
+        return YarnWeighing.number(skeins, locale: locale) + (one ? " skein" : " skeins")
+    }
     func colourCopy() -> YarnEntry {
         YarnEntry(name: name, brand: brand, fibre: fibre, weight: weight,
                   gramsPerSkein: gramsPerSkein, metresPerSkein: metresPerSkein)
