@@ -164,6 +164,15 @@ struct ActivityView: View {
                 }
                 .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) }
                 .chartXSelection(value: keptSelection)
+                .chartOverlay { chart in
+                    // The built-in selection answers a hold or a drag, but not a quick tap.
+                    GeometryReader { area in
+                        Color.clear.contentShape(Rectangle()).onTapGesture { point in
+                            guard let plot = chart.plotFrame else { return }
+                            if let bar = chart.value(atX: point.x - area[plot].minX, as: Double.self) { selected = bar }
+                        }
+                    }.accessibilityHidden(true)
+                }
                 .frame(height: 170)
                 if let selected = selection, summary.buckets.indices.contains(selected) {
                     let bin = summary.buckets[selected]
