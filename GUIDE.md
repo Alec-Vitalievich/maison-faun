@@ -10,7 +10,7 @@ Open an existing project and tap **Choose size** under the section title. For a 
 
 Choose **My size**, check the example against **Compare with original**, then save. The selection is local to this project's guide. To change it, tap the size beside the ruler icon. **All sizes** restores the unfiltered view. Changing size keeps your row and stitch progress. Check your fit notes and any custom targets after switching.
 
-For S, M, L, choosing M displays 84 from 80 (84, 88), 80 (84) 88, 80 [84, 88] or 80/84/88. Hyphenated groups of three or more values need a unit such as stitches. The filter uses position and group length. It cannot interpret every designer’s notation, conditional paragraphs, charts or OCR errors. Check the PDF when in doubt. The section editor always opens the source wording. Manual cast-on targets override suggestions. Clear the manual target to use the size suggestion. Row goals remain manual.
+For S, M, L, choosing M displays 84 from 80 (84, 88), 80 (84) 88, 80 [84, 88] or 80/84/88. Fractions such as 5½ (6, 6½) also work. Hyphenated groups of three or more values need a unit such as stitches. The filter uses position and group length. It cannot interpret every designer’s notation, conditional paragraphs, charts or OCR errors. Check the PDF when in doubt. The section editor always opens the source wording. Manual cast-on targets override suggestions. Clear the manual target to use the size suggestion. Row goals remain manual.
 
 ## Follow a section
 

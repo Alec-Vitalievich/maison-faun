@@ -33,9 +33,17 @@ struct YarnEntry: Identifiable, Codable, Equatable {
 }
 
 struct UserPreferences: Codable, Equatable {
-    var name = "Jan"
+    var name = ""
     var sundayReminder = false
     var simpleLockScreenTimer = false
+}
+
+extension UserPreferences {
+    static func greeting(hour: Int, name: String?) -> String {
+        let hello = "Good " + (hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening")
+        let name = name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return name.isEmpty ? hello : "\(hello), \(name)"
+    }
 }
 
 struct KnittingSession: Identifiable, Codable, Equatable {

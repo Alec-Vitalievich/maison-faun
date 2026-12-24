@@ -298,4 +298,36 @@ extension WorkspaceTests {
         XCTAssertEqual(item.fibre,"74% Alpaca, 26% Silk")
         XCTAssertNil(YarnLookup.pasted("No match",base:item))
     }
+
+    func testGreetingUsesOnlyAChosenName() {
+        XCTAssertEqual(UserPreferences().name, "")
+        XCTAssertEqual(UserPreferences.greeting(hour: 9, name: nil), "Good morning")
+        XCTAssertEqual(UserPreferences.greeting(hour: 13, name: "  "), "Good afternoon")
+        XCTAssertEqual(UserPreferences.greeting(hour: 20, name: "Fern"), "Good evening, Fern")
+    }
+
+    func testMoreSizeLists() {
+        func suggest(_ text: String) -> [String] {
+            PatternSizing.suggested([PatternPage(number: 1, text: text, usedOCR: false)]).labels
+        }
+        XCTAssertEqual(suggest("Sizes: S-M-L-XL"), ["S", "M", "L", "XL"])
+        XCTAssertEqual(suggest("Sizes: XS – S – M"), ["XS", "S", "M"])
+        XCTAssertEqual(suggest("Sizes: Small (Medium, Large)"), ["Small", "Medium", "Large"])
+        XCTAssertEqual(suggest("Sizes: Extra Small (Small, Medium, Large, X-Large, XX-Large)"), ["XS", "Small", "Medium", "Large", "XL", "XXL"])
+        XCTAssertEqual(suggest("Sizes: 34 (36, 38, 40) in"), ["34", "36", "38", "40"])
+        XCTAssertEqual(suggest("Sizes: 86 (92, 98) cm bust"), ["86", "92", "98"])
+        // A range leaves sizes out, and prose isn't a list.
+        XCTAssertEqual(suggest("Sizes: XS-XL"), [])
+        XCTAssertEqual(suggest("Sizing: work in the round"), [])
+    }
+
+    func testFractionsFollowTheChosenSize() {
+        let medium = PatternSizing(order: "S, M, L", selection: "M")
+        XCTAssertEqual(medium.render("Knit 5½ (6, 6½) inches"), "Knit 6 inches")
+        XCTAssertEqual(medium.render("Knit 5 (5½, 6) inches"), "Knit 5½ inches")
+        XCTAssertEqual(medium.render("Knit 5 ½ (6 ½, 7) inches"), "Knit 6 ½ inches")
+        XCTAssertEqual(PatternSizing(order: "S, M, L", selection: "L").render("½ (¾, 1) skein"), "1 skein")
+        XCTAssertEqual(medium.render("Knit 5½ (6) inches"), "Knit 5½ (6) inches")
+        XCTAssertEqual(medium.render("Cast on 80 (84, 88) sts"), "Cast on 84 sts")
+    }
 }
