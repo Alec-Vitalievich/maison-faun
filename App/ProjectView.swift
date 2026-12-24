@@ -326,6 +326,11 @@ struct ProjectView: View {
                 if let goal = counter.goal {
                     ProgressView(value: Double(min(counter.value, goal)), total: Double(goal))
                     Text("\(counter.value) of \(goal)").font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+                    if let left = store.data.timeLeft(projectID: projectID, counterID: counter.id) {
+                        Text("\(left.text) at your pace").font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline))
+                            .multilineTextAlignment(.center)
+                            .accessibilityLabel("\(left.spoken) at your pace")
+                    }
                 }
                 NavigationLink {
                     RowNotesView(projectID: projectID, counterID: counter.id)

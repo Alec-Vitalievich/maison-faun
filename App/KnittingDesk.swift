@@ -277,6 +277,11 @@ struct KnittingDesk: View {
                         .background(Color(chartHex: "C8909C"), in: Capsule())
                 }.disabled(p.sectionAtEnd).accessibilityLabel("Next row")
             }.font(.title2.bold()).buttonStyle(.plain).disabled(p.review?.completedAt != nil || step.isComplete)
+            if let left = store.data.sectionTimeLeft(projectID: projectID) {
+                Text("\(left.text) in this section at your pace")
+                    .font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline)).multilineTextAlignment(.center)
+                    .accessibilityLabel("\(left.spoken) in this section at your pace")
+            }
             HStack {
                 Button {
                     store.report { try store.setTimer(projectID: p.id, running: !p.clock.isRunning) }

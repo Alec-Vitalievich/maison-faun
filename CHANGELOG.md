@@ -1,4 +1,9 @@
-# Maison Faun 2.2.0
+# Maison Faun 2.5.0
+
+- See about how much knitting time is left for a counter goal or guide section, based on your own recent pace.
+- Select a project in Progress to see your recent rows per hour. Long breaks and rows counted with the timer off are left out.
+
+## Maison Faun 2.2.0
 
 - Choose a size for each guide and preview the result before saving. The project, checklist and linked Lock Screen share the selection.
 - Suggest cast-on targets from recognised groups. Keep manual overrides and original instructions.
