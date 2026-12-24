@@ -2,7 +2,7 @@
 
 # Atelier de Maison Faun
 
-**iPhone · iOS 17+ · SwiftUI · v2.5.0**
+**iPhone · iOS 17+ · SwiftUI · v2.6.0**
 [Interactive preview](https://alec-vitalievich.github.io/maison-faun/) · [BariStore & updates](https://alec-vitalievich.github.io/maison-faun/#install) · [Download source ZIP](https://github.com/Alec-Vitalievich/maison-faun/archive/refs/heads/main.zip) · [Install](#install) · [User guide](GUIDE.md) · [Release notes](CHANGELOG.md)
 
 Pick up your knitting where you left off. Open a project to see the current instruction or chart just above the counter. Tap **+** after finishing a row, or **−** to undo a tap.
@@ -17,6 +17,7 @@ Choose **Home → Scan pattern → Try the Blossom Sampler**. The [practice PDF]
 
 - **Read a pattern.** Import a PDF, scan paper or use a photo. Check the suggested sections and chart grids against the original before knitting.
 - **Count from the Lock Screen.** Link the section counter and tap **Show / restart Lock Screen**. The Live Activity shows written cues when available. Open the app for the full chart.
+- **Check your yarn.** Weigh what’s left twice to see whether it should last to the end.
 - **Keep a journal.** Add a cover photo, track yarn and row notes, correct a session timer and review progress by week or project.
 
 ## Install

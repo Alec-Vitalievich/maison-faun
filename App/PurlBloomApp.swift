@@ -12,8 +12,8 @@ struct PurlBloomApp: App {
 
     init() {
         let bar = UINavigationBar.appearance()
-        if let title = UIFont(name: "Ballet28pt-Regular", size: 21) { bar.titleTextAttributes = [.font: title] }
-        if let large = UIFont(name: "Ballet28pt-Regular", size: 29) { bar.largeTitleTextAttributes = [.font: large] }
+        if let title = UIFont(name: "Ballet28pt-Regular", size: 21) { bar.titleTextAttributes = [.font: title, .foregroundColor: UIColor.label] }
+        if let large = UIFont(name: "Ballet28pt-Regular", size: 29) { bar.largeTitleTextAttributes = [.font: large, .foregroundColor: UIColor.label] }
     }
 
     var body: some Scene {
@@ -97,6 +97,9 @@ private struct AppNotice {
     var error: String?
     var reminderIDs: Set<UUID>
 }
+
+/// "1 project" or "3 projects".
+func counted(_ count: Int, _ noun: String) -> String { "\(count) \(noun)\(count == 1 ? "" : "s")" }
 
 @MainActor
 enum PurlTheme {

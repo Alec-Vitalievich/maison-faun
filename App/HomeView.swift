@@ -59,7 +59,7 @@ struct HomeView: View {
                                         VStack(alignment: .leading, spacing: 5) {
                                             Text(week.duration).font(.system(.title, design: .rounded, weight: .bold))
                                                 .lineLimit(1).minimumScaleFactor(0.65)
-                                            Text("\(week.rows) rows  ·  \(week.projects) projects").font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+                                            Text("\(counted(week.rows, "row"))  ·  \(counted(week.projects, "project"))").font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
                                                 .foregroundStyle(.secondary)
                                         }
                                         Spacer()
@@ -86,7 +86,7 @@ struct HomeView: View {
                             Label("\(t.current)-day streak", systemImage: "heart.fill")
                             Spacer()
                             if (store.data.knittingDays ?? []).contains(KnittingStreak.dayKey(context.date)) {
-                                Text("Best  ·  \(t.best) days")
+                                Text("Best  ·  \(counted(t.best, "day"))")
                             } else {
                                 Button("I knitted today") { store.report { try store.markKnittedToday() } }
                             }
@@ -183,7 +183,7 @@ struct HomeView: View {
                     TimelineView(.periodic(from: .now, by: 300)) { context in
                         Text(UserPreferences.greeting(hour: Calendar.current.component(.hour, from: context.date), name: name))
                             .balletHeading(32, relativeTo: .headline)
-                            .foregroundStyle(Color(chartHex: "633346")).lineLimit(2).minimumScaleFactor(0.78)
+                            .foregroundStyle(PurlTheme.ink).lineLimit(2).minimumScaleFactor(0.78)
                     }
                     if name?.isEmpty ?? true {
                         Button("Add your name") { settings = true }
@@ -210,7 +210,7 @@ struct HomeView: View {
                         ).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)).lineLimit(2)
                     } else {
                         Text(
-                            "\(project.rowCounter?.value ?? 0) rows  ·  \(ActivityReport.duration(project.clock.elapsed()))"
+                            "\(counted(project.rowCounter?.value ?? 0, "row"))  ·  \(ActivityReport.duration(project.clock.elapsed()))"
                         ).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
                     }
                 }
