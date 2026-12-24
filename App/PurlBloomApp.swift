@@ -13,7 +13,7 @@ struct PurlBloomApp: App {
     init() {
         let bar = UINavigationBar.appearance()
         if let title = UIFont(name: "Ballet28pt-Regular", size: 21) { bar.titleTextAttributes = [.font: title, .foregroundColor: UIColor.label] }
-        if let large = UIFont(name: "Ballet28pt-Regular", size: 29) { bar.largeTitleTextAttributes = [.font: large] }
+        if let large = UIFont(name: "Ballet28pt-Regular", size: 29) { bar.largeTitleTextAttributes = [.font: large, .foregroundColor: UIColor.label] }
     }
 
     var body: some Scene {
