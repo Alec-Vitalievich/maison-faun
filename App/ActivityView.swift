@@ -127,6 +127,10 @@ struct ActivityView: View {
         if chartMode == 2 { return Double(item.projects.count) }
         return item.seconds / 60
     }
+    /// Charts clears its selection when the finger lifts. Keep the last bar, so its totals stay on screen.
+    private var keptSelection: Binding<Double?> {
+        Binding(get: { selected }, set: { if let bar = $0 { selected = bar } })
+    }
     private func bars(_ summary: ActivityReport) -> some View {
         let tick = period == .week ? 1 : period == .month ? 5 : 4
         let ticks = Array(stride(from: 0, to: summary.buckets.count, by: tick)).map(Double.init)
@@ -159,7 +163,7 @@ struct ActivityView: View {
                     }
                 }
                 .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) }
-                .chartXSelection(value: $selected)
+                .chartXSelection(value: keptSelection)
                 .frame(height: 170)
                 if let selected = selection, summary.buckets.indices.contains(selected) {
                     let bin = summary.buckets[selected]
