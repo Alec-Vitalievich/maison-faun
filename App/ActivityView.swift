@@ -89,7 +89,7 @@ struct ActivityView: View {
                             maxWidth: .infinity)
                     }.buttonStyle(PurlPrimaryButtonStyle())
                     Text(
-                        "\(store.data.projects.count) projects in your collection. Figures above count projects with recorded time or rows. Weeks run Monday to Sunday."
+                        "\(store.data.projects.count) project\(store.data.projects.count == 1 ? "" : "s") in your collection. Figures above count projects with recorded time or rows. Weeks run Monday to Sunday."
                     ).font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).foregroundStyle(.secondary)
                     if let since = store.data.statisticsSince {
                         Text(
