@@ -1,0 +1,22 @@
+name: Check changes
+# Runs only when started by hand from the Actions tab.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: check-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test and build unsigned IPA
+        run: |
+          set -eo pipefail
+          swift test
+          python3 release.py build

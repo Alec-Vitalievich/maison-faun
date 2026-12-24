@@ -284,10 +284,10 @@ struct PatternSizing: Codable, Equatable {
                                              options: .regularExpression) else { continue }
                 var list = String(line[start.upperBound...])
                 if list.isEmpty { list = lines.dropFirst(i+1).first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? "" }
-                let candidate = Self(order: list)
+                let candidate = Self(order: tidied(list))
                 let labels = candidate.labels
                 if !labels.isEmpty && labels.allSatisfy({
-                    $0.range(of: #"(?i)^(?:[0-9]{1,3}|[0-9]?X{1,6}[SL]?|[SML]|[0-9]XL|[A-Z])$"#,
+                    $0.range(of: #"(?i)^(?:[0-9]{1,3}|[0-9]?X{1,6}[SL]?|[SML]|[0-9]XL|[A-Z]|Small|Medium|Large)$"#,
                              options: .regularExpression) != nil
                 }) { return Self(order: labels.joined(separator: ", ")) }
             }
@@ -295,9 +295,26 @@ struct PatternSizing: Codable, Equatable {
         return Self()
     }
 
+    /// Rewrites "Extra Small", "S-M-L" and "34 (36, 38) in" as plain labels.
+    private static func tidied(_ list: String) -> String {
+        var s = list
+        for (words, short) in [(#"(?:extra[ -]?extra|xx)[ -]?"#, "XX"), (#"(?:extra|x)[ -]?"#, "X")] {
+            s = s.replacingOccurrences(of: #"(?i)\b"# + words + #"small\b"#, with: short + "S", options: .regularExpression)
+            s = s.replacingOccurrences(of: #"(?i)\b"# + words + #"large\b"#, with: short + "L", options: .regularExpression)
+        }
+        s = s.replacingOccurrences(of: #"(?i)(?<=[0-9)\]])\s*(?:inches|inch|in|cm|")(?![a-z]).*$"#, with: "", options: .regularExpression)
+        // Two labels, such as XS-XL, are a range with sizes missing in between.
+        let label = #"(?:[0-9]?X{0,6}[SL]|M)"#
+        if s.range(of: #"(?i)^\s*"# + label + #"(?:\s*[-–]\s*"# + label + #"){2,}\s*$"#, options: .regularExpression) != nil {
+            s = s.replacingOccurrences(of: #"[-–]"#, with: ",", options: .regularExpression)
+        }
+        return s
+    }
+
     // Match a complete group before checking its length. Do not consume plain
     // comma lists, row ranges, stitch repeats or a single fraction.
-    private static let number = #"[0-9]{1,6}(?:\.[0-9]{1,3})?"#
+    private static let fraction = "[¼½¾⅓⅔⅛⅜⅝⅞]"
+    private static let number = #"(?:[0-9]{1,6}(?:\.[0-9]{1,3}|[ \u00A0]?"# + fraction + ")?|" + fraction + ")"
     private static let digits = try! NSRegularExpression(pattern: number)
     private static let alternatives: NSRegularExpression = {
         let n = number
@@ -316,7 +333,7 @@ struct PatternSizing: Codable, Equatable {
         let series = "(?:" + n + space + bracket + "(?:" + space + n + ")?" + tail
             + "|" + bracket + "(?:" + space + n + ")?" + tail
             + "|" + measured + "|" + n + "(?:" + space + "/" + space + n + "){2,})"
-        return try! NSRegularExpression(pattern: #"(?<![0-9./–—-])"# + series + #"(?![0-9/–—-]|\.[0-9])"#)
+        return try! NSRegularExpression(pattern: #"(?<![0-9./–—-]|"# + fraction + ")" + series + #"(?![0-9/–—-]|\.[0-9]|"# + fraction + ")")
     }()
 
     func render(_ text: String) -> String {
@@ -334,7 +351,7 @@ struct PatternSizing: Codable, Equatable {
             if raw.first == "(" || raw.first == "[" {
                 let before = source.substring(with: NSRange(location: max(0, match.range.location-12),
                                                             length: min(12, match.range.location)))
-                if before.range(of: #"[0-9)\]]\s*$"#, options: .regularExpression) != nil { continue }
+                if before.range(of: "(?:[0-9)\\]]|" + Self.fraction + #")\s*$"#, options: .regularExpression) != nil { continue }
             }
             output.replaceCharacters(in: match.range, with: source.substring(with: values[index].range))
         }

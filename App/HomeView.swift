@@ -178,14 +178,19 @@ struct HomeView: View {
             HomeBanner(revision: bannerRevision)
             HStack(spacing: 12) {
                 FawnArt().frame(width: 82, height: 82)
+                let name = store.data.preferences?.name
+                VStack(alignment: .leading, spacing: 4) {
                     TimelineView(.periodic(from: .now, by: 300)) { context in
-                        let hour = Calendar.current.component(.hour, from: context.date)
-                        Text(
-                            "Good \(hour < 12 ? "morning" : hour < 18 ? "afternoon" : "evening"), \(store.data.preferences?.name ?? "Jan")"
-                        )
-                        .balletHeading(32, relativeTo: .headline)
-                        .foregroundStyle(Color(chartHex: "633346")).lineLimit(2).minimumScaleFactor(0.78)
+                        Text(UserPreferences.greeting(hour: Calendar.current.component(.hour, from: context.date), name: name))
+                            .balletHeading(32, relativeTo: .headline)
+                            .foregroundStyle(Color(chartHex: "633346")).lineLimit(2).minimumScaleFactor(0.78)
                     }
+                    if name?.isEmpty ?? true {
+                        Button("Add your name") { settings = true }
+                            .font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
+                            .frame(minHeight: 44)
+                    }
+                }
                 Spacer(minLength: 0)
             }
         }
@@ -284,14 +289,14 @@ private struct PreferencesView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("homeBannerRevision") private var bannerRevision = ""
     @State private var selection: PhotosPickerItem?
-    @State private var name = "Jan"
+    @State private var name = ""
     @State private var sunday = false
     @State private var simple = false
     @State private var saving = false
     var body: some View {
         NavigationStack {
             Form {
-                Section("Make yourself at home") { TextField("Your name", text: $name) }
+                Section("Make yourself at home") { TextField("Your name (optional)", text: $name) }
                 Section {
                     Toggle("Sunday summary reminder", isOn: $sunday)
                     Text(
@@ -339,8 +344,7 @@ private struct PreferencesView: View {
             }.navigationTitle("Settings").toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(saving ? "Saving…" : "Save") { save() }.disabled(
-                        saving || name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    Button(saving ? "Saving…" : "Save") { save() }.disabled(saving)
                 }
             }.onAppear {
                 let prefs = store.data.preferences ?? UserPreferences()
@@ -358,7 +362,7 @@ private struct PreferencesView: View {
                 try await WeeklyReminder.configure(enabled: sunday)
                 try store.changeData {
                     $0.preferences = UserPreferences(
-                        name: String(name.prefix(60)), sundayReminder: sunday, simpleLockScreenTimer: simple)
+                        name: String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60)), sundayReminder: sunday, simpleLockScreenTimer: simple)
                 }
                 dismiss()
             } catch { store.errorMessage = error.localizedDescription }
