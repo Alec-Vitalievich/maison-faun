@@ -1,4 +1,16 @@
-# Maison Faun 2.6.0
+# Maison Faun 2.6.1
+
+- The Lock Screen keeps the counter you chose after iOS closes the app, so your next tap is no longer missed.
+- Charts found in a PDF now line up on your knitting desk, and pattern pages fill the frame when you check them. If an older chart shows the wrong part of its page, use Adjust chart or add the pattern again.
+- A row note no longer closes the full-screen chart.
+- Counting stays quick when you have thousands of rows in your history.
+- Dark mode: the row and timer buttons, project icons and the chosen bar in Progress are easy to see.
+- Knitting time on Home and your project cards keeps up while the timer runs.
+- Project stories include rows you entered by hand. A first counter you add yourself now counts in Progress.
+- Stash amounts such as 12.5 skeins show in full. Progress goes back to all projects if the one you were viewing is deleted.
+- You’ll be told if a backup would be too large to restore.
+
+## Maison Faun 2.6.0
 
 - Find out if you have enough yarn. Weigh what’s left, knit a few rows and weigh it again to see how much each row uses and whether it should last.
 - Weighings are saved with your project and included in backups. Correct or delete one at any time.

@@ -119,11 +119,16 @@ extension KnittingProject {
         } else if counters.isEmpty {
             counters.append(RowCounter(name: "Rows", countsTowardStatistics: true))
         } else if guideCounter == nil {
-            counters.append(RowCounter(name: step.title.isEmpty ? "Rows" : step.title, countsTowardStatistics: true))
+            counters.append(RowCounter(name: step.title.isEmpty ? "Rows" : String(step.title.prefix(200)), countsTowardStatistics: true))
             pattern?.steps[i].sectionCounterID = counters.last?.id
             counters[counters.count - 1].value = min(999_999, (step.rowsWorked ?? 0) + 1)
         }
         if select { selectedCounterID = guideCounter?.id }
+    }
+
+    /// Brings the guide up to date when the app opens, and keeps the counter the user last chose.
+    mutating func openGuide() {
+        alignGuide(select: !counters.contains { $0.id == selectedCounterID })
     }
 
     mutating func chooseCounter(_ id: UUID) {

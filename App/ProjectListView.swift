@@ -246,10 +246,12 @@ private struct ProjectTile: View {
                             Text(project.lastUsed, style: .relative)
                             Text("ago")
                         }.font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary).lineLimit(1)
-                        Text(
-                            ActivityReport.duration(project.clock.elapsed())
-                                + (project.guideRow.map { "  ·  Row \($0)" } ?? "  ·  \(project.rowCounter?.value ?? 0) rows")
-                        ).font(.custom("Gaegu-Bold", size: 15, relativeTo: .caption)).lineLimit(1)
+                        TimelineView(.periodic(from: .now, by: 30)) { context in
+                            Text(
+                                ActivityReport.duration(project.clock.elapsed(at: context.date)) + "  ·  "
+                                    + (project.guideRow.map { "Row \($0)" } ?? counted(project.rowCounter?.value ?? 0, "row"))
+                            ).font(.custom("Gaegu-Bold", size: 15, relativeTo: .caption)).lineLimit(1)
+                        }
                         ProgressView(value: project.completion ?? 0).tint(PurlTheme.thread).opacity(
                             project.completion == nil ? 0 : 1)
                     }.padding(12)

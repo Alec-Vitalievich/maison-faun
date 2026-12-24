@@ -23,8 +23,7 @@ struct StoryStudio: View {
     private var project: KnittingProject? { projectID.flatMap { store.project($0) } }
     private var artwork: StoryArtwork {
         let p = project
-        let events = (store.data.rowEvents ?? []).filter { $0.projectID == projectID }
-        let allRows = max(0, events.isEmpty ? (p?.rowCounter?.value ?? 0) : events.reduce(0) { $0 + $1.delta })
+        let allRows = projectID.map { store.data.totalRows(projectID: $0) } ?? 0
         let days = projectID.map { store.data.activeDays(projectID: $0, now: snapshot) } ?? 0
         var art = StoryArtwork(
             title: p?.name ?? "My knitting", period: report?.label ?? "Project total",

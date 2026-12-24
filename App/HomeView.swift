@@ -209,9 +209,11 @@ struct HomeView: View {
                                     ? "  ·  Row \(project.guideRow ?? 1)" : "  ·  \(step.castOn?.count ?? 0) sts")
                         ).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)).lineLimit(2)
                     } else {
-                        Text(
-                            "\(counted(project.rowCounter?.value ?? 0, "row"))  ·  \(ActivityReport.duration(project.clock.elapsed()))"
-                        ).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
+                        TimelineView(.periodic(from: .now, by: 30)) { context in
+                            Text(
+                                "\(counted(project.rowCounter?.value ?? 0, "row"))  ·  \(ActivityReport.duration(project.clock.elapsed(at: context.date)))"
+                            ).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
+                        }
                     }
                 }
                 Spacer(minLength: 0)

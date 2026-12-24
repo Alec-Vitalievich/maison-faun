@@ -203,7 +203,7 @@ struct ProjectView: View {
         } label: {
             PurlCard {
                 Label(
-                    "Chart studio · \((project.charts ?? []).count) charts",
+                    "Chart studio · \(counted((project.charts ?? []).count, "chart"))",
                     systemImage: "square.grid.3x3"
                 ).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
             }
@@ -297,12 +297,13 @@ struct ProjectView: View {
                     Image(systemName: "arrow.up.circle")
                 }
             }.buttonStyle(.plain).accessibilityLabel(
-                "Make \(counter.name) the main counter")
+                "Make \(counter.name) the main counter"
+            ).accessibilityValue("\(counter.value)")
             Button {
                 editingCounter = counter
             } label: {
                 Image(systemName: "ellipsis.circle").frame(width: 44, height: 44)
-            }
+            }.accessibilityLabel("Edit \(counter.name)")
         }
     }
 
@@ -317,14 +318,14 @@ struct ProjectView: View {
                         editingCounter = counter
                     } label: {
                         Image(systemName: "ellipsis.circle").frame(width: 36, height: 36)
-                    }
+                    }.accessibilityLabel("Edit \(counter.name)")
                 }
                 HStack(spacing: 20) {
                     Button {
                         store.report { try store.count(projectID: projectID, counterID: counter.id, delta: -1) }
                     } label: {
                         Image(systemName: "minus").font(.custom("Gaegu-Regular", size: 27, relativeTo: .title2)).frame(width: 48, height: 48)
-                    }.buttonStyle(.bordered).disabled(counter.value == 0)
+                    }.buttonStyle(.bordered).disabled(counter.value == 0).accessibilityLabel("Decrease \(counter.name)")
                     Text("\(counter.value)").font(.system(size: 80, weight: .medium, design: .rounded))
                         .monospacedDigit().minimumScaleFactor(0.4).lineLimit(1).frame(maxWidth: .infinity)
                         .contentTransition(.numericText())
@@ -333,7 +334,7 @@ struct ProjectView: View {
                         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                     } label: {
                         Image(systemName: "plus").font(.custom("Gaegu-Regular", size: 32, relativeTo: .title)).frame(width: 48, height: 48)
-                    }.buttonStyle(PurlPrimaryButtonStyle())
+                    }.buttonStyle(PurlPrimaryButtonStyle()).accessibilityLabel("Increase \(counter.name)")
                 }
                 if let line = project.liveRow {
                     Text(line).font(.custom("Gaegu-Bold", size: 21)).multilineTextAlignment(.center)
@@ -471,7 +472,8 @@ struct CounterEditor: View {
             .navigationTitle(exists ? "Edit counter" : "Add counter").navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 includeRows =
-                    original.countsTowardStatistics ?? (store.project(projectID)?.counters.first?.id == original.id)
+                    original.countsTowardStatistics
+                    ?? ((store.project(projectID)?.counters.first?.id ?? original.id) == original.id)
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -599,7 +601,7 @@ private struct ProjectEditor: View {
                 }
             }
             .confirmationDialog(
-                "Replace total knitting time with \(hours) hours and \(minutes) minutes?", isPresented: $confirmTime,
+                "Replace total knitting time with \(counted(Int(hours) ?? 0, "hour")) and \(counted(Int(minutes) ?? 0, "minute"))?", isPresented: $confirmTime,
                 titleVisibility: .visible
             ) {
                 Button("Replace time and pause", role: .destructive) {

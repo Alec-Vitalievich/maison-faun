@@ -23,7 +23,7 @@ struct RowNotesView: View {
                         editing = note
                     } label: {
                         VStack(alignment: .leading, spacing: 5) {
-                            Text("Row \(note.row)" + (note.repeatEvery.map { " · every \($0) rows" } ?? "")).font(
+                            Text("Row \(note.row)" + (note.repeatEvery.map { $0 == 1 ? " · every row" : " · every \($0) rows" } ?? "")).font(
                                 .headline)
                             Text(note.text).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)).foregroundStyle(.secondary)
                         }.padding(.vertical, 4)

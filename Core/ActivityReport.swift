@@ -91,6 +91,14 @@ struct ActivityReport {
 }
 
 extension AppData {
+    /// Every row of a project, including rows from before its history began, such as a count typed in.
+    func totalRows(projectID: UUID) -> Int {
+        let logged = (rowEvents ?? []).reduce(0) { $1.projectID == projectID ? $0 + $1.delta : $0 }
+        let project = projects.first { $0.id == projectID }
+        let counted = project?.rowCounter.flatMap { project?.rowsFinished(on: $0.id) } ?? 0
+        return max(logged, counted)
+    }
+
     func activeDays(projectID: UUID, now: Date, calendar: Calendar = .current) -> Int {
         var days = Set(
             (rowEvents ?? []).filter { $0.projectID == projectID && $0.delta > 0 && $0.date <= now }.map {

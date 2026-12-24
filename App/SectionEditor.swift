@@ -118,7 +118,7 @@ struct CastOnCard: View {
                         value.count == target
                             ? "Target reached"
                             : value.count < target
-                                ? "\(target-value.count) stitches left" : "\(value.count-target) over target"
+                                ? "\(target-value.count) \(target-value.count == 1 ? "stitch" : "stitches") left" : "\(value.count-target) over target"
                     ).font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline))
                 }
                 ForEach([1, -1], id: \.self) { sign in

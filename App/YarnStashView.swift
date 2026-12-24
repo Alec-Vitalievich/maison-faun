@@ -30,7 +30,7 @@ struct YarnStashView: View {
                 let all = store.data.yarns ?? []
                 Text("My yarn stash").font(.custom("Gaegu-Bold", size: 32, relativeTo: .title)).fontDesign(.rounded)
                 Text(
-                    "\(all.reduce(0) { $0 + $1.skeins }, specifier: "%.1f") skeins · \(Set(all.map { $0.brand.trimmingCharacters(in: .whitespaces).lowercased() }.filter { !$0.isEmpty }).count) brands"
+                    "\(all.reduce(0) { $0 + $1.skeins }, specifier: "%.1f") skeins · \(counted(Set(all.map { $0.brand.trimmingCharacters(in: .whitespaces).lowercased() }.filter { !$0.isEmpty }).count, "brand"))"
                 )
                 Toggle("Only yarn in stock", isOn: $inStock)
             }.listRowBackground(PurlTheme.blush)
@@ -91,7 +91,7 @@ struct YarnStashView: View {
                         .caption
                     ).foregroundStyle(.secondary)
                     Text(
-                        "\(yarn.skeins, specifier: "%.2g") skeins · \(yarn.gramsRemaining, specifier: "%.1f") g remaining"
+                        "\(yarn.skeinsText()) · \(yarn.gramsRemaining, specifier: "%.1f") g remaining"
                     ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
                     if !yarn.location.isEmpty {
                         Text(yarn.location).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
