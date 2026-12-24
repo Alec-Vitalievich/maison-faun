@@ -14,6 +14,16 @@
       "localizedDescription": "Knitting patterns, project notes and a linked row counter.",
       "versions": [
         {
+          "version": "2.6.0",
+          "buildVersion": "17",
+          "size": 10371878,
+          "sha256": "1e64e6968f873415ca204e4f5a9abc4f064798c6b4fa96151ce9643f1858ab8a",
+          "minOSVersion": "17.0",
+          "downloadURL": "https://github.com/Alec-Vitalievich/maison-faun/releases/download/v2.6.0/MaisonFaun.ipa",
+          "date": "2026-12-24T15:46:31Z",
+          "localizedDescription": "Find out if you have enough yarn to finish, by weighing it twice"
+        },
+        {
           "version": "2.5.0",
           "buildVersion": "16",
           "size": 10266087,
