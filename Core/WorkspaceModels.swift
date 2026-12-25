@@ -11,6 +11,8 @@ struct SavedPattern: Identifiable, Codable, Equatable {
     var filename: String
     var imageFilename: String? = nil
     var guide: PatternGuide? = nil
+    /// Checked charts that belong to the saved guide.
+    var charts: [KnittingChart]? = nil
     var isPDF: Bool { filename.lowercased().hasSuffix(".pdf") }
 }
 
@@ -36,6 +38,7 @@ struct UserPreferences: Codable, Equatable {
     var name = ""
     var sundayReminder = false
     var simpleLockScreenTimer = false
+    var appearance: Appearance? = nil
 }
 
 extension UserPreferences {
@@ -109,8 +112,13 @@ enum KnittingStatistics {
 
 extension AppData {
     var allMediaFiles: [String] {
-        projects.flatMap(\.mediaFiles) + (patterns ?? []).compactMap(\.imageFilename)
-            + (patterns ?? []).filter { !$0.isPDF }.map(\.filename) + (yarns ?? []).compactMap(\.photoFilename)
+        var names = projects.flatMap(\.mediaFiles)
+        for pattern in patterns ?? [] {
+            if let image = pattern.imageFilename { names.append(image) }
+            if !pattern.isPDF { names.append(pattern.filename) }
+            names += (pattern.charts ?? []).compactMap(\.imageFilename)
+        }
+        return names + (yarns ?? []).compactMap(\.photoFilename)
     }
     var allPatternFiles: [String] {
         Array(Set(projects.compactMap { $0.pattern?.filename } + (patterns ?? []).filter(\.isPDF).map(\.filename)))

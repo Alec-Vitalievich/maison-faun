@@ -88,7 +88,7 @@ struct ProjectView: View {
             } label: {
                 Label("Stats", systemImage: "chart.bar")
             }
-        }.font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline)).padding(.horizontal, 6)
+        }.font(.faunBold(18, relativeTo: .subheadline)).padding(.horizontal, 6)
     }
 
     @ViewBuilder
@@ -133,13 +133,13 @@ struct ProjectView: View {
                         ))
                     Text(
                         "When linked, the + and − buttons for this counter also move your current guide row, including on the Lock Screen. Finish sections inside the guide."
-                    ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+                    ).font(.faun(15, relativeTo: .caption))
                 }
-                Label("Keep knitting from the Lock Screen", systemImage: "lock.iphone").font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
+                Label("Keep knitting from the Lock Screen", systemImage: "lock.iphone").font(.faunBold(21, relativeTo: .headline))
                 Text(
                     "The linked number and instruction show the current row. Use the arrows to switch counters."
                 )
-                .font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).foregroundStyle(.secondary)
+                .font(.faun(16, relativeTo: .footnote)).foregroundStyle(.secondary)
                 Button {
                     showingLive = true
                     Task { @MainActor in
@@ -165,12 +165,12 @@ struct ProjectView: View {
                         await LiveActivityController.shared.hideAll()
                         liveStatus = "Controls hidden. Your timer is unchanged."
                     }
-                }.font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote))
-                if let liveStatus { Text(liveStatus).font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).foregroundStyle(PurlTheme.rose) }
+                }.font(.faun(16, relativeTo: .footnote))
+                if let liveStatus { Text(liveStatus).font(.faun(16, relativeTo: .footnote)).foregroundStyle(PurlTheme.rose) }
                 Text(
                     "iOS limits a Live Activity to about 8 hours. Return here to show a new one. Your saved counts and timer remain available."
                 )
-                .font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                .font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
             }
         }
     }
@@ -183,18 +183,18 @@ struct ProjectView: View {
         } label: {
             PurlCard {
                 HStack {
-                    Image(systemName: "doc.text").font(.custom("Gaegu-Regular", size: 27, relativeTo: .title2))
+                    Image(systemName: "doc.text").font(.faun(27, relativeTo: .title2))
                     VStack(alignment: .leading, spacing: 4) {
                         Text(project.pattern == nil ? "Bring your pattern" : "Pattern & step guide")
-                            .font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
+                            .font(.faunBold(21, relativeTo: .headline))
                         Text(
                             project.pattern?.displayName
                                 ?? "Scan a PDF or photo for sections and charts"
                         )
-                        .font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary).lineLimit(2)
+                        .font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary).lineLimit(2)
                     }
                     Spacer()
-                    Image(systemName: "chevron.right").font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+                    Image(systemName: "chevron.right").font(.faun(15, relativeTo: .caption))
                 }
             }
         }.buttonStyle(.plain)
@@ -205,7 +205,7 @@ struct ProjectView: View {
                 Label(
                     "Chart studio · \(counted((project.charts ?? []).count, "chart"))",
                     systemImage: "square.grid.3x3"
-                ).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
+                ).font(.faunBold(21, relativeTo: .headline))
             }
         }.buttonStyle(.plain)
         yarnCheckLink(project)
@@ -217,13 +217,13 @@ struct ProjectView: View {
                     Label(
                         (project.review == nil || project.review?.completionOnly == true) ? "Rate this project" : "Your project reflections",
                         systemImage: "heart"
-                    ).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
+                    ).font(.faunBold(21, relativeTo: .headline))
                     if let review = project.review, review.completionOnly != true {
                         Text(
                             "Enjoyment \(review.rating)/5 · Difficulty \(review.difficulty)/5 · Make again: \(review.makeAgain.rawValue)"
-                        ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                        ).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                     } else {
-                        Text("How did it feel to knit? Would you make it again?").font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+                        Text("How did it feel to knit? Would you make it again?").font(.faun(15, relativeTo: .caption))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -232,8 +232,8 @@ struct ProjectView: View {
         if !project.notes.isEmpty {
             PurlCard {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Project notes").font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
-                    Text(project.notes).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)).textSelection(.enabled)
+                    Text("Project notes").font(.faunBold(21, relativeTo: .headline))
+                    Text(project.notes).font(.faun(18, relativeTo: .subheadline)).textSelection(.enabled)
                 }
             }
         }
@@ -246,8 +246,8 @@ struct ProjectView: View {
             PurlCard {
                 VStack(alignment: .leading, spacing: 6) {
                     Label("Do I have enough yarn?", systemImage: "scalemass")
-                        .font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
-                    Text(project.yarnAnswer.headline).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+                        .font(.faunBold(21, relativeTo: .headline))
+                    Text(project.yarnAnswer.headline).font(.faun(15, relativeTo: .caption))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -263,7 +263,7 @@ struct ProjectView: View {
         PurlCard {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text("Other counters").font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
+                    Text("Other counters").font(.faunBold(21, relativeTo: .headline))
                     Spacer()
                     Button("Add", systemImage: "plus") {
                         editingCounter = RowCounter(name: newName)
@@ -275,7 +275,7 @@ struct ProjectView: View {
                 }
                 Text(
                     "Tap a counter to bring it to the centre. Switching counters keeps the same project timer running."
-                ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                ).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
             }
         }.disabled(project.review?.completedAt != nil)
     }
@@ -312,7 +312,7 @@ struct ProjectView: View {
             VStack(spacing: 12) {
                 HStack {
                     Spacer()
-                    Text(counter.name).font(.custom("Gaegu-Bold", size: 27, relativeTo: .title2)).fontDesign(.rounded)
+                    Text(counter.name).font(.faunBold(27, relativeTo: .title2)).fontDesign(.rounded)
                     Spacer()
                     Button {
                         editingCounter = counter
@@ -324,7 +324,7 @@ struct ProjectView: View {
                     Button {
                         store.report { try store.count(projectID: projectID, counterID: counter.id, delta: -1) }
                     } label: {
-                        Image(systemName: "minus").font(.custom("Gaegu-Regular", size: 27, relativeTo: .title2)).frame(width: 48, height: 48)
+                        Image(systemName: "minus").font(.faun(27, relativeTo: .title2)).frame(width: 48, height: 48)
                     }.buttonStyle(.bordered).disabled(counter.value == 0).accessibilityLabel("Decrease \(counter.name)")
                     Text("\(counter.value)").font(.system(size: 80, weight: .medium, design: .rounded))
                         .monospacedDigit().minimumScaleFactor(0.4).lineLimit(1).frame(maxWidth: .infinity)
@@ -333,18 +333,18 @@ struct ProjectView: View {
                         store.report { try store.count(projectID: projectID, counterID: counter.id, delta: 1) }
                         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                     } label: {
-                        Image(systemName: "plus").font(.custom("Gaegu-Regular", size: 32, relativeTo: .title)).frame(width: 48, height: 48)
+                        Image(systemName: "plus").font(.faun(32, relativeTo: .title)).frame(width: 48, height: 48)
                     }.buttonStyle(PurlPrimaryButtonStyle()).accessibilityLabel("Increase \(counter.name)")
                 }
                 if let line = project.liveRow {
-                    Text(line).font(.custom("Gaegu-Bold", size: 21)).multilineTextAlignment(.center)
+                    Text(line).font(.faunBold(21)).multilineTextAlignment(.center)
                 }
                 CounterLastTapView(tap: counter.lastTap)
                 if let goal = counter.goal {
                     ProgressView(value: Double(min(counter.value, goal)), total: Double(goal))
-                    Text("\(counter.value) of \(goal)").font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+                    Text("\(counter.value) of \(goal)").font(.faun(15, relativeTo: .caption))
                     if let left = store.data.timeLeft(projectID: projectID, counterID: counter.id) {
-                        Text("\(left.text) at your pace").font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline))
+                        Text("\(left.text) at your pace").font(.faunBold(18, relativeTo: .subheadline))
                             .multilineTextAlignment(.center)
                             .accessibilityLabel("\(left.spoken) at your pace")
                     }
@@ -352,7 +352,7 @@ struct ProjectView: View {
                 NavigationLink {
                     RowNotesView(projectID: projectID, counterID: counter.id)
                 } label: {
-                    Label("Row reminders · \((counter.rowNotes ?? []).count)", systemImage: "note.text").font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+                    Label("Row reminders · \((counter.rowNotes ?? []).count)", systemImage: "note.text").font(.faun(15, relativeTo: .caption))
                 }
                 Divider()
                 if let start = project.clock.startedAt {
@@ -360,9 +360,9 @@ struct ProjectView: View {
                         Text("This session")
                         Spacer()
                         Text(start, style: .timer).monospacedDigit()
-                    }.font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline))
+                    }.font(.faunBold(18, relativeTo: .subheadline))
                 }
-                Text("TOTAL PROJECT TIME · ALL COUNTERS").font(.custom("Gaegu-Bold", size: 14, relativeTo: .caption2)).foregroundStyle(.secondary)
+                Text("TOTAL PROJECT TIME · ALL COUNTERS").font(.faunBold(14, relativeTo: .caption2)).foregroundStyle(.secondary)
                 HStack {
                     TimelineView(.periodic(from: .now, by: 1)) { context in
                         Text(KnittingClock.formatted(project.clock.elapsed(at: context.date))).font(
@@ -386,9 +386,9 @@ struct ProjectView: View {
         PurlCard {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Label("Time with your project", systemImage: "timer").font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline))
+                    Label("Time with your project", systemImage: "timer").font(.faunBold(18, relativeTo: .subheadline))
                     Spacer()
-                    Text(project.clock.isRunning ? "KNITTING" : "PAUSED").font(.custom("Gaegu-Bold", size: 14, relativeTo: .caption2)).foregroundStyle(
+                    Text(project.clock.isRunning ? "KNITTING" : "PAUSED").font(.faunBold(14, relativeTo: .caption2)).foregroundStyle(
                         PurlTheme.rose)
                 }
                 TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -409,7 +409,7 @@ struct ProjectView: View {
                     .frame(maxWidth: .infinity)
                 }.buttonStyle(PurlPrimaryButtonStyle()).controlSize(.large)
                 Text("Pause when you take a break. Starting another project's timer pauses this one.")
-                    .font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                    .font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
             }
         }
     }
@@ -459,10 +459,10 @@ struct CounterEditor: View {
                     Toggle("Include in weekly rows", isOn: $includeRows)
                     Text(
                         "Enable for counters that count actual rows. Leave repeat or stitch counters off to avoid double-counting."
-                    ).font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).foregroundStyle(.secondary)
+                    ).font(.faun(16, relativeTo: .footnote)).foregroundStyle(.secondary)
                 }
                 Section {
-                    Text("Set the current count to 0 to reset this counter. Counts can be 0–999,999.").font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote))
+                    Text("Set the current count to 0 to reset this counter. Counts can be 0–999,999.").font(.faun(16, relativeTo: .footnote))
                         .foregroundStyle(.secondary)
                 }
                 if exists {
@@ -631,7 +631,7 @@ private struct CounterLastTapView: View {
                 Text("No counter taps recorded yet")
             }
         }
-        .font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+        .font(.faun(15, relativeTo: .caption))
         .foregroundStyle(.secondary)
         .multilineTextAlignment(.leading)
     }

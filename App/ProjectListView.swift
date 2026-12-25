@@ -52,11 +52,11 @@ struct ProjectListView: View {
                         Image(
                             systemName: status == "All"
                                 ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill"
-                        ).font(.custom("Gaegu-Regular", size: 27, relativeTo: .title2)).frame(width: 44, height: 44)
+                        ).font(.faun(27, relativeTo: .title2)).frame(width: 44, height: 44)
                     }
                     .accessibilityLabel("Filter and sort")
                 }.padding(.horizontal, 14).background(PurlTheme.blush, in: Capsule())
-                if status != "All" { Button("Showing \(status.lowercased())  ×") { status = "All" }.font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)) }
+                if status != "All" { Button("Showing \(status.lowercased())  ×") { status = "All" }.font(.faun(16, relativeTo: .footnote)) }
                 if filtered.isEmpty {
                     FawnArt().frame(height: 155)
                     Text(store.data.projects.isEmpty ? "Your first project" : "No matching projects").balletHeading(31, relativeTo: .title2)
@@ -99,7 +99,7 @@ struct ProjectListView: View {
                 } label: {
                     Label("Start from a PDF or photo", systemImage: "doc.viewfinder").frame(maxWidth: .infinity)
                 }.buttonStyle(PurlPrimaryButtonStyle())
-                Text("Press and hold a card for more options. Back up your projects from the ••• menu.").font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote))
+                Text("Press and hold a card for more options. Back up your projects from the ••• menu.").font(.faun(16, relativeTo: .footnote))
                     .foregroundStyle(.secondary)
             }.padding(16)
         }.background(PurlTheme.background)
@@ -153,6 +153,7 @@ struct ProjectListView: View {
                 Button("Replace all projects", role: .destructive) {
                     guard let bytes = pendingBackup else { return }
                     store.report { try store.restore(bytes) }
+                    Task { await store.repairCharts(again: true) }
                     pendingBackup = nil
                 }
                 Button("Cancel", role: .cancel) { pendingBackup = nil }
@@ -231,7 +232,7 @@ private struct ProjectTile: View {
                             }
                         }.clipped()
                         .overlay(alignment: .bottomLeading) {
-                            Text(project.status).font(.custom("Gaegu-Bold", size: 14, relativeTo: .caption2)).padding(.horizontal, 10).padding(.vertical, 6)
+                            Text(project.status).font(.faunBold(14, relativeTo: .caption2)).padding(.horizontal, 10).padding(.vertical, 6)
                                 .foregroundStyle(Color(chartHex: "582E40"))
                                 .background(
                                     Color(
@@ -245,12 +246,12 @@ private struct ProjectTile: View {
                         HStack(spacing: 2) {
                             Text(project.lastUsed, style: .relative)
                             Text("ago")
-                        }.font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary).lineLimit(1)
+                        }.font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary).lineLimit(1)
                         TimelineView(.periodic(from: .now, by: 30)) { context in
                             Text(
                                 ActivityReport.duration(project.clock.elapsed(at: context.date)) + "  ·  "
                                     + (project.guideRow.map { "Row \($0)" } ?? counted(project.rowCounter?.value ?? 0, "row"))
-                            ).font(.custom("Gaegu-Bold", size: 15, relativeTo: .caption)).lineLimit(1)
+                            ).font(.faunBold(15, relativeTo: .caption)).lineLimit(1)
                         }
                         ProgressView(value: project.completion ?? 0).tint(PurlTheme.thread).opacity(
                             project.completion == nil ? 0 : 1)
@@ -259,7 +260,7 @@ private struct ProjectTile: View {
                     .overlay(RoundedRectangle(cornerRadius: 20).stroke(PurlTheme.thread.opacity(0.24), lineWidth: 1))
             }.buttonStyle(.plain)
             Button(action: photo) {
-                Image(systemName: "camera.fill").font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)).frame(width: 33, height: 33)
+                Image(systemName: "camera.fill").font(.faun(18, relativeTo: .subheadline)).frame(width: 33, height: 33)
                     .background(PurlTheme.blush, in: Circle()).frame(width: 48, height: 48)
             }.accessibilityLabel("Choose cover for \(project.name)")
         }

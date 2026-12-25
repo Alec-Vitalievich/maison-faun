@@ -14,6 +14,9 @@ struct KnittingDesk: View {
     @State private var aligning = false
     @State private var alignment = ChartCrop()
     @State private var choosingSize = false
+    @State private var settingRepeats = false
+    @State private var repeats = ""
+    @State private var betterSections = false
 
     private var project: KnittingProject? { store.project(projectID) }
     private var charts: [KnittingChart] { project?.charts ?? [] }
@@ -22,6 +25,7 @@ struct KnittingDesk: View {
         Group {
             if let p = project, let guide = p.pattern, let step = guide.active {
                 VStack(alignment: .leading, spacing: 14) {
+                    if betterSections && guide.isDated { rereadCard }
                     header(guide, p, step)
                     if let cast = step.castOn {
                         if !step.instruction.isEmpty { wording(guide.wording(step.instruction)) }
@@ -32,6 +36,11 @@ struct KnittingDesk: View {
                             }
                         }.disabled(p.review?.completedAt != nil)
                     } else if let c = step.displayChart(in: charts) {
+                        // Needle changes and other notes come before the first row.
+                        if (step.rowsWorked ?? 0) == 0 && !step.instruction.isEmpty {
+                            Text(guide.wording(step.instruction)).font(.faun(20, relativeTo: .body))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                         chartArea(step, c)
                     } else {
                         if step.chartID != nil {
@@ -59,7 +68,7 @@ struct KnittingDesk: View {
                             Text("Last tapped")
                             Text(tap, style: .relative)
                             Text("ago")
-                        }.font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                        }.font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                     }
                     if let last = store.data.latestSession(for: projectID) {
                         Button {
@@ -73,6 +82,7 @@ struct KnittingDesk: View {
                 }.id(step.id)
             }
         }
+        .task(id: project?.pattern?.isDated) { await checkSections() }
         .sheet(isPresented: Binding(get: { pdfPage != nil }, set: { if !$0 { pdfPage = nil } })) {
             if let guide = project?.pattern {
                 PDFSheet(url: AppStore.patternsDirectory.appendingPathComponent(guide.filename), page: pdfPage ?? 1)
@@ -100,6 +110,15 @@ struct KnittingDesk: View {
             }
         }
         .sheet(item: $session) { SessionEditor(original: $0) }
+        .alert("How many repeats?", isPresented: $settingRepeats) {
+            TextField("Repeats", text: $repeats).keyboardType(.numberPad)
+            Button("Save") { if let step = active { change(step.id) { $0.setRepeats(Int(repeats)) } } }
+                .disabled(!(1...999).contains(Int(repeats) ?? 0))
+            Button("Keep repeating") { if let step = active { change(step.id) { $0.setRepeats(nil) } } }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Enter how many times your pattern works these rows. Choose Keep repeating to go on until you finish the section.")
+        }
         .fullScreenCover(isPresented: $full) {
             if let step = active, let c = step.displayChart(in: charts), let guide = project?.pattern {
                 VStack(spacing: 8) {
@@ -109,8 +128,13 @@ struct KnittingDesk: View {
                         Text(
                             c.finished
                                 ? "Complete" : "Row \(c.currentRow) / \(c.rows)  ·  \(c.rightToLeft ? "←" : "→")"
-                        ).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
+                        ).font(.faunBold(21, relativeTo: .headline))
                     }.padding(.horizontal)
+                    if let p = project, p.sectionAtEnd {
+                        stopNote(p, step).padding(.horizontal)
+                    } else if let progress = step.repeatProgress(in: charts) {
+                        Text("\(progress.title)  ·  \(progress.detail)").font(.faunBold(19, relativeTo: .headline))
+                    }
                     GeometryReader { geo in
                         ChartWindow(chart: c, height: geo.size.height).frame(maxHeight: .infinity).id(c.id)
                     }
@@ -125,6 +149,41 @@ struct KnittingDesk: View {
         }
     }
 
+    /// After an update that reads patterns better, offer the new sections for a pattern that is already saved.
+    private func checkSections() async {
+        betterSections = false
+        guard let p = project, let guide = p.pattern, guide.isDated, p.review?.completedAt == nil else { return }
+        let charts = charts
+        let better = await Task.detached(priority: .userInitiated) { guide.improved(charts: charts) != nil }.value
+        guard !Task.isCancelled else { return }
+        if better { betterSections = true } else { keepSections() }
+    }
+    private func keepSections() {
+        store.report { try store.changeProject(projectID) { $0.pattern?.builderVersion = GuideBuilder.version } }
+    }
+    private var rereadCard: some View {
+        PurlCard {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Better instructions are ready", systemImage: "sparkles").font(.faunBold(23, relativeTo: .headline))
+                Text(
+                    "An earlier version of the app read this pattern, and some sections may be missing or wrong. Update them from your saved pattern. There’s no need to add it again."
+                ).fixedSize(horizontal: false, vertical: true)
+                Text(
+                    "You keep your place. Changes you made to the sections are replaced, and you can go back in Pattern & guide."
+                ).font(.faun(16, relativeTo: .footnote)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Update instructions") {
+                    store.report {
+                        try store.changeProject(projectID) {
+                            if let guide = $0.pattern { $0.pattern = guide.rebuilt(charts: $0.charts ?? []) }
+                        }
+                    }
+                }.buttonStyle(PurlPrimaryButtonStyle())
+                Button("Keep mine") { keepSections() }.frame(minHeight: 44)
+            }
+        }
+    }
+
     private func header(_ guide: PatternGuide, _ p: KnittingProject, _ step: GuideStep) -> some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack {
@@ -134,7 +193,7 @@ struct KnittingDesk: View {
                     Label(
                         "Section \((guide.steps.firstIndex(where:{$0.id == step.id}) ?? 0)+1) of \(guide.steps.count)",
                         systemImage: "list.bullet")
-                }.font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline))
+                }.font(.faunBold(18, relativeTo: .subheadline))
                 Spacer()
                 TimerPill(project: p).disabled(p.review?.completedAt != nil)
             }
@@ -148,12 +207,12 @@ struct KnittingDesk: View {
                 choosingSize = true
             } label: {
                 Label(guide.sizing?.selected.map { "Size · " + $0 } ?? "Choose size", systemImage: "ruler")
-                    .font(.custom("Gaegu-Bold", size: 19, relativeTo: .headline))
+                    .font(.faunBold(19, relativeTo: .headline))
                     .padding(.horizontal, 14).padding(.vertical, 7)
                     .background(PurlTheme.blush, in: Capsule())
             }
             if !guide.sizeNote.isEmpty {
-                Text(guide.sizeNote).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)).foregroundStyle(
+                Text(guide.sizeNote).font(.faun(18, relativeTo: .subheadline)).foregroundStyle(
                     .secondary)
             }
             ProgressView(value: p.completion ?? 0).tint(PurlTheme.thread)
@@ -169,13 +228,13 @@ struct KnittingDesk: View {
 
     private func chartArea(_ step: GuideStep, _ c: KnittingChart) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            if c.name != step.title { Text(c.name).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline)) }
+            if c.name != step.title { Text(c.name).font(.faunBold(21, relativeTo: .headline)) }
             HStack {
                 Text(
                     c.finished
                         ? "Chart complete" : "\(c.direction == .round ? "Round" : "Row") \(c.currentRow) of \(c.rows)"
                 )
-                .font(.custom("Gaegu-Bold", size: 27, relativeTo: .title2)).fontDesign(.rounded)
+                .font(.faunBold(27, relativeTo: .title2)).fontDesign(.rounded)
                 Spacer()
                 Button {
                     full = true
@@ -187,8 +246,8 @@ struct KnittingDesk: View {
             HStack {
                 Text(c.rightToLeft ? "← Right to left" : "Left to right →")
                 Spacer()
-                Text("Repeat \(c.repeatNumber) of \(step.chartPasses ?? 1)")
-            }.font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline))
+                if let progress = step.repeatProgress(in: charts) { Text(progress.title) }
+            }.font(.faunBold(18, relativeTo: .subheadline))
             ChartWindow(chart: c).id(c.id)
             if let file = c.imageFilename {
                 Button("Adjust chart", systemImage: "crop") {
@@ -220,7 +279,7 @@ struct KnittingDesk: View {
                 }
             }
             Text("Rose marks your row. Sage shows completed rows. Pinch to zoom or double-tap to reset.").font(
-                .custom("Gaegu-Regular", size: 15, relativeTo: .caption)
+                .faun(15, relativeTo: .caption)
             )
             .foregroundStyle(.secondary)
         }
@@ -228,9 +287,10 @@ struct KnittingDesk: View {
 
     private func rowPanel(_ p: KnittingProject, _ step: GuideStep) -> some View {
         VStack(spacing: 6) {
+            if p.sectionAtEnd { stopNote(p, step).padding(.bottom, 6) }
             HStack {
                 Text(p.sectionAtEnd ? "Section complete" : "Current row")
-                    .font(.custom("Gaegu-Bold", size: 19, relativeTo: .headline))
+                    .font(.faunBold(19, relativeTo: .headline))
                 Spacer()
                 Menu {
                     ForEach(p.counters) { counter in
@@ -256,7 +316,7 @@ struct KnittingDesk: View {
                         p.linkRowsToGuide == false ? "Link counter" : (p.guideCounter?.name ?? "Counter"),
                         systemImage: "link"
                     )
-                    .font(.custom("Gaegu-Bold", size: 18)).lineLimit(1)
+                    .font(.faunBold(18)).lineLimit(1)
                 }.disabled(p.review?.completedAt != nil)
             }
             HStack {
@@ -264,24 +324,47 @@ struct KnittingDesk: View {
                     row(-1, step)
                 } label: {
                     Image(systemName: "minus").frame(width: 60, height: 54)
-                        .foregroundStyle(Color(chartHex: "582D3E"))
-                        .background(Color(chartHex: "EFE4E9"), in: Capsule())
+                        .foregroundStyle(PurlTheme.onSoft)
+                        .background(PurlTheme.faint, in: Capsule())
                 }.disabled((step.rowsWorked ?? 0) == 0).accessibilityLabel("Previous row")
                 Spacer()
-                Text(String(p.guideRow ?? 1)).font(.system(size: 64, weight: .medium, design: .rounded))
-                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.45).contentTransition(.numericText())
+                rowAndRepeat(p, step)
                 Spacer()
                 Button {
                     row(1, step)
                 } label: {
                     Image(systemName: "plus").frame(width: 60, height: 54)
-                        .foregroundStyle(Color(chartHex: "582D3E"))
-                        .background(Color(chartHex: "C8909C"), in: Capsule())
+                        .foregroundStyle(PurlTheme.onSoft)
+                        .background(PurlTheme.medium, in: Capsule())
                 }.disabled(p.sectionAtEnd).accessibilityLabel("Next row")
             }.font(.title2.bold()).buttonStyle(.plain).disabled(p.review?.completedAt != nil || step.isComplete)
+            if let progress = step.repeatProgress(in: charts), progress.total != 1, !p.sectionAtEnd {
+                VStack(spacing: 3) {
+                    if let total = progress.total, total <= 12 {
+                        HStack(spacing: 6) {
+                            ForEach(0..<total, id: \.self) { n in
+                                Circle().fill(n < progress.completed ? PurlTheme.thread : Color.clear)
+                                    .overlay(Circle().stroke(PurlTheme.thread, lineWidth: n == progress.completed ? 2.5 : 1))
+                                    .frame(width: 11, height: 11)
+                            }
+                        }.accessibilityHidden(true)
+                    }
+                    Text("Repeats: \(progress.detail)").font(.faunBold(18, relativeTo: .subheadline))
+                }
+            }
+            if step.target(in: charts) == nil {
+                let text = p.pattern?.wording(step.instruction) ?? step.instruction
+                if let length = WorkWording.lengthGoal(text) {
+                    Label("Knit until it measures \(length), then tap Finish section", systemImage: "ruler")
+                        .font(.faunBold(18, relativeTo: .subheadline)).multilineTextAlignment(.center)
+                } else if let sized = WorkWording.sizedRepeats(text) {
+                    Button("Choose your size to count \(sized)", systemImage: "ruler") { choosingSize = true }
+                        .font(.faunBold(18, relativeTo: .subheadline))
+                }
+            }
             if let left = store.data.sectionTimeLeft(projectID: projectID) {
                 Text("\(left.text) in this section at your pace")
-                    .font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline)).multilineTextAlignment(.center)
+                    .font(.faunBold(18, relativeTo: .subheadline)).multilineTextAlignment(.center)
                     .accessibilityLabel("\(left.spoken) in this section at your pace")
             }
             HStack {
@@ -290,22 +373,73 @@ struct KnittingDesk: View {
                 } label: {
                     Label(p.clock.isRunning ? "Pause" : (p.clock.elapsed(at: Date()) > 0 ? "Resume" : "Start"),
                           systemImage: p.clock.isRunning ? "pause.fill" : "play.fill")
-                        .font(.custom("Gaegu-Bold", size: 18))
+                        .font(.faunBold(18))
                         .padding(.horizontal, 14).frame(minHeight: 44)
-                        .foregroundStyle(Color(chartHex: "582D3E"))
-                        .background(Color(chartHex: "F2D7E1"), in: Capsule())
+                        .foregroundStyle(PurlTheme.onSoft)
+                        .background(PurlTheme.pale, in: Capsule())
                 }.buttonStyle(.plain).disabled(p.review?.completedAt != nil)
                 Spacer()
                 TimelineView(.periodic(from: .now, by: 1)) { tick in
                     VStack(alignment: .trailing, spacing: 0) {
-                        Text("Total time").font(.custom("Gaegu-Regular", size: 15))
+                        Text("Total time").font(.faun(15))
                         Text(KnittingClock.formatted(p.clock.elapsed(at: tick.date))).monospacedDigit()
                     }
                 }
-            }.font(.custom("Gaegu-Regular", size: 18))
+            }.font(.faun(18))
         }.padding(16).foregroundStyle(PurlTheme.ink)
             .background(PurlTheme.blush, in: RoundedRectangle(cornerRadius: 22))
             .overlay { FaunLace() }
+    }
+
+    /// The row on the needles, with the repeat it belongs to beside it.
+    @ViewBuilder
+    private func rowAndRepeat(_ p: KnittingProject, _ step: GuideStep) -> some View {
+        let progress = step.repeatProgress(in: charts)
+        let count = p.guideRow ?? 1
+        HStack(alignment: .top, spacing: 14) {
+            VStack(spacing: 0) {
+                Text(String(progress?.row ?? count)).font(.system(size: 64, weight: .medium, design: .rounded))
+                    .monospacedDigit().lineLimit(1).minimumScaleFactor(0.45).contentTransition(.numericText())
+                    .frame(height: 70)
+                if let progress { Text("row of \(progress.rows)").font(.faun(16, relativeTo: .caption)) }
+            }.accessibilityElement(children: .ignore)
+                .accessibilityLabel(progress.map { "Row \($0.row) of \($0.rows)" } ?? "Row \(count)")
+            if let progress {
+                Rectangle().fill(PurlTheme.thread.opacity(0.3)).frame(width: 1, height: 62).padding(.top, 8)
+                Button {
+                    repeats = progress.total.map(String.init) ?? ""
+                    settingRepeats = true
+                } label: {
+                    VStack(spacing: 0) {
+                        Text(progress.total.map { "\(progress.current)/\($0)" } ?? String(progress.current))
+                            .font(.system(size: 38, weight: .medium, design: .rounded))
+                            .monospacedDigit().lineLimit(1).minimumScaleFactor(0.45).contentTransition(.numericText())
+                            .frame(height: 70)
+                        Label("repeat", systemImage: "pencil").labelStyle(.titleAndIcon).font(.faun(16, relativeTo: .caption))
+                    }
+                }.accessibilityLabel(progress.title).accessibilityHint("Changes how many repeats this section has")
+            }
+        }
+    }
+
+    /// Says plainly that the section is over, and what comes next.
+    private func stopNote(_ p: KnittingProject, _ step: GuideStep) -> some View {
+        let progress = step.repeatProgress(in: charts)
+        let done = (progress?.completed ?? 0) > 1 ? "all \(progress?.completed ?? 0) repeats done" : "this section is done"
+        return HStack(alignment: .top, spacing: 12) {
+            Image(systemName: "checkmark.seal.fill").font(.title2)
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Stop here: \(done)").font(.faunBold(21, relativeTo: .headline))
+                if let next = p.nextSection, let guide = p.pattern {
+                    let stop = next.stopText(in: charts, sizing: guide.sizing)
+                    Text("Next: " + guide.wording(next.title) + (stop.map { " · " + $0 } ?? ""))
+                        .font(.faun(18, relativeTo: .subheadline))
+                }
+            }.fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }.padding(14).foregroundStyle(PurlTheme.onSoft)
+            .background(PurlTheme.babyPink, in: RoundedRectangle(cornerRadius: 16))
+            .accessibilityElement(children: .combine)
     }
 
     private func deskTools(_ p: KnittingProject, _ step: GuideStep) -> some View {
@@ -322,11 +456,11 @@ struct KnittingDesk: View {
                 Button("Finish section", systemImage: "checkmark") { tryFinish(step) }
                     .disabled(p.review?.completedAt != nil)
             }
-        }.font(.custom("Gaegu-Bold", size: 17)).buttonStyle(.borderless)
+        }.font(.faunBold(17)).buttonStyle(.borderless)
     }
 
     private func wording(_ text: String) -> some View {
-        Text(text).font(.custom("Gaegu-Regular", size: 23, relativeTo: .title3)).lineSpacing(7)
+        Text(text).font(.faun(23, relativeTo: .title3)).lineSpacing(7)
             .multilineTextAlignment(text.count < 220 ? .center : .leading)
             .textSelection(.enabled).padding(22).frame(maxWidth: .infinity, minHeight: 112)
             .background(PurlTheme.blush, in: RoundedRectangle(cornerRadius: 22))
@@ -350,7 +484,7 @@ struct KnittingDesk: View {
                     Button("PDF", systemImage: "doc.text") {
                         pdfPage = step.displayChart(in: charts)?.sourcePage ?? step.pageNumber
                     }
-                }.font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline)).padding(.horizontal, 4)
+                }.font(.faunBold(18, relativeTo: .subheadline)).padding(.horizontal, 4)
             }
             HStack(spacing: 9) {
                 if step.castOn == nil {
@@ -405,9 +539,12 @@ struct KnittingDesk: View {
                             systemName: step.isComplete
                                 ? "checkmark.circle.fill" : step.id == active?.id ? "circle.inset.filled" : "circle")
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(project?.pattern?.wording(step.title) ?? step.title).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
+                            Text(project?.pattern?.wording(step.title) ?? step.title).font(.faunBold(21, relativeTo: .headline))
                             Text(step.castOn.map { "\($0.count) stitch\($0.count == 1 ? "" : "es")" } ?? counted(step.rowsWorked ?? 0, "row")).font(
                                 .caption)
+                            if let stop = step.stopText(in: charts, sizing: project?.pattern?.sizing) {
+                                Text(stop).font(.caption).foregroundStyle(.secondary)
+                            }
                         }
                         Spacer()
                         if step.chartID != nil { Image(systemName: "square.grid.3x3") }
@@ -429,7 +566,13 @@ struct KnittingDesk: View {
     }
     private func row(_ delta: Int, _ step: GuideStep) {
         store.report { try store.changeData { try $0.workRow(projectID: projectID, stepID: step.id, delta: delta) } }
-        UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        let before = step.repeatProgress(in: charts)?.completed ?? 0
+        let after = active?.repeatProgress(in: charts)?.completed ?? 0
+        if delta > 0 && (after > before || project?.sectionAtEnd == true) {
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        } else {
+            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        }
     }
     private func tryFinish(_ step: GuideStep) {
         if let c = step.castOn, let t = c.target ?? project?.pattern?.sizing?.castTarget(step), c.count != t {
@@ -464,9 +607,9 @@ struct TimerPill: View {
                     project.clock.isRunning ? KnittingClock.formatted(time) : "Start timer",
                     systemImage: project.clock.isRunning ? "pause.fill" : "play.fill"
                 )
-                .font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline)).monospacedDigit().lineLimit(1)
+                .font(.faunBold(18, relativeTo: .subheadline)).monospacedDigit().lineLimit(1)
                 .minimumScaleFactor(0.6)
-                .padding(.horizontal, 14).padding(.vertical, 12).foregroundStyle(Color(chartHex: "582D3E"))
+                .padding(.horizontal, 14).padding(.vertical, 12).foregroundStyle(PurlTheme.onSoft)
                 .background(PurlTheme.babyPink, in: Capsule())
             }
         }
@@ -481,7 +624,7 @@ private struct ThreadSketch: View {
                 p.addCurve(to: CGPoint(x: 40, y: 22), control1: CGPoint(x: 25, y: 31), control2: CGPoint(x: 27, y: 14))
                 p.addCurve(to: CGPoint(x: 19, y: 23), control1: CGPoint(x: 72, y: 45), control2: CGPoint(x: 4, y: 39))
                 p.addCurve(to: CGPoint(x: 61, y: 24), control1: CGPoint(x: 28, y: 8), control2: CGPoint(x: 58, y: 27))
-            }.stroke(Color(chartHex: "A77A93"), style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
+            }.stroke(PurlTheme.thread.opacity(0.75), style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
             FaunPortrait().frame(width: 42, height: 42)
         }
     }

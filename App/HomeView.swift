@@ -34,7 +34,7 @@ struct HomeView: View {
                             Label("Start with a pattern", systemImage: "doc.viewfinder").frame(maxWidth: .infinity)
                         }
                         .buttonStyle(PurlPrimaryButtonStyle())
-                        Button("Create a blank project") { adding = true }.font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline))
+                        Button("Create a blank project") { adding = true }.font(.faunBold(18, relativeTo: .subheadline))
                     }.padding(.vertical, 8)
                 }
                 TimelineView(.periodic(from: .now, by: 60)) { context in
@@ -46,8 +46,8 @@ struct HomeView: View {
                             HStack {
                                 Text("This week").balletHeading(32, relativeTo: .title2)
                                 Spacer()
-                                Text("Progress").font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
-                                Image(systemName: "chevron.right").font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+                                Text("Progress").font(.faun(18, relativeTo: .subheadline))
+                                Image(systemName: "chevron.right").font(.faun(15, relativeTo: .caption))
                             }
                         }.buttonStyle(.plain)
                         NavigationLink {
@@ -59,7 +59,7 @@ struct HomeView: View {
                                         VStack(alignment: .leading, spacing: 5) {
                                             Text(week.duration).font(.system(.title, design: .rounded, weight: .bold))
                                                 .lineLimit(1).minimumScaleFactor(0.65)
-                                            Text("\(counted(week.rows, "row"))  ·  \(counted(week.projects, "project"))").font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+                                            Text("\(counted(week.rows, "row"))  ·  \(counted(week.projects, "project"))").font(.faun(15, relativeTo: .caption))
                                                 .foregroundStyle(.secondary)
                                         }
                                         Spacer()
@@ -90,7 +90,7 @@ struct HomeView: View {
                             } else {
                                 Button("I knitted today") { store.report { try store.markKnittedToday() } }
                             }
-                        }.font(.custom("Gaegu-Bold", size: 16, relativeTo: .footnote)).padding(.horizontal, 6)
+                        }.font(.faunBold(16, relativeTo: .footnote)).padding(.horizontal, 6)
                     }
                 }
                 HStack(spacing: 10) {
@@ -187,13 +187,19 @@ struct HomeView: View {
                     }
                     if name?.isEmpty ?? true {
                         Button("Add your name") { settings = true }
-                            .font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
+                            .font(.faun(18, relativeTo: .subheadline))
                             .frame(minHeight: 44)
                     }
                 }
                 Spacer(minLength: 0)
             }
         }
+    }
+    private func place(_ step: GuideStep, in project: KnittingProject) -> String {
+        guard let progress = step.repeatProgress(in: project.charts ?? []), progress.total != 1 else {
+            return "Row \(project.guideRow ?? 1)"
+        }
+        return "\(progress.title), row \(progress.row)"
     }
     private func currentCard(_ project: KnittingProject) -> some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -206,13 +212,13 @@ struct HomeView: View {
                         Text(
                             (project.pattern?.wording(step.title) ?? step.title)
                                 + (step.castOn == nil
-                                    ? "  ·  Row \(project.guideRow ?? 1)" : "  ·  \(step.castOn?.count ?? 0) sts")
-                        ).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)).lineLimit(2)
+                                    ? "  ·  " + place(step, in: project) : "  ·  \(step.castOn?.count ?? 0) sts")
+                        ).font(.faun(18, relativeTo: .subheadline)).lineLimit(2)
                     } else {
                         TimelineView(.periodic(from: .now, by: 30)) { context in
                             Text(
                                 "\(counted(project.rowCounter?.value ?? 0, "row"))  ·  \(ActivityReport.duration(project.clock.elapsed(at: context.date)))"
-                            ).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
+                            ).font(.faun(18, relativeTo: .subheadline))
                         }
                     }
                 }
@@ -228,7 +234,7 @@ struct HomeView: View {
                         }
                     }.frame(width: 90, height: 90).clipShape(RoundedRectangle(cornerRadius: 18))
                         .overlay(alignment: .bottomTrailing) {
-                            Image(systemName: "camera.fill").font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).padding(7).background(
+                            Image(systemName: "camera.fill").font(.faun(15, relativeTo: .caption)).padding(7).background(
                                 PurlTheme.blush, in: Circle()
                             ).offset(x: 3, y: 3)
                         }
@@ -237,17 +243,17 @@ struct HomeView: View {
             if let fraction = project.completion {
                 HStack {
                     ProgressView(value: fraction).tint(PurlTheme.thread)
-                    Text(fraction, format: .percent.precision(.fractionLength(0))).font(.custom("Gaegu-Bold", size: 15, relativeTo: .caption))
+                    Text(fraction, format: .percent.precision(.fractionLength(0))).font(.faunBold(15, relativeTo: .caption))
                         .monospacedDigit()
                 }
             }
             NavigationLink {
                 ProjectView(projectID: project.id)
             } label: {
-                Label("Continue knitting", systemImage: "play.fill").font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline)).frame(maxWidth: .infinity).padding(
+                Label("Continue knitting", systemImage: "play.fill").font(.faunBold(21, relativeTo: .headline)).frame(maxWidth: .infinity).padding(
                     .vertical, 13
                 )
-                .foregroundStyle(Color(chartHex: "FFF9FB")).background(Color(chartHex: "87445D"), in: Capsule())
+                .foregroundStyle(PurlTheme.onDeep).background(PurlTheme.deep, in: Capsule())
             }.buttonStyle(.plain)
         }.padding(20).background(PurlTheme.babyPink.opacity(0.42), in: RoundedRectangle(cornerRadius: 24))
             .overlay(
@@ -256,8 +262,8 @@ struct HomeView: View {
     }
     private func tool(_ symbol: String, _ name: String) -> some View {
         VStack(spacing: 9) {
-            Image(systemName: symbol).font(.custom("Gaegu-Regular", size: 24, relativeTo: .title3)).foregroundStyle(PurlTheme.thread)
-            Text(name).font(.custom("Gaegu-Bold", size: 16, relativeTo: .footnote)).lineLimit(1).minimumScaleFactor(0.8)
+            Image(systemName: symbol).font(.faun(24, relativeTo: .title3)).foregroundStyle(PurlTheme.thread)
+            Text(name).font(.faunBold(16, relativeTo: .footnote)).lineLimit(1).minimumScaleFactor(0.8)
         }.frame(maxWidth: .infinity, minHeight: 81).background(PurlTheme.blush, in: RoundedRectangle(cornerRadius: 17))
     }
 }
@@ -272,12 +278,12 @@ struct HeartWeek: View {
             ForEach(week.buckets) { item in
                 let worked = (store.data.knittingDays ?? []).contains(KnittingStreak.dayKey(item.start))
                 VStack(spacing: 3) {
-                    Text(item.start, format: .dateTime.weekday(.narrow)).font(.custom("Gaegu-Bold", size: 14, relativeTo: .caption2))
+                    Text(item.start, format: .dateTime.weekday(.narrow)).font(.faunBold(14, relativeTo: .caption2))
                     ZStack {
                         Image(systemName: worked ? "heart.fill" : "heart").font(.system(size: 28))
                             .foregroundStyle(worked ? PurlTheme.babyPink : PurlTheme.thread.opacity(0.22))
-                        Text(item.start, format: .dateTime.day()).font(.custom("Gaegu-Bold", size: 14, relativeTo: .caption2)).offset(y: -1)
-                            .foregroundStyle(worked ? Color(chartHex: "592B40") : PurlTheme.ink)
+                        Text(item.start, format: .dateTime.day()).font(.faunBold(14, relativeTo: .caption2)).offset(y: -1)
+                            .foregroundStyle(worked ? PurlTheme.onSoft : PurlTheme.ink)
                     }.frame(height: 32)
                 }.frame(maxWidth: .infinity).accessibilityElement(children: .combine)
                     .accessibilityValue(worked ? "Knitted" : "No knitting logged")
@@ -293,24 +299,34 @@ private struct PreferencesView: View {
     @State private var selection: PhotosPickerItem?
     @State private var name = ""
     @State private var sunday = false
+    @State private var loaded = false
     @State private var simple = false
     @State private var saving = false
+    @State private var look = Appearance()
     var body: some View {
         NavigationStack {
             Form {
-                Section("Make yourself at home") { TextField("Your name (optional)", text: $name) }
+                Section("Make yourself at home") {
+                    TextField("Your name (optional)", text: $name)
+                    NavigationLink {
+                        AppearanceView(look: $look)
+                    } label: {
+                        Label("Colours & fonts", systemImage: "paintpalette")
+                    }
+                }
                 Section {
                     Toggle("Sunday summary reminder", isOn: $sunday)
                     Text(
                         "An optional reminder each Sunday at 7 pm invites you to open Progress. The current totals are calculated when you open the app."
-                    ).font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).foregroundStyle(.secondary)
+                    ).font(.faun(16, relativeTo: .footnote)).foregroundStyle(.secondary)
                 }
                 Section("Home screen photo") {
                     HomeBanner(revision: bannerRevision)
+                    let hasPhoto = !bannerRevision.isEmpty
                     PhotosPicker(selection: $selection, matching: .images) {
-                        Label(bannerRevision.isEmpty ? "Choose photo" : "Replace photo", systemImage: "photo")
+                        Label(hasPhoto ? "Replace photo" : "Choose photo", systemImage: "photo")
                     }
-                    if !bannerRevision.isEmpty {
+                    if hasPhoto {
                         Button("Remove photo", role: .destructive) {
                             store.report {
                                 if FileManager.default.fileExists(atPath: HomeBanner.url.path) {
@@ -340,19 +356,23 @@ private struct PreferencesView: View {
                     Toggle("Simple Lock Screen timer", isOn: $simple)
                     Text(
                         "If a running timer still prevents the card from appearing on your iOS version, enable this and restart the controls. The timer keeps counting; its Lock Screen number refreshes when you tap a control or return to the app."
-                    ).font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).foregroundStyle(.secondary)
+                    ).font(.faun(16, relativeTo: .footnote)).foregroundStyle(.secondary)
                 }
                 BariStoreUpdates()
-            }.navigationTitle("Settings").toolbar {
+            }.scrollContentBackground(.hidden).background(PurlTheme.background)
+                .navigationTitle("Settings").toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(saving ? "Saving…" : "Save") { save() }.disabled(saving)
                 }
             }.onAppear {
+                guard !loaded else { return }
+                loaded = true
                 let prefs = store.data.preferences ?? UserPreferences()
                 name = prefs.name
                 sunday = prefs.sundayReminder
                 simple = prefs.simpleLockScreenTimer
+                look = prefs.appearance ?? Appearance()
             }
         }
     }
@@ -363,10 +383,19 @@ private struct PreferencesView: View {
             do {
                 try await WeeklyReminder.configure(enabled: sunday)
                 try store.changeData {
-                    $0.preferences = UserPreferences(
-                        name: String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60)), sundayReminder: sunday, simpleLockScreenTimer: simple)
+                    var prefs = $0.preferences ?? UserPreferences()
+                    prefs.name = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
+                    prefs.sundayReminder = sunday
+                    prefs.simpleLockScreenTimer = simple
+                    $0.preferences = prefs
                 }
                 dismiss()
+                let chosen = look == Appearance() ? nil : look
+                if chosen != store.data.preferences?.appearance {
+                    // The whole app is drawn again, so let this page close first.
+                    try? await Task.sleep(for: .milliseconds(500))
+                    try store.changeData { $0.preferences?.appearance = chosen }
+                }
             } catch { store.errorMessage = error.localizedDescription }
         }
     }

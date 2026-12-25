@@ -174,3 +174,134 @@ enum GridFinder {
         return w * h > 0.6 * min(a.width * a.height, b.width * b.height)
     }
 }
+
+/// Versions before 2.6.1 drew small PDF pages at their own size in the middle of a larger picture. The chart was
+/// found in a 2000-pixel picture but saved with a 2800-pixel one, so its frame pointed at the wrong place.
+enum ChartPlacement {
+    struct Size: Equatable {
+        var width: Double
+        var height: Double
+        var long: Double { max(width, height) }
+    }
+
+    /// Everything on the page sits inside the middle, with wide empty margins on all four sides.
+    static func isShrunk(_ image: ChartRaster, page: Size? = nil) -> Bool {
+        guard image.valid else { return false }
+        let w = Double(image.width)
+        let h = Double(image.height)
+        var x = 0.22 * w
+        var y = 0.22 * h
+        if let page {
+            guard page.width > 0, page.height > 0, page.long * 1.2 < max(w, h) else { return false }
+            x = (w - page.width) / 2 - 4
+            y = (h - page.height) / 2 - 4
+        }
+        var inked = false
+        for row in 0..<image.height {
+            let middle = Double(row) >= y && Double(row) < h - y
+            for column in 0..<image.width where image.ink(x: column, y: row) {
+                guard middle, Double(column) >= x, Double(column) < w - x else { return false }
+                inked = true
+            }
+        }
+        return inked
+    }
+
+    /// Where a frame drawn on the shrunken picture belongs on the page itself.
+    static func onPage(_ crop: ChartCrop, canvas: Size, page: Size) -> ChartCrop {
+        func side(_ start: Double, _ length: Double, _ canvas: Double, _ page: Double) -> (Double, Double) {
+            let first = min(0.99, max(0, (start * canvas - (canvas - page) / 2) / page))
+            let last = min(1, max(first + 0.01, ((start + length) * canvas - (canvas - page) / 2) / page))
+            return (first, last - first)
+        }
+        let x = side(crop.left, crop.width, canvas.width, page.width)
+        let y = side(crop.top, crop.height, canvas.height, page.height)
+        return ChartCrop(left: x.0, top: y.0, width: x.1, height: y.1)
+    }
+
+    /// The frame for a freshly drawn page. `saved` was drawn on the old picture, or on the smaller one used to find it.
+    static func repaired(_ chart: KnittingChart, saved: Size, page: Size, grids: [DetectedGrid]) -> ChartCrop {
+        let scale = 2000 / page.long
+        let scan = Size(width: (page.width * scale).rounded(), height: (page.height * scale).rounded())
+        let choices = (chart.alignedOnDesk == true ? [saved, scan] : [scan, saved])
+            .map { onPage(chart.crop, canvas: $0, page: page) }
+        let same = grids.filter { $0.rows == chart.rows && $0.columns == chart.columns }
+        for choice in choices {
+            if let grid = best(same, for: choice) { return chart.alignedOnDesk == true ? choice : grid.crop }
+        }
+        return choices[0]
+    }
+
+    /// The frame to show for a saved picture. Nil when there is nothing at all inside the saved frame.
+    static func locate(_ chart: KnittingChart, in image: ChartRaster) -> ChartCrop? {
+        guard let area = try? image.cropped(chart.crop) else { return nil }
+        let shrunk = isShrunk(image)
+        if !shrunk && area.spread(where: area.dark) >= 7 { return chart.crop }
+        let grids = GridFinder.find(image)
+        if best(grids, for: chart.crop) != nil { return chart.crop }
+        let same = grids.filter { $0.rows == chart.rows && $0.columns == chart.columns }
+        if shrunk {
+            let ratio = 2000.0 / 2800
+            let c = chart.crop
+            let moved = ChartCrop(
+                left: c.left * ratio + (1 - ratio) / 2, top: c.top * ratio + (1 - ratio) / 2, width: c.width * ratio,
+                height: c.height * ratio)
+            if let grid = best(same, for: moved) { return grid.crop }
+        }
+        if same.count == 1 { return same[0].crop }
+        return area.spread(where: area.ink) > 0 ? chart.crop : nil
+    }
+
+    /// The old picture and the new one show the same page, so another pattern's page is never swapped in.
+    static func samePage(_ old: ChartRaster, _ new: ChartRaster, page: Size) -> Bool {
+        guard old.valid, new.valid, page.width > 0, page.height > 0 else { return false }
+        let x = (Double(old.width) - page.width) / 2
+        let y = (Double(old.height) - page.height) / 2
+        guard x >= 0, y >= 0 else { return false }
+        let columns = 40
+        let rows = 56
+        func cells(_ image: ChartRaster, _ left: Double, _ top: Double, _ width: Double, _ height: Double) -> Set<Int> {
+            var result = Set<Int>()
+            for row in max(0, Int(top))..<min(image.height, Int(top + height)) {
+                for column in max(0, Int(left))..<min(image.width, Int(left + width)) where image.ink(x: column, y: row) {
+                    let a = min(rows - 1, Int((Double(row) - top) / height * Double(rows)))
+                    let b = min(columns - 1, max(0, Int((Double(column) - left) / width * Double(columns))))
+                    result.insert(max(0, a) * columns + b)
+                }
+            }
+            return result
+        }
+        let a = cells(old, x, y, page.width, page.height)
+        let b = cells(new, 0, 0, Double(new.width), Double(new.height))
+        return !a.isEmpty && Double(a.intersection(b).count) >= 0.7 * Double(a.union(b).count)
+    }
+
+    private static func best(_ grids: [DetectedGrid], for crop: ChartCrop) -> DetectedGrid? {
+        func match(_ g: ChartCrop) -> Double {
+            let w = max(0, min(crop.left + crop.width, g.left + g.width) - max(crop.left, g.left))
+            let h = max(0, min(crop.top + crop.height, g.top + g.height) - max(crop.top, g.top))
+            return w * h / (crop.width * crop.height + g.width * g.height - w * h)
+        }
+        return grids.filter { match($0.crop) > 0.8 }.max { match($0.crop) < match($1.crop) }
+    }
+}
+
+extension ChartRaster {
+    /// Any mark on the paper, including pale grey ruling.
+    func ink(x: Int, y: Int) -> Bool {
+        let i = (y * width + x) * 4
+        return Int(rgba[i]) * 3 + Int(rgba[i + 1]) * 6 + Int(rgba[i + 2]) < 2250
+    }
+
+    /// How many of 16 equal tiles hold a matching pixel.
+    func spread(where matches: (Int, Int) -> Bool) -> Int {
+        var tiles = Set<Int>()
+        for y in 0..<height {
+            for x in 0..<width where matches(x, y) {
+                tiles.insert(4 * (y * 4 / height) + x * 4 / width)
+                if tiles.count == 16 { return 16 }
+            }
+        }
+        return tiles.count
+    }
+}

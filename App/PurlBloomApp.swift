@@ -10,9 +10,15 @@ struct PurlBloomApp: App {
     @State private var tab = 0
 
     init() {
-        let bar = UINavigationBar.appearance()
-        if let title = UIFont(name: "Ballet28pt-Regular", size: 21) { bar.titleTextAttributes = [.font: title, .foregroundColor: UIColor.label] }
-        if let large = UIFont(name: "Ballet28pt-Regular", size: 29) { bar.largeTitleTextAttributes = [.font: large, .foregroundColor: UIColor.label] }
+        Look.use(AppStore.shared.data.preferences?.appearance)
+    }
+
+    private var colourScheme: ColorScheme? {
+        switch store.data.preferences?.appearance?.mode ?? .automatic {
+        case .automatic: return nil
+        case .light: return .light
+        case .dark: return .dark
+        }
     }
 
     var body: some Scene {
@@ -29,8 +35,12 @@ struct PurlBloomApp: App {
                 NavigationStack { YarnStashView() }.tabItem { Label("Stash", systemImage: "shippingbox") }.tag(3)
                 NavigationStack { ActivityView() }.tabItem { Label("Progress", systemImage: "chart.bar") }.tag(4)
             }
-            .font(.custom("Gaegu-Regular", size: 20, relativeTo: .body))
+            .font(.faun(20, relativeTo: .body))
+            // New colours and fonts draw every screen again.
+            .id(store.data.preferences?.appearance ?? Appearance())
             .tint(PurlTheme.rose)
+            .preferredColorScheme(colourScheme)
+            .task { await store.repairCharts() }
             .task { await WeeklyReminder.reconcile(enabled: store.data.preferences?.sundayReminder ?? false) }
             .onChange(of: store.data.preferences?.sundayReminder) { _, enabled in
                 Task { await WeeklyReminder.reconcile(enabled: enabled ?? false) }
@@ -118,30 +128,97 @@ private struct AppNotice {
 /// "1 project" or "3 projects".
 func counted(_ count: Int, _ noun: String) -> String { "\(count) \(noun)\(count == 1 ? "" : "s")" }
 
+/// The colours and lettering in use. Set before the screens are drawn again.
+enum Look {
+    private(set) static var current = Appearance()
+    private(set) static var palette = Palette.rose
+
+    @MainActor static func use(_ appearance: Appearance?) {
+        current = appearance ?? Appearance()
+        palette = current.palette
+        let bar = UINavigationBar.appearance()
+        bar.titleTextAttributes = [.font: heading(21), .foregroundColor: UIColor.label]
+        bar.largeTitleTextAttributes = [.font: heading(29), .foregroundColor: UIColor.label]
+    }
+
+    /// Room for the tail of a last letter such as A, which is about half as wide as the letter is tall.
+    static let swashRoom = String(repeating: "\u{00A0}", count: 3)
+    /// A page title whose last letter keeps its tail.
+    static func title(_ text: String) -> String { current.headings == .script ? text + swashRoom : text }
+
+    private static func heading(_ size: CGFloat) -> UIFont {
+        if current.headings == .script, let script = UIFont(name: "Ballet28pt-Regular", size: size) { return script }
+        return font(size, bold: true, in: current)
+    }
+
+    /// Gaegu is drawn small for its size, so the other fonts step down to match.
+    static func font(_ size: CGFloat, bold: Bool, in look: Appearance) -> UIFont {
+        let points = size * look.size
+        if look.text == .handwritten, let font = UIFont(name: bold ? "Gaegu-Bold" : "Gaegu-Regular", size: points) {
+            return font
+        }
+        let system = UIFont.systemFont(ofSize: points * 0.84, weight: bold ? .semibold : .regular)
+        let design: UIFontDescriptor.SystemDesign =
+            look.text == .rounded ? .rounded : look.text == .serif ? .serif : .default
+        return system.fontDescriptor.withDesign(design).map { UIFont(descriptor: $0, size: 0) } ?? system
+    }
+}
+
+extension UIFont.TextStyle {
+    fileprivate init(_ style: Font.TextStyle) {
+        switch style {
+        case .largeTitle: self = .largeTitle
+        case .title: self = .title1
+        case .title2: self = .title2
+        case .title3: self = .title3
+        case .headline: self = .headline
+        case .subheadline: self = .subheadline
+        case .callout: self = .callout
+        case .footnote: self = .footnote
+        case .caption: self = .caption1
+        case .caption2: self = .caption2
+        default: self = .body
+        }
+    }
+}
+
+extension Font {
+    /// The app's text font, following the choice in Settings and the phone's own text size.
+    static func faun(_ size: CGFloat, relativeTo style: Font.TextStyle = .body) -> Font {
+        faun(size, bold: false, relativeTo: style, in: Look.current)
+    }
+    static func faunBold(_ size: CGFloat, relativeTo style: Font.TextStyle = .body) -> Font {
+        faun(size, bold: true, relativeTo: style, in: Look.current)
+    }
+    static func faun(_ size: CGFloat, bold: Bool, relativeTo style: Font.TextStyle, in look: Appearance) -> Font {
+        if look.text == .handwritten {
+            return .custom(bold ? "Gaegu-Bold" : "Gaegu-Regular", size: size * look.size, relativeTo: style)
+        }
+        return Font(UIFontMetrics(forTextStyle: UIFont.TextStyle(style)).scaledFont(for: Look.font(size, bold: bold, in: look)))
+    }
+}
+
 @MainActor
 enum PurlTheme {
-    static let babyPink = Color(chartHex: "F8CDDB")
-    static let thread = Color(chartHex: "B95677")
+    static var babyPink: Color { Color(chartHex: Look.palette.soft) }
+    static var pale: Color { Color(chartHex: Look.palette.pale) }
+    static var faint: Color { Color(chartHex: Look.palette.faint) }
+    static var medium: Color { Color(chartHex: Look.palette.medium) }
+    static var deep: Color { Color(chartHex: Look.palette.deep) }
+    static var onDeep: Color { Color(chartHex: Palette.onDeep) }
+    static var onSoft: Color { Color(chartHex: Look.palette.onSoft) }
+    static var thread: Color { adaptive(Look.palette.strong, dark: Look.palette.strongDark) }
     static let sage = Color(chartHex: "4F806C")
-    static let ink = Color(
-        uiColor: UIColor { traits in
-            traits.userInterfaceStyle == .dark
-                ? UIColor(red: 0.98, green: 0.86, blue: 0.91, alpha: 1)
-                : UIColor(red: 0.36, green: 0.20, blue: 0.28, alpha: 1)
-        })
-    static let rose = ink
-    static let blush = Color(
-        uiColor: UIColor { traits in
-            traits.userInterfaceStyle == .dark
-                ? UIColor(red: 0.16, green: 0.13, blue: 0.15, alpha: 1)
-                : UIColor(red: 1, green: 0.99, blue: 0.992, alpha: 1)
-        })
-    static let background = Color(
-        uiColor: UIColor { traits in
-            traits.userInterfaceStyle == .dark
-                ? UIColor(red: 0.09, green: 0.07, blue: 0.09, alpha: 1)
-                : UIColor(red: 1, green: 0.954, blue: 0.967, alpha: 1)
-        })
+    static var ink: Color { adaptive(Look.palette.ink, dark: Look.palette.inkDark) }
+    static var rose: Color { ink }
+    static var blush: Color { adaptive(Look.palette.card, dark: Look.palette.cardDark) }
+    static var background: Color { adaptive(Look.palette.page, dark: Look.palette.pageDark) }
+
+    static func adaptive(_ light: String, dark: String) -> Color {
+        let light = UIColor(Color(chartHex: light))
+        let dark = UIColor(Color(chartHex: dark))
+        return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? dark : light })
+    }
 }
 
 @MainActor
@@ -149,7 +226,7 @@ struct PurlPrimaryButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.fontWeight(.semibold).padding(.horizontal, 16).padding(.vertical, 12)
-            .foregroundStyle(Color(red: 0.32, green: 0.16, blue: 0.23))
+            .foregroundStyle(PurlTheme.onSoft)
             .background(
                 PurlTheme.babyPink.opacity(enabled ? (configuration.isPressed ? 0.65 : 1) : 0.3),
                 in: RoundedRectangle(cornerRadius: 16)
@@ -190,13 +267,19 @@ struct Ribbon: Shape {
 }
 
 extension Text {
-    // Ballet's swashes extend beyond the advance width of the first letter.
-    // Leave space inside clipping parents and allow wrapped lines to grow.
+    // Ballet's swashes reach past the first and last letters. Spaces keep them inside the text's own edges,
+    // where they aren't cut off, and wrapped lines can grow.
     func balletHeading(_ points: CGFloat, relativeTo style: Font.TextStyle = .title2) -> some View {
-        self.font(.custom("Ballet28pt-Regular", size: points, relativeTo: style))
-            .lineSpacing(4)
-            .fixedSize(horizontal: false, vertical: true)
-            .padding(.horizontal, points * 0.23)
-            .padding(.vertical, points * 0.16)
+        let script = Look.current.headings == .script
+        let words = script ? Text("\u{00A0}\(self)\(Look.swashRoom)") : self
+        return words.font(
+            script
+                ? .custom("Ballet28pt-Regular", size: points * Look.current.size, relativeTo: style)
+                : .faunBold(points * 0.92, relativeTo: style)
+        )
+        .lineSpacing(4)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, script ? points * 0.05 : 0)
+        .padding(.vertical, script ? points * 0.16 : 3)
     }
 }

@@ -12,6 +12,22 @@ Choose **My size**, check the example against **Compare with original**, then sa
 
 For S, M, L, choosing M displays 84 from 80 (84, 88), 80 (84) 88, 80 [84, 88] or 80/84/88. Fractions such as 5½ (6, 6½) also work. Hyphenated groups of three or more values need a unit such as stitches. The filter uses position and group length. It cannot interpret every designer’s notation, conditional paragraphs, charts or OCR errors. Check the PDF when in doubt. The section editor always opens the source wording. Manual cast-on targets override suggestions. Clear the manual target to use the size suggestion. Row goals remain manual.
 
+## Repeats and lengths
+
+The desk shows your row and, beside it, the repeat you are on. For a chart worked 9 times, 3/9 means you are on the third repeat and two are done. After the last repeat the plus button stops and the desk names the next section. Tap the repeat to change the number, or choose **Keep repeating** when there is no set number. Sections measured by length, such as 20 cm of ribbing, stay open until you tap **Finish section**.
+
+“Repeat rows 1–8 9 times” is read as 9 repeats altogether, and “9 more times” as 10. Designers differ, so check the count against your pattern.
+
+When an update reads patterns better, a project with an older guide shows **Better instructions are ready**. Tap **Update instructions** to use them. You don’t need to add the PDF again, and you keep your place. To go back, open **Pattern & guide → Restore guide from before last rebuild**.
+
+## Use a pattern or yarn again
+
+When you save a checked pattern, its sections and charts stay on your shelf. Choose it under **From your pattern shelf** to start another project without scanning. **Save sections to my pattern shelf** does the same for a project you already have. In the yarn form, tap the arrow beside a field for earlier answers, or **Choose a yarn I’ve used**.
+
+## Make it yours
+
+**Home → Settings → Colours & fonts** changes the colour, lettering, text size and light or dark look. The Lock Screen card and shared stories keep their own style. In **Stash**, the button at the top left switches between Large, Compact and Tiles.
+
 ## Follow a section
 
 Open your project. The active instructions or chart sit directly above the row controls. A matching named counter supplies the current row. For example, Yoke at 27 opens the Yoke section on row 27. Tap the link beside Current row to assign a different counter. A shared Rows counter keeps its cumulative total separately.
@@ -23,7 +39,7 @@ After updating, tap **Show / restart Lock Screen**. Only the linked counter show
 1. Open **Home → Scan pattern → Try the Blossom Sampler**. The two-page practice pattern is also in [SamplePatterns](SamplePatterns/Blossom-Sampler.pdf).
 2. Check the chart names and boundaries on page two. Petal texture has 12 stitches and 4 rows. Heart colourwork has 12 stitches and 8 rows. Drag the dots or nudge a corner, check the close-ups and confirm each grid. Add missed charts or swipe away an extra one. Confirm the total.
 3. Check the sections and the size. This sample starts with 24 stitches. Work 4 rows of ribbing, 2 passes of chart A and 1 pass of chart B. The two motifs across each row count as one row. Bind off as written.
-4. On the project page, use **+** once for each row you finish. The rose outline moves to the next row. The sage tint marks completed rows. Use minus to undo. Pinch to zoom or double-tap to reset an imported chart. Finish the section to open the next one.
+4. On the project page, use **+** once for each row you finish. The rose outline moves to the next row. The sage tint marks completed rows. Use minus to undo. Pinch the chart or use the plus and minus buttons under it to zoom. Double-tap an imported chart to reset it. Finish the section to open the next one.
 5. Change the cover using the camera on a project card. Hold a project card to see its options.
 
 ## Your patterns

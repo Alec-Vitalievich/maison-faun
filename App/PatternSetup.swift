@@ -27,9 +27,12 @@ struct PatternSetup: View {
     @State private var sizing = PatternSizing()
     @State private var section: GuideStep?
     @State private var preview = false
+    @State private var category: ProjectIcon?
     @State private var saving = false
     @State private var confirm = false
     @State private var started = false
+    @State private var designer = ""
+    @State private var ready: SavedPattern?
 
     private var candidates: [ChartProposal] { result?.proposals ?? [] }
     private var charts: [KnittingChart] { candidates.map { $0.chart(filename: nil) } }
@@ -37,7 +40,15 @@ struct PatternSetup: View {
     var body: some View {
         NavigationStack {
             Group {
-                if let draft {
+                if let ready {
+                    SavedPatternStart(pattern: ready, projectID: projectID) {
+                        self.ready = nil
+                        scan(ready)
+                    } finish: { id in
+                        onSave(id)
+                        dismiss()
+                    }
+                } else if let draft {
                     sections(draft)
                 } else if let result {
                     checkCharts(result)
@@ -45,21 +56,23 @@ struct PatternSetup: View {
                     VStack(spacing: 22) {
                         FawnArt().frame(height: 142)
                         ProgressView()
-                        Text(progress).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
-                        Text("Reading text and looking for charts on this iPhone.").font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
+                        Text(progress).font(.faunBold(21, relativeTo: .headline))
+                        Text("Reading text and looking for charts on this iPhone.").font(.faun(18, relativeTo: .subheadline))
                         Button("Stop scan", role: .cancel) { reading?.cancel() }
                     }.multilineTextAlignment(.center).padding()
                 } else {
                     chooseSource
                 }
             }
-            .navigationTitle(draft != nil ? "Check sections" : result == nil ? "Add pattern" : "Check charts")
+            .navigationTitle(ready != nil ? "Saved pattern" : draft != nil ? "Check sections" : result == nil ? "Add pattern" : "Check charts")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button(draft != nil ? "Charts" : "Cancel") {
                         if draft != nil {
                             confirm = true
+                        } else if ready != nil && source == nil {
+                            ready = nil
                         } else {
                             reading?.cancel()
                             cleanup()
@@ -122,16 +135,7 @@ struct PatternSetup: View {
         .onAppear {
             if !started, let source {
                 started = true
-                do {
-                    if source.isPDF {
-                        try begin(
-                            AppStore.patternsDirectory.appendingPathComponent(source.filename), title: source.title)
-                    } else if let image = MediaFiles.preview(source.filename, maxSize: 3000) {
-                        try photos([image], name: source.title)
-                    } else {
-                        throw PurlError.message("The saved photo could not be opened.")
-                    }
-                } catch { failure = error.localizedDescription }
+                open(source)
             }
         }
         .onDisappear { if result == nil { reading?.cancel() } }
@@ -144,8 +148,9 @@ struct PatternSetup: View {
                 Text("From pattern to project").balletHeading(31, relativeTo: .title2)
                 Text(
                     "Check each chart and the written sections before saving. Your original stays available as you knit."
-                ).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
+                ).font(.faun(18, relativeTo: .subheadline))
             }
+            ShelfPicker { open($0) }
             Section("Choose your pattern") {
                 Button("PDF or image from Files", systemImage: "folder") { files = true }
                 if VNDocumentCameraViewController.isSupported {
@@ -172,7 +177,7 @@ struct PatternSetup: View {
                 Toggle("Read all pages with OCR", isOn: $forceOCR)
                 Text(
                     "Use this for scanned English instructions with selectable headers. For angled pages, use Scan paper pages. The detector looks for rectangular grids with visible lines and up to 100 rows and columns."
-                ).font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote))
+                ).font(.faun(16, relativeTo: .footnote))
             } footer: {
                 Text("Up to 100 pages and 30 MB per PDF. Photos are stored with your pattern as PDF pages.")
             }
@@ -187,6 +192,7 @@ struct PatternSetup: View {
                     "Found \(counted(candidates.count, "possible chart")) in \(counted(scan.pages.count, "page")). Open each one to check its edges and stitch count. Swipe to remove a table or partial chart."
                 )
                 TextField("Pattern title", text: $title)
+                ChoiceField("Designer", text: $designer, options: SavedPattern.designers(store.data.patterns ?? []))
                 TextField("Fit notes (optional)", text: $size)
             }
             Section("Chart list") {
@@ -198,15 +204,15 @@ struct PatternSetup: View {
                             Image(systemName: item.confirmed ? "checkmark.circle.fill" : "square.grid.3x3")
                                 .foregroundStyle(item.confirmed ? PurlTheme.sage : PurlTheme.thread)
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(item.title).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
+                                Text(item.title).font(.faunBold(21, relativeTo: .headline))
                                 Text("Page \(item.page)  ·  \(item.grid.columns) stitches × \(item.grid.rows) rows")
-                                    .font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+                                    .font(.faun(15, relativeTo: .caption))
                                 if item.needsEdges && !item.confirmed {
-                                    Text("Check for cut-off edges").font(.custom("Gaegu-Bold", size: 15, relativeTo: .caption))
+                                    Text("Check for cut-off edges").font(.faunBold(15, relativeTo: .caption))
                                 }
                             }
                             Spacer()
-                            Image(systemName: "chevron.right").font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+                            Image(systemName: "chevron.right").font(.faun(15, relativeTo: .caption))
                         }
                     }
                 }.onDelete { offsets in
@@ -247,15 +253,15 @@ struct PatternSetup: View {
                 Text(trimmed).balletHeading(31, relativeTo: .title2)
                 Text(
                     "Tap a section to check its chart, cast-on target or row count. Reorder with Edit. Keep your size and any simultaneous shaping in mind."
-                ).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
+                ).font(.faun(18, relativeTo: .subheadline))
                 DisclosureGroup("Scan notes") {
                     ForEach(Array(((result?.warnings ?? []) + value.warnings).enumerated()), id: \.offset) {
-                        _, message in Text(message).font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote))
+                        _, message in Text(message).font(.faun(16, relativeTo: .footnote))
                     }
                 }
                 if !value.reference.isEmpty {
                     DisclosureGroup("Other pattern text") {
-                        Text(value.reference).font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).textSelection(.enabled)
+                        Text(value.reference).font(.faun(16, relativeTo: .footnote)).textSelection(.enabled)
                     }
                 }
                 EditButton()
@@ -267,17 +273,19 @@ struct PatternSetup: View {
                         section = step
                     } label: {
                         VStack(alignment: .leading, spacing: 6) {
-                            Text(sizing.render(step.title)).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
+                            Text(sizing.render(step.title)).font(.faunBold(21, relativeTo: .headline))
                             if let c = charts.first(where: { $0.id == step.chartID }) {
-                                Label("\(c.name)  ·  ×\(step.chartPasses ?? 1)", systemImage: "square.grid.3x3").font(
-                                    .caption.weight(.semibold))
+                                Label(c.name, systemImage: "square.grid.3x3").font(.caption.weight(.semibold))
+                            }
+                            if let stop = step.stopText(in: charts, sizing: sizing) {
+                                Label(stop, systemImage: "flag.checkered").font(.caption.weight(.semibold))
                             }
                             if let count = step.castOn {
                                 Text((count.target ?? sizing.castTarget(step)).map { "Cast on \($0) stitches" } ?? "Choose a cast-on target").font(
                                     .caption.bold())
                             }
                             if !step.instruction.isEmpty {
-                                Text(sizing.render(step.instruction)).lineLimit(4).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)).foregroundStyle(.secondary)
+                                Text(sizing.render(step.instruction)).lineLimit(4).font(.faun(18, relativeTo: .subheadline)).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -287,11 +295,26 @@ struct PatternSetup: View {
                     section = GuideStep(title: "", instruction: "", pageNumber: 1)
                 }
             }
+            if !value.skipped.isEmpty {
+                Section {
+                    ForEach(value.skipped) { line in
+                        Button {
+                            add(line)
+                        } label: {
+                            Label(sizing.render(line.text), systemImage: "plus.circle")
+                        }
+                    }
+                } header: {
+                    Text("Did we miss any of these?")
+                } footer: {
+                    Text("This wording was left out of your sections. Tap a line to add it, then use Edit to move it.")
+                }
+            }
             Section {
                 if let id = projectID, store.project(id)?.pattern != nil {
                     Text(
                         "Saving replaces your current guide and its section progress. The original pattern, counters, charts and timer stay saved."
-                    ).font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote))
+                    ).font(.faun(16, relativeTo: .footnote))
                 }
                 Button {
                     save()
@@ -301,6 +324,34 @@ struct PatternSetup: View {
                 }.buttonStyle(PurlPrimaryButtonStyle()).disabled(saving)
             }
         }.scrollContentBackground(.hidden).background(PurlTheme.background)
+    }
+
+    private func add(_ line: GuideBuilder.SkippedLine) {
+        var step = GuideStep(
+            title: WorkWording.fabric(line.text) ?? "Extra section", instruction: line.text, pageNumber: line.page)
+        step.apply(WorkWording.targets(line.text, chart: false))
+        let place = draft?.steps.lastIndex { $0.pageNumber <= line.page }.map { $0 + 1 } ?? 0
+        draft?.steps.insert(step, at: place)
+        draft?.skipped.removeAll { $0.id == line.id }
+    }
+
+    /// Patterns you have checked before start straight away. Others are scanned from the shelf.
+    private func open(_ pattern: SavedPattern) {
+        if pattern.isReady { ready = pattern } else { scan(pattern) }
+    }
+    private func scan(_ pattern: SavedPattern) {
+        do {
+            designer = pattern.designer
+            category = pattern.category
+            if pattern.isPDF {
+                cleanup()
+                try begin(AppStore.patternsDirectory.appendingPathComponent(pattern.filename), title: pattern.title)
+            } else if let image = MediaFiles.preview(pattern.filename, maxSize: 3000) {
+                try photos([image], name: pattern.title)
+            } else {
+                throw PurlError.message("The saved photo could not be opened.")
+            }
+        } catch { failure = error.localizedDescription }
     }
 
     private func importFile(_ outcome: Result<URL, Error>) {
@@ -313,7 +364,9 @@ struct PatternSetup: View {
             }
             let data = try Data(contentsOf: url)
             let name = url.deletingPathExtension().lastPathComponent
-            if data.starts(with: Data("%PDF-".utf8)) {
+            if let saved = store.savedPattern(matching: data) {
+                open(saved)
+            } else if data.starts(with: Data("%PDF-".utf8)) {
                 let file = newURL()
                 try data.write(to: file, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
                 try begin(file, title: name)
@@ -375,6 +428,10 @@ struct PatternSetup: View {
                 if !job.isCancelled {
                     self.title = scan.title
                     sizing = PatternSizing.suggested(scan.pages)
+                    if designer.isEmpty {
+                        designer = PatternPlan.designer(
+                            scan.pages, known: SavedPattern.designers(store.data.patterns ?? []))
+                    }
                     result = scan
                 }
             } catch is CancellationError { cleanup() } catch {
@@ -389,8 +446,8 @@ struct PatternSetup: View {
         defer { saving = false }
         do {
             let id = try store.savePatternScan(
-                scan: result, draft: draft, title: trimmed, size: size, sizing: sizing,
-                url: url, temporary: temporary, projectID: projectID, icon: source?.category ?? .sweater)
+                scan: result, draft: draft, title: trimmed, designer: designer, size: size, sizing: sizing,
+                url: url, temporary: temporary, projectID: projectID, icon: category ?? .sweater)
             cleanup()
             onSave(id)
             dismiss()
@@ -401,7 +458,7 @@ struct PatternSetup: View {
 @MainActor
 extension AppStore {
     func savePatternScan(
-        scan: PatternScan, draft: GuideBuilder.Draft, title: String, size: String, sizing: PatternSizing,
+        scan: PatternScan, draft: GuideBuilder.Draft, title: String, designer: String, size: String, sizing: PatternSizing,
         url: URL, temporary: Bool, projectID: UUID?, icon: ProjectIcon
     ) throws -> UUID {
         try Self.prepareDirectories()
@@ -428,11 +485,12 @@ extension AppStore {
                 }
                 charts.append(item.chart(filename: media[item.page]))
             }
-            let guide = PatternGuide(
+            var guide = PatternGuide(
                 filename: filename, displayName: title, pages: scan.pages, steps: draft.steps,
                 warnings: scan.warnings + draft.warnings, sizeNote: size, sizing: sizing, reviewed: true,
                 referenceText: draft.reference, builderVersion: GuideBuilder.version)
-            try changeData { data in
+            guide.resize(from: nil)
+            try changeData { [guide] data in
                 if projectID == nil {
                     var project = KnittingProject(id: id, name: String(title.prefix(200)))
                     project.icon = icon
@@ -450,6 +508,12 @@ extension AppStore {
                                 SavedPattern(title: pattern.displayName, category: icon, filename: pattern.filename)
                             ]
                     }
+                }
+                if let i = data.patterns?.firstIndex(where: { $0.filename == guide.filename }) {
+                    data.patterns?[i].keep(guide, charts: charts)
+                    data.patterns?[i].title = title
+                    let name = designer.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !name.isEmpty { data.patterns?[i].designer = name }
                 }
                 var saved = guide
                 if let original = data.projects[p].pattern, original.filename == guide.filename {

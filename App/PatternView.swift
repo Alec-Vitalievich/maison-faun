@@ -20,6 +20,7 @@ struct PatternView: View {
     @State private var editingStep: GuideStep?
     @State private var pdfLocation: PDFLocation?
     @State private var confirmRebuild = false
+    @State private var savedToShelf = false
 
     private var guide: PatternGuide? { store.project(projectID)?.pattern }
 
@@ -27,7 +28,7 @@ struct PatternView: View {
         List {
             if let guide {
                 Section {
-                    Text(guide.displayName).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
+                    Text(guide.displayName).font(.faunBold(21, relativeTo: .headline))
                     if !guide.steps.isEmpty {
                         Button("Back to project", systemImage: "book") { dismiss() }
                     }
@@ -36,13 +37,27 @@ struct PatternView: View {
                         systemImage: guide.reviewed ? "checkmark.seal" : "exclamationmark.circle"
                     )
                     .foregroundStyle(guide.reviewed ? .secondary : PurlTheme.rose)
-                    if !guide.sizeNote.isEmpty { Text(guide.sizeNote).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)) }
+                    if !guide.sizeNote.isEmpty { Text(guide.sizeNote).font(.faun(18, relativeTo: .subheadline)) }
                     Text("\(guide.steps.filter(\.isComplete).count) of \(guide.steps.count) steps complete")
-                        .font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).foregroundStyle(.secondary)
+                        .font(.faun(16, relativeTo: .footnote)).foregroundStyle(.secondary)
                     Button(guide.sizing?.selected.map { "Size \($0) · Review notes & size" } ?? "Choose size & review notes", systemImage: "pencil.and.list.clipboard") { reviewing = true }
                     Button("Open original PDF", systemImage: "doc.text.magnifyingglass") { openPDF(page: 1) }
                     Button("Rebuild guide as pattern stages", systemImage: "arrow.triangle.2.circlepath") {
                         confirmRebuild = true
+                    }
+                    if guide.isDated {
+                        Text("Patterns are read more carefully now. Rebuild to pick up missed ribbing and repeat counts. You keep your place in sections that match.")
+                            .font(.faun(16, relativeTo: .footnote))
+                    }
+                    Button("Save sections to my pattern shelf", systemImage: "books.vertical") {
+                        store.report {
+                            try store.saveGuideToShelf(projectID: projectID)
+                            savedToShelf = true
+                        }
+                    }
+                    if savedToShelf {
+                        Text("Saved. Next time, choose this pattern from your shelf to start straight away.")
+                            .font(.faun(16, relativeTo: .footnote)).foregroundStyle(.secondary)
                     }
                     if guide.previousSteps != nil {
                         Button("Restore guide from before last rebuild") {
@@ -60,7 +75,7 @@ struct PatternView: View {
                 if let reference = guide.referenceText, !reference.isEmpty {
                     Section {
                         DisclosureGroup("Materials, sizing & reference") {
-                            Text(reference).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)).textSelection(.enabled)
+                            Text(reference).font(.faun(18, relativeTo: .subheadline)).textSelection(.enabled)
                         }
                     }
                 }
@@ -68,7 +83,7 @@ struct PatternView: View {
                     Text(
                         "Check remaining alternatives, charts and shaping against the PDF. Edit section always opens the original wording."
                     )
-                    .font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).foregroundStyle(.secondary)
+                    .font(.faun(16, relativeTo: .footnote)).foregroundStyle(.secondary)
                 }
                 Section(
                     header: Text("Your step-by-step checklist"),
@@ -87,7 +102,7 @@ struct PatternView: View {
                                 }
                             } label: {
                                 Image(systemName: step.isComplete ? "checkmark.circle.fill" : "circle")
-                                    .font(.custom("Gaegu-Regular", size: 27, relativeTo: .title2)).foregroundStyle(step.isComplete ? PurlTheme.rose : .secondary)
+                                    .font(.faun(27, relativeTo: .title2)).foregroundStyle(step.isComplete ? PurlTheme.rose : .secondary)
                                     .frame(width: 36, height: 44)
                             }.buttonStyle(.borderless)
                                 .accessibilityLabel(
@@ -96,17 +111,17 @@ struct PatternView: View {
                             VStack(alignment: .leading, spacing: 7) {
                                 Text(
                                     "STAGE \(index + 1) · PAGES \((step.sourcePages ?? [step.pageNumber]).map(String.init).joined(separator:", "))"
-                                ).font(.custom("Gaegu-Bold", size: 14, relativeTo: .caption2)).foregroundStyle(.secondary)
-                                Text(guide.wording(step.title)).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline)).strikethrough(step.isComplete)
+                                ).font(.faunBold(14, relativeTo: .caption2)).foregroundStyle(.secondary)
+                                Text(guide.wording(step.title)).font(.faunBold(21, relativeTo: .headline)).strikethrough(step.isComplete)
                                 if let c = store.project(projectID)?.charts?.first(where: { $0.id == step.chartID }) {
-                                    Label(c.name, systemImage: "square.grid.3x3").font(.custom("Gaegu-Bold", size: 15, relativeTo: .caption))
+                                    Label(c.name, systemImage: "square.grid.3x3").font(.faunBold(15, relativeTo: .caption))
                                 }
-                                Text(guide.wording(step.instruction)).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)).foregroundStyle(.secondary).lineLimit(5)
+                                Text(guide.wording(step.instruction)).font(.faun(18, relativeTo: .subheadline)).foregroundStyle(.secondary).lineLimit(5)
                                 HStack {
                                     Button("Read / edit") { editingStep = step }.buttonStyle(.borderless)
                                     Spacer()
                                     Button("Source PDF") { openPDF(page: step.pageNumber) }.buttonStyle(.borderless)
-                                }.font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+                                }.font(.faun(15, relativeTo: .caption))
                                 if index + 1 < guide.steps.count && step.castOn == nil && step.chartID == nil
                                     && guide.steps[index + 1].castOn == nil && guide.steps[index + 1].chartID == nil
                                 {
@@ -129,7 +144,7 @@ struct PatternView: View {
                                                 project.pattern?.reviewed = false
                                             }
                                         }
-                                    }.font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).buttonStyle(.borderless)
+                                    }.font(.faun(15, relativeTo: .caption)).buttonStyle(.borderless)
                                 }
                             }.padding(.vertical, 5)
                         }
@@ -176,20 +191,14 @@ struct PatternView: View {
         .navigationTitle("Pattern & guide").navigationBarTitleDisplayMode(.inline)
         .toolbar { if guide != nil { EditButton() } }
         .confirmationDialog(
-            "Rebuild the guide? Current steps and completion marks will be replaced. A copy of the current steps is kept so you can restore them.",
+            "Rebuild the guide? Your place is kept in sections that match, and changes you made to the steps are replaced. A copy of the current steps is kept so you can restore them.",
             isPresented: $confirmRebuild, titleVisibility: .visible
         ) {
             Button("Rebuild guide") {
                 guard let guide else { return }
-                let draft = PatternPlan.make(pages: guide.pages, charts: store.project(projectID)?.charts ?? [])
                 store.report {
                     try store.changeProject(projectID) {
-                        $0.pattern?.previousSteps = guide.steps
-                        $0.pattern?.steps = draft.steps
-                        $0.pattern?.referenceText = draft.reference
-                        $0.pattern?.warnings = draft.warnings
-                        $0.pattern?.builderVersion = GuideBuilder.version
-                        $0.pattern?.reviewed = false
+                        $0.pattern = guide.rebuilt(charts: $0.charts ?? [])
                     }
                 }
             }
@@ -256,7 +265,7 @@ struct PatternReviewView: View {
                 PatternSizeFields(sizing: $sizing, steps: guide.steps)
                 Section {
                     ForEach(Array(guide.warnings.enumerated()), id: \.offset) { _, warning in
-                        Text(warning).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
+                        Text(warning).font(.faun(18, relativeTo: .subheadline))
                     }
                 } header: {
                     Text("Before you follow the guide")
@@ -277,7 +286,9 @@ struct PatternReviewView: View {
                     Button("Save") {
                         store.report {
                             try store.changeProject(projectID) {
+                                let old = $0.pattern?.sizing
                                 $0.pattern?.sizing = sizing
+                                $0.pattern?.resize(from: old)
                                 $0.pattern?.sizeNote = sizeNote
                                 $0.pattern?.reviewed = reviewed
                             }
@@ -340,7 +351,7 @@ struct PatternSizeFields: View {
     var body: some View {
         Section {
             Text("Check or enter every size in the printed order, including sizes outside brackets.")
-                .font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
+                .font(.faun(18, relativeTo: .subheadline))
             TextField("XS, S, M, L, XL", text: Binding(
                 get: { sizing.order },
                 set: { sizing.order = String($0.prefix(320)); sizing.selection = nil }

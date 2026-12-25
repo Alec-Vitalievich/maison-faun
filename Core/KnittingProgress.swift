@@ -18,11 +18,14 @@ extension GuideStep {
     func validateProgress() throws {
         try castOn?.validate()
         guard (0...999_999).contains(rowsWorked ?? 0), (1...999_999).contains(rowGoal ?? 1),
-            (1...999).contains(chartPasses ?? 1)
+            (1...999).contains(chartPasses ?? 1),
+            rowRepeat.map({ $0.first >= 1 && $0.first <= $0.last && $0.last <= 9_999 }) ?? true
         else { throw PurlError.message("Check the section progress.") }
     }
     func target(in charts: [KnittingChart]) -> Int? {
-        if let chart = charts.first(where: { $0.id == chartID }) { return chart.rows * (chartPasses ?? 1) }
+        if let chart = charts.first(where: { $0.id == chartID }) {
+            return openEnded == true ? nil : chart.rows * (chartPasses ?? 1)
+        }
         return rowGoal
     }
     // One chart may appear in several sections. The picture and legend are
@@ -30,7 +33,7 @@ extension GuideStep {
     func displayChart(in charts: [KnittingChart]) -> KnittingChart? {
         guard var chart = charts.first(where: { $0.id == chartID }) else { return nil }
         let done = rowsWorked ?? 0
-        let goal = chart.rows * (chartPasses ?? 1)
+        let goal = target(in: charts) ?? .max
         let cursor = min(done, goal - 1)
         chart.currentRow = 1 + cursor % chart.rows
         chart.repeatNumber = 1 + cursor / chart.rows
@@ -301,7 +304,7 @@ extension KnittingProject {
         guard let step = pattern?.active else { return nil }
         if sectionAtEnd { return "Section complete · Choose the next section" }
         let chart = step.displayChart(in: charts ?? [])
-        let row = chart?.currentRow ?? guideRow ?? 1
+        let row = chart?.currentRow ?? step.repeatProgress(in: charts ?? [])?.row ?? guideRow ?? 1
         let text = (pattern?.wording(step.instruction) ?? step.instruction).trimmingCharacters(in: .whitespacesAndNewlines)
         if let line = PatternPlan.rowText(text, row: row) { return line }
         if let written = chart?.writtenRow { return written }
@@ -314,9 +317,15 @@ extension KnittingProject {
 
     var liveRow: String? {
         guard showingGuideCounter, let row = guideRow else { return nil }
-        if sectionAtEnd { return "Section complete · Open guide to continue" }
+        let progress = pattern?.active?.repeatProgress(in: charts ?? [])
+        if sectionAtEnd {
+            let done = progress.flatMap { $0.completed > 1 ? "All \($0.completed) repeats done" : nil }
+            return (done ?? "Section complete") + " · Open guide to continue"
+        }
         let line = currentInstruction ?? "Check guide"
-        let message = "Row \(row) · " + line.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+        // A single pass needs no repeat number. Otherwise the row is the one printed in the pattern.
+        let place = progress.flatMap { $0.total == 1 ? nil : "\($0.title), row \($0.row) · " } ?? "Row \(row) · "
+        let message = place + line.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
         return message.count > 160 ? String(message.prefix(159)) + "…" : message
     }
 }

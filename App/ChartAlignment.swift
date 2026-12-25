@@ -22,7 +22,7 @@ struct ChartAlignment: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    TextField("Chart name", text: $item.title, axis: .vertical).font(.custom("Gaegu-Bold", size: 24, relativeTo: .title3)).textFieldStyle(
+                    TextField("Chart name", text: $item.title, axis: .vertical).font(.faunBold(24, relativeTo: .title3)).textFieldStyle(
                         .roundedBorder)
                     Stepper("Page \(item.page) of \(pageCount)", value: $item.page, in: 1...max(1, pageCount))
                         .disabled(busy)
@@ -33,7 +33,7 @@ struct ChartAlignment: View {
                         .frame(height: 350).padding(12).background(.white, in: RoundedRectangle(cornerRadius: 18))
                         Text(
                             "Drag the two dots to the outer grid lines. Leave the numbers and key outside. Check for any cut-off rows."
-                        ).font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote))
+                        ).font(.faun(16, relativeTo: .footnote))
                         Button("Find grid inside selection", systemImage: "viewfinder") { findGrid(image) }.disabled(
                             busy)
                         if busy { ProgressView() }
@@ -63,9 +63,9 @@ struct ChartAlignment: View {
                         }
                         Text(
                             "Move the selected corner one pixel at a time. Check that the rose lines follow the printed cells."
-                        ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+                        ).font(.faun(15, relativeTo: .caption))
                     }
-                    if let fault { Text(fault).foregroundStyle(.red).font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)) }
+                    if let fault { Text(fault).foregroundStyle(.red).font(.faun(16, relativeTo: .footnote)) }
                     Toggle("Colourwork", isOn: $item.colourwork)
                     Picker("Direction", selection: $item.direction) {
                         ForEach(ChartDirection.allCases, id: \.self) { Text($0.rawValue).tag($0) }

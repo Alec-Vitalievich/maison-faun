@@ -92,7 +92,7 @@ struct ProjectIconPicker: View {
                 } label: {
                     VStack(spacing: 5) {
                         ProjectIconView(icon: icon).frame(width: 40, height: 40)
-                        Text(icon.title).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+                        Text(icon.title).font(.faun(15, relativeTo: .caption))
                     }.frame(maxWidth: .infinity).padding(8)
                         // The chosen icon sits on pale pink in both appearances.
                         .environment(\.colorScheme, selection == icon ? .light : colorScheme)
@@ -117,7 +117,7 @@ struct ProjectCover: View {
                     SavedPhoto(filename: file, framing: project.framing)
                 } else {
                     LinearGradient(
-                        colors: [PurlTheme.babyPink, Color(red: 1, green: 0.96, blue: 0.97)], startPoint: .topLeading,
+                        colors: [PurlTheme.babyPink, Color(chartHex: Look.palette.page)], startPoint: .topLeading,
                         endPoint: .bottomTrailing)
                     ProjectIconView(icon: project.icon ?? .sweater).frame(width: 96, height: 96).frame(
                         maxWidth: .infinity, maxHeight: .infinity
@@ -126,7 +126,7 @@ struct ProjectCover: View {
                 Button {
                     customizing = true
                 } label: {
-                    Label("Cover & icon", systemImage: "camera").font(.custom("Gaegu-Bold", size: 15, relativeTo: .caption)).padding(10)
+                    Label("Cover & icon", systemImage: "camera").font(.faunBold(15, relativeTo: .caption)).padding(10)
                         .background(.regularMaterial, in: Capsule())
                 }
                 .padding(12).foregroundStyle(PurlTheme.ink)
@@ -136,7 +136,7 @@ struct ProjectCover: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(project.name).balletHeading(32, relativeTo: .title2)
                     if project.review?.completedAt != nil {
-                        Label("Finished", systemImage: "checkmark.seal").font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                        Label("Finished", systemImage: "checkmark.seal").font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -186,8 +186,8 @@ struct StreakCard: View {
             let totals = KnittingStreak.totals(days: days, now: context.date)
             let today = days.contains(KnittingStreak.dayKey(context.date))
             VStack(alignment: .leading, spacing: 8) {
-                Label("\(totals.current)-day knitting streak", systemImage: "sparkles").font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
-                Text("Best: \(totals.best) days · \(Set(days).count) knitting days").font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(
+                Label("\(totals.current)-day knitting streak", systemImage: "sparkles").font(.faunBold(21, relativeTo: .headline))
+                Text("Best: \(totals.best) days · \(Set(days).count) knitting days").font(.faun(15, relativeTo: .caption)).foregroundStyle(
                     .secondary)
                 Button(today ? "Today is counted ✓" : "I knitted today") {
                     store.report { try store.markKnittedToday() }
@@ -195,7 +195,7 @@ struct StreakCard: View {
                 .disabled(today).buttonStyle(.bordered)
                 Text(
                     "Counter increases, chart progress and starting the timer count today. You can also record a day spent knitting away from your phone."
-                ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                ).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
             }.padding(.vertical, 8)
         }
     }
@@ -221,12 +221,12 @@ struct ProjectReviewView: View {
                         Button {
                             review.rating = value
                         } label: {
-                            Image(systemName: value <= review.rating ? "heart.fill" : "heart").font(.custom("Gaegu-Regular", size: 27, relativeTo: .title2))
+                            Image(systemName: value <= review.rating ? "heart.fill" : "heart").font(.faun(27, relativeTo: .title2))
                                 .foregroundStyle(PurlTheme.ink).frame(minWidth: 42, minHeight: 44)
                         }.buttonStyle(.plain).accessibilityLabel("Rate \(value) out of 5")
                     }
                 }
-                Text("Enjoyment: \(review.rating) / 5").font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                Text("Enjoyment: \(review.rating) / 5").font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                 Picker("Difficulty", selection: $review.difficulty) {
                     Text("1 · Very easy").tag(1)
                     Text("2 · Easy").tag(2)
@@ -241,7 +241,7 @@ struct ProjectReviewView: View {
             Section("Notes for next time") { TextEditor(text: $review.notes).frame(minHeight: 150) }
             Section {
                 Toggle("Project is finished", isOn: $completed)
-                Text("Saving a finished project pauses its timer. You can return here to reopen it.").font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+                Text("Saving a finished project pauses its timer. You can return here to reopen it.").font(.faun(15, relativeTo: .caption))
                     .foregroundStyle(.secondary)
             }
             Button("Save review") {

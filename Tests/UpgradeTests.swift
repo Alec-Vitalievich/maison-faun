@@ -334,22 +334,22 @@ extension UpgradeTests {
         p.pattern = PatternGuide(filename: "k.pdf", displayName: "Sample", pages: [], steps: [step], warnings: [])
         p.counters = [RowCounter(name: "Border", value: 2)]
         p.alignGuide(select: true)
-        XCTAssertEqual(p.liveRow, "Row 2 · B K3")
+        XCTAssertEqual(p.liveRow, "Repeat 1 of 2, row 2 · B K3")
         var data = AppData(projects: [p])
         try data.workRow(projectID: p.id, stepID: step.id, delta: 1)
         let active = data.projects[0].pattern?.active?.displayChart(in: [chart])
         XCTAssertEqual(active?.currentRow, 1)
         XCTAssertEqual(active?.repeatNumber, 2)
-        XCTAssertEqual(data.projects[0].liveRow, "Row 3 · B K1, A K2")
+        XCTAssertEqual(data.projects[0].liveRow, "Repeat 2 of 2, row 1 · B K1, A K2")
         let id = p.counters[0].id
         try data.countFromControl(projectID: p.id, counterID: id, delta: 1)
-        XCTAssertEqual(data.projects[0].liveRow, "Row 4 · B K3")
+        XCTAssertEqual(data.projects[0].liveRow, "Repeat 2 of 2, row 2 · B K3")
         try data.countFromControl(projectID: p.id, counterID: id, delta: 1)
         XCTAssertTrue(data.projects[0].sectionAtEnd)
         XCTAssertEqual(data.projects[0].displayCount, 4)
         XCTAssertThrowsError(try data.countFromControl(projectID: p.id, counterID: id, delta: 1))
         try data.countFromControl(projectID: p.id, counterID: id, delta: -1)
-        XCTAssertEqual(data.projects[0].liveRow, "Row 4 · B K3")
+        XCTAssertEqual(data.projects[0].liveRow, "Repeat 2 of 2, row 2 · B K3")
         XCTAssertEqual(data.rowEvents?.count, 2)
     }
 

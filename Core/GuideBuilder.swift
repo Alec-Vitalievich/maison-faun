@@ -2,12 +2,22 @@ import Foundation
 
 /// Keeps pattern stages together across pages. Headings are labels, never tasks.
 enum GuideBuilder {
-    static let version = 3
+    static let version = 4
     struct Draft {
         var steps: [GuideStep]
         var warnings: [String]
         var reference: String
+        /// Wording left out of the guide that still reads like something to knit.
+        var skipped: [SkippedLine] = []
+        /// Steps read from the notes printed with a chart, rather than from the instructions.
+        var chartNotes: Set<UUID> = []
     }
+    struct SkippedLine: Identifiable, Equatable {
+        var id = UUID()
+        var page: Int
+        var text: String
+    }
+    private enum Reference { case none, info, gauge, chart }
 
     static func build(pages: [PatternPage]) -> Draft {
         var steps: [GuideStep] = []
@@ -26,7 +36,7 @@ enum GuideBuilder {
         for (index, lines) in linesByPage.enumerated() {
             let nonempty = lines.filter { !$0.isEmpty }
             for line in Array(nonempty.prefix(2)) + Array(nonempty.suffix(2))
-            where !instruction(line) && !sectionHeading(line) {
+            where !works(line) && !sectionHeading(line) {
                 margins[line, default: []].insert(index)
             }
         }
@@ -35,8 +45,22 @@ enum GuideBuilder {
         var section = ""
         var buffer: [String] = []
         var sourcePages: [Int] = []
-        var referenceMode = false
+        var referenceMode = Reference.none
+        var caption = ""
+        var fromCaption = false
         var actionable = false
+        var skipped: [SkippedLine] = []
+        var chartNotes: Set<UUID> = []
+        func refer(_ line: String, page: Int) {
+            let wrapped = wraps(line, after: reference.last ?? "")
+            reference.append(line)
+            if wrapped { return }
+            if WorkWording.isFabricWork(line)
+                || instruction(line) && !WorkWording.isGauge(line) && WorkWording.lengthGoal(line) != nil
+            {
+                skipped.append(SkippedLine(page: page, text: line))
+            }
+        }
         func flush() {
             if actionable && !buffer.isEmpty {
                 var text = ""
@@ -46,7 +70,7 @@ enum GuideBuilder {
                     } else if text.isEmpty || text.hasSuffix("\n") {
                         text += line
                     } else {
-                        text += (instruction(line) ? "\n" : " ") + line
+                        text += (startsLine(line, after: text) ? "\n" : " ") + line
                     }
                 }
                 let label = section.isEmpty ? actionTitle(buffer.first ?? "") : section
@@ -57,10 +81,12 @@ enum GuideBuilder {
                     pageNumber: sourcePages.first ?? 1)
                 step.sourcePages = sourcePages
                 steps.append(step)
+                if fromCaption { chartNotes.insert(step.id) }
             } else {
                 if !section.isEmpty { reference.append(section) }
-                reference.append(contentsOf: buffer)
+                for line in buffer { refer(line, page: sourcePages.first ?? 1) }
             }
+            fromCaption = false
             buffer = []
             sourcePages = []
             actionable = false
@@ -77,14 +103,34 @@ enum GuideBuilder {
                 if matches(line, #"(?i)^(?:page\s*)?\d+(?:\s*(?:of|/)\s*\d+)?$"#) || repeated.contains(line) {
                     continue
                 }
-                if referenceHeading(line)
-                    || matches(line, #"(?i)^(?:charts?|diagrams?|chart key|legend|symbols?)\s*:?\s*$"#)
-                    || matches(line, #"(?i)^(?:chart|diagram)\s+[A-Z0-9]{1,3}(?:\s*[-:–—].*)?$"#)
+                let chartCaption = matches(line, #"(?i)^(?:chart|diagram)\s+[A-Z0-9]{1,3}(?:\s*[-:–—].*)?$"#)
+                if referenceHeading(line) || chartCaption
+                    || matches(line, #"(?i)^(?:charts?|diagrams?|chart key|legend|symbols?|key)\s*:?\s*$"#)
                 {
                     flush()
                     section = ""
                     reference.append(line)
-                    referenceMode = true
+                    if chartCaption {
+                        caption = line
+                        referenceMode = .chart
+                        // "Chart A: work 9 times" is a caption and an instruction at once.
+                        if WorkWording.repeats(line) != nil {
+                            section = String(line.prefix { !":–—-".contains($0) }).trimmingCharacters(in: .whitespaces)
+                            buffer = [line]
+                            sourcePages = [page.number]
+                            actionable = true
+                            fromCaption = true
+                            flush()
+                            section = ""
+                        }
+                    } else if matches(line, #"(?i)^(?:gauge|tension)"#) {
+                        referenceMode = .gauge
+                    } else if referenceHeading(line) {
+                        referenceMode = .info
+                    } else if referenceMode != .chart {
+                        caption = ""
+                        referenceMode = .chart
+                    }
                     continue
                 }
                 if sectionHeading(line) || otherHeading(line) {
@@ -92,15 +138,21 @@ enum GuideBuilder {
                     section =
                         matches(line, #"(?i)^(?:instructions|pattern|directions)\s*:?$"#)
                         ? "" : line.trimmingCharacters(in: CharacterSet(charactersIn: ":"))
-                    referenceMode = false
+                    referenceMode = .none
                     continue
                 }
-                if referenceMode {
-                    if matches(line, #"(?i)^(?:cast\s+on\s+\d|co\s+\d|(?:row|round|rnd\.?)\s+1\s*[:(])"#) {
-                        referenceMode = false
-                        section = ""
+                if referenceMode != .none {
+                    if matches(line, #"(?i)^(?:cast\s+on\s+\d|co\s+\d|(?:row|round|rnd\.?)\s+1\s*[:(])"#)
+                        || resumes(line, after: referenceMode)
+                    {
+                        // "Work the chart 9 times" under a caption belongs to that chart.
+                        fromCaption =
+                            referenceMode == .chart && !caption.isEmpty && !WorkWording.isFabricWork(line)
+                            && WorkWording.repeats(line) != nil
+                        section = fromCaption ? caption : ""
+                        referenceMode = .none
                     } else {
-                        reference.append(line)
+                        refer(line, page: page.number)
                         continue
                     }
                 }
@@ -109,11 +161,17 @@ enum GuideBuilder {
                 {
                     flush()
                 }
-                if section.isEmpty && buffer.isEmpty && !instruction(line) {
-                    reference.append(line)
+                if fromCaption && !buffer.isEmpty && works(line) && WorkWording.repeats(line) == nil {
+                    flush()
+                    section = ""
+                }
+                if section.isEmpty && buffer.isEmpty
+                    && (!works(line) || wraps(line, after: reference.last ?? "") && !WorkWording.isFabricWork(line))
+                {
+                    refer(line, page: page.number)
                     continue
                 }
-                actionable = actionable || instruction(line)
+                actionable = actionable || works(line)
                 buffer.append(line)
                 if !sourcePages.contains(page.number) { sourcePages.append(page.number) }
             }
@@ -127,23 +185,53 @@ enum GuideBuilder {
                 "No clear instructions were identified. All remaining text is under Pattern reference; use the PDF to add stages manually."
             )
         }
-        return Draft(steps: steps, warnings: warnings, reference: reference.joined(separator: "\n"))
+        return Draft(steps: steps, warnings: warnings, reference: reference.joined(separator: "\n"), skipped: skipped, chartNotes: chartNotes)
     }
 
     private static func matches(_ text: String, _ regex: String) -> Bool {
         text.range(of: regex, options: .regularExpression) != nil
     }
+    private static func works(_ text: String) -> Bool { instruction(text) || WorkWording.isFabricWork(text) }
+
+    /// A full line of prose that runs on: "First, a high collar is worked. The / work is then continued".
+    private static func wraps(_ line: String, after previous: String) -> Bool {
+        previous.count >= 60 && line.first?.isLowercase == true && !matches(previous, #"[.!?:;]$"#)
+    }
+
+    /// A wrapped line such as "until / work measures 20 cm" stays with the line above.
+    private static func startsLine(_ line: String, after text: String) -> Bool {
+        guard works(line), !wraps(line, after: text.components(separatedBy: "\n").last ?? "") else { return false }
+        if matches(line, #"(?i)^(?:rows?|rounds?|rnds?)\.?\s*\d"#) || matches(line, #"^\d+[.)]\s"#) { return true }
+        return !matches(text, #"(?i)(?:\b(?:until|the|for|and|in|to|of|a|with|on|by|from|or|your|each|every)|[,-])$"#)
+    }
+
+    /// Reference pages often run straight into the next thing to knit, without a heading of its own.
+    private static func resumes(_ line: String, after mode: Reference) -> Bool {
+        switch mode {
+        case .none, .gauge: return false
+        case .info:
+            return matches(line, #"(?i)^(?:work|continue|knit|change|using|with|join|begin)\b"#)
+                && WorkWording.isFabricWork(line) && WorkWording.lengthGoal(line) != nil
+        case .chart:
+            return WorkWording.isFabricWork(line)
+                || matches(line, #"(?i)^(?:work|follow|repeat|rep|begin|start|continue|knit)\b"#)
+                    && WorkWording.repeats(line) != nil
+                || matches(
+                    line,
+                    #"(?i)^(?:bind off|cast off|pick up|change to|switch to|divide|separate|join|next (?:row|round|rnd))\b"#)
+        }
+    }
     private static func referenceHeading(_ text: String) -> Bool {
         matches(
             text,
-            #"(?i)^(?:materials|yarn|needles|notions|gauge|tension|sizes?|sizing|measurements|finished measurements|abbreviations|notes|pattern notes|techniques)\s*:?$"#
+            #"(?i)^(?:about (?:the )?(?:increases|decreases|increasing|decreasing|stitches|techniques|sizing|sizes|pattern|yarn|charts?)\b[^.:]{0,50}|materials|yarn|needles|notions|gauge|tension|sizes?|sizing|measurements|finished measurements|abbreviations|notes|pattern notes|techniques)\s*:?$"#
         )
     }
     private static func sectionHeading(_ text: String) -> Bool {
         text.count < 90
             && matches(
                 text,
-                #"(?i)^(?:(?:left|right|upper|lower)\s+)?(?:neck(?:band|line)?\s+(?:ribbing|rib|edging|shaping)|(?:hem|collar|cuff|waist|sleeve|body)\s+ribbing|(?:round|circular|stranded|colo[u]?rwork|raglan)\s+yoke|(?:short|turning)\s+rows|(?:yoke|body|sleeve)\s+(?:shaping|increases|decreases|separation)|colo[u]?rwork(?:\s+(?:section|pattern))?|lace(?: pattern)?|[a-z]+(?: [a-z]+){0,3} (?:edge|border|motif)(?: pattern)?|(?:front|back)\s+panels?|instructions|pattern|directions|body|back|front|sleeves?|cuffs?|ribbing|hem|yoke|raglan|neck(?:band|line)?|collar|button\s*band|pockets?|crown|brim|heel|toe|gusset|foot|leg|finishing|assembly|blocking|cast[ -]on|bind[ -]off|shoulders?|armholes?|(?:neck|shoulder|armhole|waist|crown) shaping)\s*(?:\([^\n]*\))?\s*:?$"#
+                #"(?i)^(?:(?:left|right|upper|lower)\s+)?(?:neck(?:band|line)?\s+(?:ribbing|rib|edging|shaping)|(?:hem|collar|cuff|waist|sleeve|body)\s+ribbing|(?:round|circular|stranded|colo[u]?rwork|raglan)\s+yoke|(?:short|turning)\s+rows|(?:yoke|body|sleeve)\s+(?:shaping|increases|decreases|separation)|colo[u]?rwork(?:\s+(?:section|pattern))?|lace(?: pattern)?|[a-z]+(?: [a-z]+){0,3} (?:edge|border|motif)(?: pattern)?|(?:front|back)\s+panels?|instructions|pattern|directions|body|back|front|sleeves?|cuffs?|ribbing|hem|poncho|shawl|scarf|cowl|hat|mittens?|socks?|blanket|sweater|cardigan|vest|hood|thumbs?|edging|fringes?|tassels?|yoke|raglan|neck(?:band|line)?|collar|button\s*band|pockets?|crown|brim|heel|toe|gusset|foot|leg|finishing|assembly|blocking|cast[ -]on|bind[ -]off|shoulders?|armholes?|(?:neck|shoulder|armhole|waist|crown) shaping)\s*(?:\([^\n]*\))?\s*:?$"#
             )
     }
     private static func otherHeading(_ text: String) -> Bool {

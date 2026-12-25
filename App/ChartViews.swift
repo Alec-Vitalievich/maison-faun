@@ -11,7 +11,7 @@ struct ChartListView: View {
             Section {
                 Text(
                     "For linked sections, use Knit from guide. Chart studio tracks practice separately. Keep your place in a lace or colourwork repeat. Add a chart image for row highlighting, or map its symbols for a stitch-by-stitch guide."
-                ).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
+                ).font(.faun(18, relativeTo: .subheadline))
             }
             Section("Your charts") {
                 ForEach(store.project(projectID)?.charts ?? []) { chart in
@@ -19,10 +19,10 @@ struct ChartListView: View {
                         ChartReader(projectID: projectID, chartID: chart.id)
                     } label: {
                         VStack(alignment: .leading, spacing: 5) {
-                            Text(chart.name).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
+                            Text(chart.name).font(.faunBold(21, relativeTo: .headline))
                             Text(
                                 "\(chart.columns) columns × \(chart.rows) rows · row \(chart.currentRow) · repeat \(chart.repeatNumber)"
-                            ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                            ).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                         }
                     }.swipeActions {
                         Button("Delete", role: .destructive) {
@@ -68,7 +68,7 @@ private struct NewChartView: View {
                 }
                 Text(
                     "Row 1 is at the bottom. After creating the chart, add a photo or a PDF page and align the grid to the chart cells. Blank cells are unknown until you map them."
-                ).font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).foregroundStyle(.secondary)
+                ).font(.faun(16, relativeTo: .footnote)).foregroundStyle(.secondary)
             }.navigationTitle("New chart").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
@@ -98,20 +98,32 @@ struct ChartReader: View {
     @State private var scanningChart = false
     @State private var showImage = true
     @State private var zoom = 28.0
+    @State private var settingRepeats = false
+    @State private var repeats = ""
     private var chart: KnittingChart? { store.project(projectID)?.charts?.first { $0.id == chartID } }
+    private var planned: Int? { chart.flatMap { store.project(projectID)?.plannedRepeats(for: $0) } }
+    private func repeatText(_ chart: KnittingChart) -> String {
+        guard let planned, chart.repeats, chart.repeatNumber <= planned else { return "Repeat \(chart.repeatNumber)" }
+        return "Repeat \(chart.repeatNumber) of \(planned)"
+    }
     var body: some View {
         Group {
             if let chart {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 16) {
                         HStack {
-                            Text("Row \(chart.currentRow) of \(chart.rows)").font(.custom("Gaegu-Bold", size: 27, relativeTo: .title2))
+                            Text("Row \(chart.currentRow) of \(chart.rows)").font(.faunBold(27, relativeTo: .title2))
                             Spacer()
-                            Text("Repeat \(chart.repeatNumber)").font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
+                            Button {
+                                self.repeats = planned.map(String.init) ?? ""
+                                settingRepeats = true
+                            } label: {
+                                Label(repeatText(chart), systemImage: "pencil").font(.faunBold(21, relativeTo: .headline))
+                            }
                         }
                         Text(
                             "\(chart.rightSide ? "Right side" : "Wrong side") · \(chart.rightToLeft ? "read right to left ←" : "read left to right →")"
-                        ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                        ).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                         if chart.imageFilename != nil { Toggle("Show chart image", isOn: $showImage) }
                         if chart.imageFilename != nil && showImage && chart.detectionReviewed == false {
                             ChartWindow(chart: chart, height: 380).id(chart.id)
@@ -126,34 +138,46 @@ struct ChartReader: View {
                                     }
                                 }
                             }.frame(height: 380).background(.white, in: RoundedRectangle(cornerRadius: 12))
+                                .pinchToZoom($zoom, in: 16...80)
                             HStack {
                                 Image(systemName: "minus.magnifyingglass")
-                                Slider(value: $zoom, in: 16...60)
+                                Slider(value: $zoom, in: 16...80)
                                 Image(systemName: "plus.magnifyingglass")
                             }
                         }
                         PurlCard {
                             VStack(alignment: .leading, spacing: 10) {
                                 if chart.finished {
-                                    Text("Chart complete").font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
+                                    Label(
+                                        chart.repeatNumber > 1 ? "Stop here: all \(chart.repeatNumber) repeats done" : "Stop here: chart complete",
+                                        systemImage: "checkmark.seal.fill"
+                                    ).font(.faunBold(21, relativeTo: .headline))
+                                    Button("Work one more repeat", systemImage: "repeat") {
+                                        mutate {
+                                            $0.finished = false
+                                            $0.repeats = true
+                                            $0.repeatGoal = min(999, $0.repeatNumber + 1)
+                                            $0.advanceRow(repeatGoal: $0.repeatGoal)
+                                        }
+                                    }
                                 } else {
                                     Text(
                                         "Symbol \(chart.activeColumns.isEmpty ? 0 : chart.currentStitch+1) of \(chart.activeColumns.count)"
-                                    ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                                    ).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                                     Text(
                                         chart.activeColumns.isEmpty
                                             ? "This row contains only no-stitch cells. Use Next row."
                                             : (chart.currentInstruction
                                                 ?? "Map this cell and its side-specific instruction in Edit grid & legend.")
-                                    ).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
+                                    ).font(.faunBold(21, relativeTo: .headline))
                                 }
                                 Button("Next symbol", systemImage: "arrow.right") {
-                                    mutate(knitting: true) { _ = $0.advanceStitch() }
+                                    mutate(knitting: true) { [planned] in _ = $0.advanceStitch(repeatGoal: planned) }
                                 }.buttonStyle(PurlPrimaryButtonStyle()).disabled(
                                     chart.currentInstruction == nil || chart.finished)
                                 Text(
                                     "A chart symbol may use more than one stitch. The guide follows your legend; no-stitch cells are skipped."
-                                ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                                ).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                             }
                         }
                         HStack {
@@ -165,12 +189,12 @@ struct ChartReader: View {
                                 }
                             }.buttonStyle(.bordered)
                             Spacer()
-                            Button("Next row", systemImage: "arrow.up") { mutate(knitting: true) { $0.advanceRow() } }
+                            Button("Next row", systemImage: "arrow.up") { mutate(knitting: true) { [planned] in $0.advanceRow(repeatGoal: planned) } }
                                 .buttonStyle(PurlPrimaryButtonStyle()).disabled(chart.finished)
                         }
                         Text(
-                            "Next row works without a transcribed grid. Repeating charts wrap back to row 1 after the last row."
-                        ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                            "Next row works without a transcribed grid. The chart starts again after its last row until the repeats are done. Tap the repeat number to change how many."
+                        ).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                         Button("Edit grid & legend", systemImage: "square.grid.3x3") { editing = true }
                         Button("Import & crop chart", systemImage: "crop") { importingChart = true }.buttonStyle(
                             PurlPrimaryButtonStyle())
@@ -189,10 +213,10 @@ struct ChartReader: View {
                                 }
                                 Text(
                                     "Use Scan chart to detect grid lines and group matching symbols or colours. Label each group against your pattern’s legend, then review the draft."
-                                ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                                ).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                                 Text(
                                     "Replacing an image keeps your existing grid. Check it matches, or erase the grid in the editor before mapping a different chart."
-                                ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                                ).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                             }.padding(.vertical, 8)
                         }
                     }.padding(18)
@@ -200,7 +224,15 @@ struct ChartReader: View {
             } else {
                 ContentUnavailableView("Chart not found", systemImage: "square.grid.3x3")
             }
-        }.navigationTitle(chart?.name ?? "Chart").navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle(Look.title(chart?.name ?? "Chart")).navigationBarTitleDisplayMode(.inline)
+            .alert("How many repeats?", isPresented: $settingRepeats) {
+                TextField("Repeats", text: $repeats).keyboardType(.numberPad)
+                Button("Save") { setRepeats(Int(repeats) ?? 1) }.disabled(!(1...999).contains(Int(repeats) ?? 0))
+                Button("Keep repeating") { setRepeats(0) }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Enter how many times your pattern works this chart. Choose Keep repeating for no limit.")
+            }
             .sheet(isPresented: $editing) { if let chart { ChartEditor(projectID: projectID, chart: chart) } }
             .sheet(isPresented: $pdfPicking) {
                 if let guide = store.project(projectID)?.pattern {
@@ -221,6 +253,13 @@ struct ChartReader: View {
     }
     private func mutate(knitting: Bool = false, _ change: (inout KnittingChart) -> Void) {
         store.report { try store.changeChart(projectID: projectID, chartID: chartID, knitting: knitting, change) }
+    }
+    private func setRepeats(_ count: Int) {
+        mutate {
+            $0.repeats = true
+            $0.repeatGoal = count
+            if count == 0 || count > $0.repeatNumber { $0.finished = false }
+        }
     }
     private func replaceImage(_ bytes: Data) throws {
         let old = chart?.imageFilename
@@ -347,6 +386,7 @@ private struct ChartEditor: View {
     @State private var selected = "knit"
     @State private var editingSymbol: ChartSymbol?
     @State private var fillAll = false
+    @State private var cell = 30.0
     init(projectID: UUID, chart: KnittingChart) {
         self.projectID = projectID
         _draft = State(initialValue: chart)
@@ -357,7 +397,7 @@ private struct ChartEditor: View {
                 Section("Map the chart") {
                     Text(
                         "Choose a symbol, then tap its cells. Presets are examples: edit their instructions to match your pattern's own legend, including wrong-side instructions."
-                    ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                    ).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                     ScrollView(.horizontal) {
                         HStack {
                             ForEach(draft.legend) { symbol in
@@ -375,10 +415,10 @@ private struct ChartEditor: View {
                         }.padding(4)
                     }
                     ScrollView([.horizontal, .vertical]) {
-                        ChartCanvas(chart: draft, cellSize: 30, showImage: true, editing: true) { row, column in
+                        ChartCanvas(chart: draft, cellSize: cell, showImage: true, editing: true) { row, column in
                             draft.cells[(row - 1) * draft.columns + column] = selected
                         }
-                    }.frame(height: 300)
+                    }.frame(height: 300).pinchToZoom($cell, in: 16...80)
                     Stepper("Editing row: \(draft.currentRow)", value: $draft.currentRow, in: 1...draft.rows)
                     Button("Fill this row with selected symbol") {
                         for c in 0..<draft.columns {
@@ -401,7 +441,7 @@ private struct ChartEditor: View {
                                         symbol.wrongSideInstruction.isEmpty
                                             ? "Set a wrong-side instruction if needed"
                                             : "WS: \(symbol.wrongSideInstruction)"
-                                    ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                                    ).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                                 }
                             }
                         }.buttonStyle(.plain)
@@ -418,16 +458,26 @@ private struct ChartEditor: View {
                     Toggle("First row is a right-side row", isOn: $draft.rowOneIsRightSide).disabled(
                         draft.direction == .round)
                     Toggle("Repeat after the last row", isOn: $draft.repeats)
+                    if draft.repeats {
+                        Toggle(
+                            "Stop after a number of repeats",
+                            isOn: Binding(
+                                get: { (draft.repeatGoal ?? store.project(projectID)?.plannedRepeats(for: draft) ?? 0) > 0 },
+                                set: { draft.repeatGoal = $0 ? max(1, draft.repeatNumber) : 0 }))
+                        if let goal = draft.repeatGoal ?? store.project(projectID)?.plannedRepeats(for: draft), goal > 0 {
+                            Stepper("Repeats: \(goal)", value: Binding(get: { goal }, set: { draft.repeatGoal = $0 }), in: 1...999)
+                        }
+                    }
                     Toggle(
                         "Include chart rows in weekly totals",
                         isOn: Binding(
                             get: { draft.countsTowardStatistics ?? false }, set: { draft.countsTowardStatistics = $0 }))
-                    Text("Keep this off if you also count these rows with a project counter.").font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+                    Text("Keep this off if you also count these rows with a project counter.").font(.faun(15, relativeTo: .caption))
                         .foregroundStyle(.secondary)
                     Stepper("Repeat number: \(draft.repeatNumber)", value: $draft.repeatNumber, in: 1...9999)
                     Text(
                         "Saving grid changes starts at the first symbol of the chosen row. No-stitch cells are skipped. An unmapped cell or missing side-specific instruction stops symbol-by-symbol advancement."
-                    ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                    ).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                 }
                 if let file = draft.imageFilename {
                     Section("Align the grid to your photo") {
@@ -438,7 +488,7 @@ private struct ChartEditor: View {
                         cropSlider("Height", value: $draft.crop.height, range: 0.05...max(0.05, 1 - draft.crop.top))
                         Text(
                             "Shrink Width and Height first, then move Left and Top. Align the pink border with the outer edges of the stitch cells, excluding row numbers and the legend. Use a straight, undistorted image."
-                        ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                        ).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                     }
                 }
             }.navigationTitle("Edit chart").navigationBarTitleDisplayMode(.inline)
@@ -478,7 +528,7 @@ private struct ChartEditor: View {
     }
     private func cropSlider(_ label: String, value: Binding<Double>, range: ClosedRange<Double>) -> some View {
         VStack(alignment: .leading) {
-            Text("\(label): \(Int(value.wrappedValue*100))%").font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+            Text("\(label): \(Int(value.wrappedValue*100))%").font(.faun(15, relativeTo: .caption))
             Slider(value: value, in: range.lowerBound == range.upperBound ? 0...0.0001 : range).disabled(
                 range.lowerBound == range.upperBound)
         }
@@ -528,8 +578,8 @@ struct ChartSymbolEditor: View {
                 Toggle("No stitch: skip this cell", isOn: $symbol.noStitch)
                 Text(
                     "Enter exactly what this symbol means in your pattern. Cable symbols and decreases can involve several stitches."
-                ).font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).foregroundStyle(.secondary)
-            }.navigationTitle("Chart legend").navigationBarTitleDisplayMode(.inline)
+                ).font(.faun(16, relativeTo: .footnote)).foregroundStyle(.secondary)
+            }.navigationTitle(Look.title("Chart legend")).navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
@@ -574,7 +624,7 @@ private struct ChartPDFPicker: View {
                         try use(bytes)
                     }
                 }.buttonStyle(PurlPrimaryButtonStyle()).disabled(preview == nil)
-                Text("Next, open Edit grid & legend and crop to the chart cells.").font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(
+                Text("Next, open Edit grid & legend and crop to the chart cells.").font(.faun(15, relativeTo: .caption)).foregroundStyle(
                     .secondary)
             }.navigationTitle("Chart from PDF").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }

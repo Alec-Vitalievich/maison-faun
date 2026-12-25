@@ -98,7 +98,7 @@ struct CoverEditor: View {
                 }).accessibilityLabel("Cover zoom")
                 Image(systemName: "plus.magnifyingglass")
             }
-            Text("Zoom in and drag to frame your project card.").font(.custom("Gaegu-Regular", size: 17))
+            Text("Zoom in and drag to frame your project card.").font(.faun(17))
             Button("Reset crop") { crop = CoverFraming(); save(crop) }.buttonStyle(.borderless)
         }
     }
