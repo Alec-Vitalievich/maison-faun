@@ -11,6 +11,10 @@ struct PurlBloomApp: App {
 
     init() {
         Look.use(AppStore.shared.data.preferences?.appearance)
+        // These files hold patterns and photos too, so there are fewer of them.
+        AutoBackup.shared.use(.init(title: "Maison Faun backup", every: 12 * 3600, keep: 3) {
+            try AppStore.shared.backupMaker(automatic: true)
+        })
     }
 
     private var colourScheme: ColorScheme? {
@@ -56,6 +60,7 @@ struct PurlBloomApp: App {
                 if phase == .active { Task { await LiveActivityController.shared.refresh() } }
             }
             .modifier(AppNotices())
+            .modifier(AutoBackups(worthKeeping: store.worthBackingUp))
             .environmentObject(store)
         }
     }

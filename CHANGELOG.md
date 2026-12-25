@@ -1,4 +1,8 @@
-# Maison Faun 2.7.1
+# Maison Faun 2.8.0
+
+Backups that look after themselves. In Projects, open the ••• menu, choose Automatic backups and pick a folder once, such as one in iCloud Drive. Your projects, patterns, photos and stash are saved there when you leave the app, up to twice a day, and the last three copies are kept. The app tells you if it can’t reach the folder.
+
+## Maison Faun 2.7.1
 
 This update fixes problems found while testing the app more deeply.
 

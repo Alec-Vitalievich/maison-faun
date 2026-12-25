@@ -16,6 +16,8 @@ final class AppStore: ObservableObject {
     private var loadFailed = false
     private var saveEncoder = SaveEncoder()
     private static let largestBackup = 300_000_000
+    /// iOS gives an app little time and memory once it’s closed.
+    private static let largestAutomaticBackup = 120_000_000
 
     static var directory: URL {
         FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -255,7 +257,13 @@ final class AppStore: ObservableObject {
         }
     }
 
-    func makeBackup() throws -> Data {
+    /// There is something to lose, and it could be read.
+    var worthBackingUp: Bool { !loadFailed && !data.projects.isEmpty }
+
+    func makeBackup() throws -> Data { try backupMaker()() }
+
+    /// Takes a snapshot straight away. The returned work reads the PDFs and photos, so it can run in the background.
+    func backupMaker(automatic: Bool = false) throws -> @Sendable () throws -> Data {
         guard !loadFailed else {
             throw PurlError.message("Saved data could not be read. Do not overwrite your previous backup.")
         }
@@ -263,23 +271,34 @@ final class AppStore: ObservableObject {
         let now = Date()
         for i in snapshot.projects.indices { snapshot.projects[i].clock.pause(at: now) }
         snapshot.reconcileTimers(previous: data, at: now)
-        var pdfs: [String: Data] = [:]
-        var media: [String: Data] = [:]
-        for name in snapshot.allPatternFiles {
-            pdfs[name] = try Data(contentsOf: Self.patternsDirectory.appendingPathComponent(name))
+        let kept = snapshot, patterns = Self.patternsDirectory, photos = Self.mediaDirectory
+        let largest = Self.largestBackup, largestAutomatic = Self.largestAutomaticBackup
+        return {
+            let pdfFiles = Set(kept.allPatternFiles), mediaFiles = Set(kept.allMediaFiles)
+            if automatic {
+                let files = pdfFiles.map { patterns.appendingPathComponent($0) }
+                    + mediaFiles.map { photos.appendingPathComponent($0) }
+                let size = files.reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) }
+                guard size < largestAutomatic else {
+                    throw PurlError.message(
+                        "Your patterns and photos are now too large to back up automatically. Use Export backup in Projects instead."
+                    )
+                }
+            }
+            var pdfs: [String: Data] = [:]
+            var media: [String: Data] = [:]
+            for name in pdfFiles { pdfs[name] = try Data(contentsOf: patterns.appendingPathComponent(name)) }
+            for name in mediaFiles { media[name] = try Data(contentsOf: photos.appendingPathComponent(name)) }
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+            let bytes = try encoder.encode(PurlBackup(data: kept, pdfs: pdfs, media: media))
+            guard bytes.count < largest else {
+                throw PurlError.message(
+                    "This backup would be too large to restore. Remove some patterns or photos you no longer need, then export again."
+                )
+            }
+            return bytes
         }
-        for name in Set(snapshot.allMediaFiles) {
-            media[name] = try Data(contentsOf: Self.mediaDirectory.appendingPathComponent(name))
-        }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        let bytes = try encoder.encode(PurlBackup(data: snapshot, pdfs: pdfs, media: media))
-        guard bytes.count < Self.largestBackup else {
-            throw PurlError.message(
-                "This backup would be too large to restore. Remove some patterns or photos you no longer need, then export again."
-            )
-        }
-        return bytes
     }
 
     func restore(_ bytes: Data) throws {

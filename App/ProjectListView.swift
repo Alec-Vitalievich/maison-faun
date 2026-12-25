@@ -20,6 +20,7 @@ struct ProjectListView: View {
     @State private var backup = BackupDocument(bytes: Data())
     @State private var pendingBackup: Data?
     @State private var confirmRestore = false
+    @State private var automatic = false
     @State private var deleting: KnittingProject?
 
     @State private var search = ""
@@ -120,6 +121,7 @@ struct ProjectListView: View {
                             }
                         }
                         Button("Restore backup", systemImage: "square.and.arrow.down") { importing = true }
+                        Button("Automatic backups", systemImage: "folder.badge.plus") { automatic = true }
                     } label: {
                         Image(systemName: "ellipsis.circle")
                     }
@@ -130,6 +132,7 @@ struct ProjectListView: View {
                 }
             }
             .sheet(isPresented: $addingProject) { NewProjectView() }
+            .sheet(isPresented: $automatic) { AutomaticBackupsView() }
             .fileExporter(
                 isPresented: $exporting, document: backup, contentType: .json, defaultFilename: "Maison-Faun-backup"
             ) { result in
@@ -168,6 +171,28 @@ struct ProjectListView: View {
                     deleting = nil
                 }
             }
+    }
+}
+
+@MainActor
+struct AutomaticBackupsView: View {
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    AutoBackupRows(small: .faun(17, relativeTo: .footnote))
+                } footer: {
+                    Text(
+                        "Pick a folder once, such as one in iCloud Drive. When you leave the app, your projects, patterns, photos and stash are saved there, up to twice a day. The last 3 copies are kept. Anyone who can open that folder can read them."
+                    ).font(.faun(17, relativeTo: .footnote))
+                }
+            }
+            .scrollContentBackground(.hidden).background(PurlTheme.background)
+            .navigationTitle("Automatic backups").navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+        }
     }
 }
 
