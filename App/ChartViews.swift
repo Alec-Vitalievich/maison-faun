@@ -33,15 +33,17 @@ struct ChartListView: View {
             }
         }.navigationTitle("Chart studio").navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $adding) { NewChartView(projectID: projectID) }
-            .confirmationDialog(
-                "Delete \(deleting?.name ?? "chart")? Your place in it is deleted too.",
-                isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
-                titleVisibility: .visible
+            .alert(
+                "Delete \(deleting?.name ?? "chart")?",
+                isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })
             ) {
                 Button("Delete chart", role: .destructive) {
                     if let chart = deleting { delete(chart) }
                     deleting = nil
                 }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Your place in it is deleted too.")
             }
     }
     private func delete(_ chart: KnittingChart) {

@@ -225,6 +225,7 @@ private struct StashDensity: ViewModifier {
 private struct AmountField: View {
     let label: String
     @Binding var value: Double
+    var ended: () -> Void = {}
     @State private var text = ""
     @FocusState private var focused: Bool
     private var shown: String { YarnWeighing.number(value, places: 3, grouping: false) }
@@ -237,7 +238,11 @@ private struct AmountField: View {
                 value = text.trimmingCharacters(in: .whitespaces).isEmpty ? 0 : YarnWeighing.amount(from: text) ?? -1
             }
             .onChange(of: value) { if !focused && value >= 0 { text = shown } }
-            .onChange(of: focused) { if !focused && value >= 0 { text = shown } }
+            .onChange(of: focused) {
+                guard !focused else { return }
+                if value >= 0 { text = shown }
+                ended()
+            }
     }
 }
 
@@ -249,7 +254,8 @@ private struct YarnEditor: View {
     @State private var newPhotos: [String] = []
     @State private var lookup = false
     @State private var byWeight = false
-    @State private var keptGrams: Double?
+    /// The yarn when you started to retype its grams per skein, and what that field says now.
+    @State private var beforeRetyping: (yarn: YarnEntry, gramsPerSkein: Double)?
     private let oldPhoto: String?
     init(original: YarnEntry) {
         _draft = State(initialValue: original)
@@ -299,7 +305,7 @@ private struct YarnEditor: View {
                     Picker("Enter remaining quantity", selection: $byWeight) {
                         Text("Skeins").tag(false)
                         Text("Grams").tag(true)
-                    }.pickerStyle(.segmented).onChange(of: byWeight) { keptGrams = nil }
+                    }.pickerStyle(.segmented).onChange(of: byWeight) { beforeRetyping = nil }
                     if byWeight {
                         if draft.gramsPerSkein > 0 {
                             LabeledContent("Grams remaining") {
@@ -320,11 +326,19 @@ private struct YarnEditor: View {
                             value: Binding(
                                 get: { draft.gramsPerSkein },
                                 set: { grams in
-                                    // The grams left stay the same, even while this is cleared to type it again.
-                                    if draft.gramsPerSkein > 0 { keptGrams = draft.gramsRemaining }
+                                    // Each digit deleted or typed is a different number, so work from the yarn as it was.
+                                    let before = beforeRetyping?.gramsPerSkein == draft.gramsPerSkein
+                                        ? beforeRetyping : nil
+                                    var kept = before ?? (yarn: draft, gramsPerSkein: draft.gramsPerSkein)
                                     draft.gramsPerSkein = grams
-                                    if byWeight, grams > 0, let keptGrams { draft.stockGrams = keptGrams }
-                                }))
+                                    if byWeight {
+                                        draft.skeins = kept.yarn.skeins
+                                        if kept.yarn.gramsPerSkein > 0 { draft.stockGrams = kept.yarn.gramsRemaining }
+                                    }
+                                    kept.gramsPerSkein = grams
+                                    beforeRetyping = kept
+                                }),
+                            ended: { if draft.gramsPerSkein > 0 { beforeRetyping = nil } })
                     }
                     LabeledContent("Metres per skein") {
                         AmountField(label: "Metres", value: $draft.metresPerSkein)
