@@ -186,7 +186,7 @@ struct AppData: Codable, Equatable {
 
     func validate() throws {
         guard [1, 2, 3].contains(schemaVersion) else {
-            throw PurlError.message("This backup uses a different version of PurlBloom.")
+            throw PurlError.message("This was saved by a different version of Maison Faun. Update the app, then try again.")
         }
         guard Set(projects.map(\.id)).count == projects.count else {
             throw PurlError.message("Duplicate project IDs in backup.")

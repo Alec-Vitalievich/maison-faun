@@ -127,6 +127,7 @@ struct CastOnCard: View {
                 }
                 if let target = self.target {
                     ProgressView(value: Double(min(value.count, target)), total: Double(target)).tint(PurlTheme.thread)
+                        .accessibilityLabel("Cast-on progress")
                     Text(
                         value.count == target
                             ? "Target reached"

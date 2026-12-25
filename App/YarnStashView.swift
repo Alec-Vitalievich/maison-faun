@@ -118,7 +118,9 @@ struct YarnStashView: View {
         let all = store.data.yarns ?? []
         let brands = Set(all.map { $0.brand.trimmingCharacters(in: .whitespaces).lowercased() }.filter { !$0.isEmpty })
         let skeins = all.reduce(0) { $0 + $1.skeins }
-        return String(format: "%.1f skeins", skeins) + " · " + counted(brands.count, "brand")
+        let one = (skeins * 10).rounded() == 10
+        return YarnWeighing.number(skeins, places: 1) + (one ? " skein · " : " skeins · ")
+             + counted(brands.count, "brand")
     }
 
     @ViewBuilder
@@ -179,7 +181,7 @@ struct YarnStashView: View {
                     .caption
                 ).foregroundStyle(.secondary)
                 Text(
-                    "\(yarn.skeinsText()) · \(yarn.gramsRemaining, specifier: "%.1f") g remaining"
+                    "\(yarn.skeinsText()) · \(YarnWeighing.number(yarn.gramsRemaining, places: 1)) g remaining"
                 ).font(.faun(15, relativeTo: .caption))
                 if !yarn.location.isEmpty {
                     Text(yarn.location).font(.faun(15, relativeTo: .caption))
@@ -218,6 +220,32 @@ private struct StashDensity: ViewModifier {
     }
 }
 
+/// A number you can clear and type again. Each change counts straight away, and only the whole number typed is kept.
+@MainActor
+private struct AmountField: View {
+    let label: String
+    @Binding var value: Double
+    var ended: () -> Void = {}
+    @State private var text = ""
+    @FocusState private var focused: Bool
+    private var shown: String { YarnWeighing.number(value, places: 3, grouping: false) }
+    var body: some View {
+        TextField(label, text: $text).keyboardType(.decimalPad).multilineTextAlignment(.trailing).focused($focused)
+            .onAppear { if !focused { text = shown } }
+            .onChange(of: text) {
+                guard focused else { return }
+                // Anything that isn’t an amount is out of range, so the yarn can’t be saved until it’s put right.
+                value = text.trimmingCharacters(in: .whitespaces).isEmpty ? 0 : YarnWeighing.amount(from: text) ?? -1
+            }
+            .onChange(of: value) { if !focused && value >= 0 { text = shown } }
+            .onChange(of: focused) {
+                guard !focused else { return }
+                if value >= 0 { text = shown }
+                ended()
+            }
+    }
+}
+
 @MainActor
 private struct YarnEditor: View {
     @EnvironmentObject private var store: AppStore
@@ -226,10 +254,17 @@ private struct YarnEditor: View {
     @State private var newPhotos: [String] = []
     @State private var lookup = false
     @State private var byWeight = false
+    /// The yarn when you started to retype its grams per skein, and what that field says now.
+    @State private var beforeRetyping: (yarn: YarnEntry, gramsPerSkein: Double)?
     private let oldPhoto: String?
     init(original: YarnEntry) {
         _draft = State(initialValue: original)
         oldPhoto = original.photoFilename
+    }
+    private var left: String {
+        let skeins = max(0, draft.skeins)
+        return YarnWeighing.number(skeins * max(0, draft.gramsPerSkein), places: 1) + " g · "
+            + YarnWeighing.number(skeins * max(0, draft.metresPerSkein), places: 0) + " m remaining"
     }
     private var valid: Bool {
         (!byWeight || draft.gramsPerSkein > 0) && !draft.name.trimmingCharacters(in: .whitespaces).isEmpty
@@ -270,44 +305,46 @@ private struct YarnEditor: View {
                     Picker("Enter remaining quantity", selection: $byWeight) {
                         Text("Skeins").tag(false)
                         Text("Grams").tag(true)
-                    }.pickerStyle(.segmented)
+                    }.pickerStyle(.segmented).onChange(of: byWeight) { beforeRetyping = nil }
                     if byWeight {
                         if draft.gramsPerSkein > 0 {
                             LabeledContent("Grams remaining") {
-                                TextField("Grams left", value: $draft.stockGrams, format: .number).keyboardType(
-                                    .decimalPad
-                                ).multilineTextAlignment(.trailing)
+                                AmountField(label: "Grams left", value: $draft.stockGrams)
                             }
-                            Text("\(draft.skeins,specifier: "%.3f") skeins left").font(.caption)
+                            Text("\(YarnWeighing.number(max(0, draft.skeins), places: 3)) skeins left").font(.caption)
                         } else {
                             Text("Enter grams per skein first.")
                         }
                     } else {
                         LabeledContent("Skeins remaining") {
-                            TextField("Skeins", value: $draft.skeins, format: .number).keyboardType(.decimalPad)
-                                .multilineTextAlignment(.trailing)
+                            AmountField(label: "Skeins", value: $draft.skeins)
                         }
                     }
                     LabeledContent("Grams per skein") {
-                        TextField(
-                            "Grams",
+                        AmountField(
+                            label: "Grams",
                             value: Binding(
                                 get: { draft.gramsPerSkein },
                                 set: { grams in
-                                    let left = draft.gramsRemaining
-                                    let known = draft.gramsPerSkein > 0
+                                    // Each digit deleted or typed is a different number, so work from the yarn as it was.
+                                    let before = beforeRetyping?.gramsPerSkein == draft.gramsPerSkein
+                                        ? beforeRetyping : nil
+                                    var kept = before ?? (yarn: draft, gramsPerSkein: draft.gramsPerSkein)
                                     draft.gramsPerSkein = grams
-                                    if byWeight && known && grams > 0 { draft.stockGrams = left }
-                                }), format: .number
-                        ).keyboardType(.decimalPad)
-                            .multilineTextAlignment(.trailing)
+                                    if byWeight {
+                                        draft.skeins = kept.yarn.skeins
+                                        if kept.yarn.gramsPerSkein > 0 { draft.stockGrams = kept.yarn.gramsRemaining }
+                                    }
+                                    kept.gramsPerSkein = grams
+                                    beforeRetyping = kept
+                                }),
+                            ended: { if draft.gramsPerSkein > 0 { beforeRetyping = nil } })
                     }
                     LabeledContent("Metres per skein") {
-                        TextField("Metres", value: $draft.metresPerSkein, format: .number).keyboardType(.decimalPad)
-                            .multilineTextAlignment(.trailing)
+                        AmountField(label: "Metres", value: $draft.metresPerSkein)
                     }
                     Text(
-                        "\(draft.gramsRemaining, specifier: "%.1f") g · \(draft.skeins * draft.metresPerSkein, specifier: "%.0f") m remaining"
+                        left
                     ).font(.faun(15, relativeTo: .caption))
                     ChoiceField("Storage location", text: $draft.location, options: store.data.yarnOptions(\.location))
                     Picker("Using for", selection: $draft.projectID) {
@@ -477,7 +514,7 @@ private struct RavelrySearch: View {
                         VStack(alignment: .leading) {
                             Text(yarn.brand + " · " + yarn.name).bold()
                             Text(yarn.weight + " · " + yarn.fibre)
-                            Text("\(yarn.gramsPerSkein,specifier:"%g") g · \(yarn.metresPerSkein,specifier:"%g") m")
+                            Text("\(YarnWeighing.number(yarn.gramsPerSkein)) g · \(YarnWeighing.number(yarn.metresPerSkein)) m")
                         }
                     }
                 }

@@ -63,10 +63,8 @@ struct PatternView: View {
                         Button("Restore guide from before last rebuild") {
                             store.report {
                                 try store.changeProject(projectID) { project in
-                                    guard let previous = project.pattern?.previousSteps else { return }
-                                    project.pattern?.steps = previous
-                                    project.pattern?.previousSteps = nil
-                                    project.pattern?.reviewed = false
+                                    guard let previous = project.pattern?.restoringPrevious() else { return }
+                                    project.pattern = previous
                                 }
                             }
                         }

@@ -243,6 +243,7 @@ private struct ProjectTile: View {
                         }
                     VStack(alignment: .leading, spacing: 6) {
                         Text(project.name).balletHeading(26, relativeTo: .headline).lineLimit(3).minimumScaleFactor(0.75)
+                            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
                         HStack(spacing: 2) {
                             Text(project.lastUsed, style: .relative)
                             Text("ago")
@@ -254,7 +255,8 @@ private struct ProjectTile: View {
                             ).font(.faunBold(15, relativeTo: .caption)).lineLimit(1)
                         }
                         ProgressView(value: project.completion ?? 0).tint(PurlTheme.thread).opacity(
-                            project.completion == nil ? 0 : 1)
+                            project.completion == nil ? 0 : 1
+                        ).accessibilityLabel("Project progress").accessibilityHidden(project.completion == nil)
                     }.padding(12)
                 }.background(PurlTheme.blush).clipShape(RoundedRectangle(cornerRadius: 20))
                     .overlay(RoundedRectangle(cornerRadius: 20).stroke(PurlTheme.thread.opacity(0.24), lineWidth: 1))

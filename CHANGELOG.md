@@ -1,4 +1,19 @@
-# Maison Faun 2.7.0
+# Maison Faun 2.7.1
+
+This update fixes problems found while testing the app more deeply.
+
+- Linking a section to the counter it already uses no longer moves you to a different row.
+- Going back to your old sections after Update instructions keeps the rows you’ve knitted since.
+- Two sections with the same name, such as two sleeves, each keep their own row.
+- “Knit 1 row, purl 1 row, repeat these 2 rows 4 times” counts as 8 rows, not 1. For a pattern you’ve already added, tap Update instructions in the project.
+- Yarn amounts can be cleared and typed again, and what you type is saved even with the keyboard open.
+- Pasted yarn listings and weights read amounts such as 1,312 yards correctly.
+- Your other settings are saved when the Sunday reminder can’t be turned on.
+- A pattern’s title, notes and other details are saved when you start a project from it, and it always has a name.
+- The app asks before deleting a chart. Changing a chart’s name no longer marks it as unfinished.
+- Clearer messages when a backup can’t be opened, better spoken labels for progress bars, and a Home page that fits the largest text sizes.
+
+## Maison Faun 2.7.0
 
 - Scanned patterns keep their ribbing. Work such as “20 cm in 2x2 rib” gets its own section, wherever it sits in the sentence or on the page. Anything still left out is listed so you can add it with a tap.
 - Charts and written rows stop when their repeats are done, and tell you what comes next. Counts such as “9 times”, “nine times”, “2x” and “2 more times” are all understood, and sized counts follow the size you choose.

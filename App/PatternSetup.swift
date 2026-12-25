@@ -345,9 +345,9 @@ struct PatternSetup: View {
             category = pattern.category
             if pattern.isPDF {
                 cleanup()
-                try begin(AppStore.patternsDirectory.appendingPathComponent(pattern.filename), title: pattern.title)
+                try begin(AppStore.patternsDirectory.appendingPathComponent(pattern.filename), title: pattern.shownTitle)
             } else if let image = MediaFiles.preview(pattern.filename, maxSize: 3000) {
-                try photos([image], name: pattern.title)
+                try photos([image], name: pattern.shownTitle)
             } else {
                 throw PurlError.message("The saved photo could not be opened.")
             }

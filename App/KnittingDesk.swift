@@ -215,7 +215,7 @@ struct KnittingDesk: View {
                 Text(guide.sizeNote).font(.faun(18, relativeTo: .subheadline)).foregroundStyle(
                     .secondary)
             }
-            ProgressView(value: p.completion ?? 0).tint(PurlTheme.thread)
+            ProgressView(value: p.completion ?? 0).tint(PurlTheme.thread).accessibilityLabel("Project progress")
             if step.isComplete {
                 HStack {
                     Label("Section done", systemImage: "checkmark.seal.fill").foregroundStyle(PurlTheme.sage)
@@ -296,19 +296,13 @@ struct KnittingDesk: View {
                     ForEach(p.counters) { counter in
                         Button {
                             store.report {
-                                try store.changeProject(projectID) { project in
-                                    guard let i = project.pattern?.steps.firstIndex(where: { $0.id == step.id }) else {
-                                        return
-                                    }
-                                    project.pattern?.steps[i].sectionCounterID = counter.id
-                                    project.linkRowsToGuide = true
-                                    project.alignGuide(select: true)
-                                }
+                                try store.changeProject(projectID) { $0.linkGuide(to: counter.id) }
                             }
                         } label: {
                             Label(
                                 "\(counter.name) · \(counter.value)",
-                                systemImage: step.sectionCounterID == counter.id ? "checkmark" : "number")
+                                systemImage: p.linkRowsToGuide != false && p.guideCounter?.id == counter.id
+                                    ? "checkmark" : "number")
                         }
                     }
                 } label: {

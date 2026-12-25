@@ -13,6 +13,11 @@ struct SavedPattern: Identifiable, Codable, Equatable {
     var guide: PatternGuide? = nil
     /// Checked charts that belong to the saved guide.
     var charts: [KnittingChart]? = nil
+    /// Something to show and to name projects after, even if the title was cleared.
+    var shownTitle: String {
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty ? "Untitled pattern" : name
+    }
     var isPDF: Bool { filename.lowercased().hasSuffix(".pdf") }
 }
 
@@ -301,8 +306,10 @@ extension YarnLookup {
             return String(raw[range])
         }
         func number(_ unit:String) -> Double? {
-            guard let match = first(#"\b[0-9]+(?:\.[0-9]+)?\s*(?:"# + unit + #")\b"#) else { return nil }
-            return Double(String(match.prefix { $0.isNumber || $0 == "." }))
+            guard let match = first(#"(?<![0-9.,])[0-9]+(?:[.,][0-9]+)*\s*(?:"# + unit + #")\b"#) else { return nil }
+            // Ravelry writes "1,312 yards", whatever language the phone uses.
+            return YarnWeighing.amount(
+                from: String(match.prefix { $0.isNumber || $0 == "." || $0 == "," }), locale: Locale(identifier: "en_US"))
         }
         var yarn = base
         var found = false

@@ -102,7 +102,27 @@ extension KnittingProject {
         return selectedCounter?.value ?? 0
     }
 
-    mutating func alignGuide(select: Bool) {
+    /// A counter named after two sections, such as two sleeves, counts for whichever is being knitted.
+    /// Moving to the other section shows that section's own row, not where the last one ended.
+    private func isBorrowed(_ counter: RowCounter, by step: GuideStep) -> Bool {
+        (pattern?.steps ?? []).contains {
+            $0.id != step.id && ($0.rowsWorked ?? 0) > 0 && dedicatedCounter(for: $0)?.id == counter.id
+        }
+    }
+
+    /// Links the current section to a counter you pick. Picking the one it already uses changes nothing.
+    mutating func linkGuide(to id: UUID) {
+        guard let step = pattern?.active, let i = pattern?.steps.firstIndex(where: { $0.id == step.id }) else { return }
+        linkRowsToGuide = true
+        if guideCounter?.id != id {
+            // The shared row counter is a running total, so it must not become this section's row.
+            pattern?.steps[i].sectionCounterID = nil
+            if guideCounter?.id != id { pattern?.steps[i].sectionCounterID = id }
+        }
+        alignGuide(select: true, newSection: true)
+    }
+
+    mutating func alignGuide(select: Bool, newSection: Bool = false) {
         guard review?.completedAt == nil, linkRowsToGuide != false,
             let step = pattern?.active, step.castOn == nil,
             let i = pattern?.steps.firstIndex(where: { $0.id == step.id })
@@ -111,7 +131,9 @@ extension KnittingProject {
             pattern?.steps[i].sectionCounterID = match.id
             let limit = step.target(in: charts ?? []) ?? 999_999
             if !step.isComplete && (step.rowsWorked ?? 0) < limit {
-                if match.value > 0 {
+                if newSection && isBorrowed(match, by: step) {
+                    counters[c].value = min(limit, (step.rowsWorked ?? 0) + 1)
+                } else if match.value > 0 {
                     pattern?.steps[i].rowsWorked = min(match.value - 1, limit)
                 } else if (step.rowsWorked ?? 0) > 0 && match.lastTap == nil {
                     counters[c].value = min(limit, (step.rowsWorked ?? 0) + 1)
@@ -140,7 +162,7 @@ extension KnittingProject {
             let match = pattern?.steps.first(where: { !$0.isComplete && dedicatedCounter(for: $0)?.id == id })
         else { return }
         pattern?.activeStepID = match.id
-        alignGuide(select: true)
+        alignGuide(select: true, newSection: true)
     }
 
     var lastUsed: Date {

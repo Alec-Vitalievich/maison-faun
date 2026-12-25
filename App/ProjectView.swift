@@ -342,6 +342,7 @@ struct ProjectView: View {
                 CounterLastTapView(tap: counter.lastTap)
                 if let goal = counter.goal {
                     ProgressView(value: Double(min(counter.value, goal)), total: Double(goal))
+                        .accessibilityLabel("\(counter.name) progress")
                     Text("\(counter.value) of \(goal)").font(.faun(15, relativeTo: .caption))
                     if let left = store.data.timeLeft(projectID: projectID, counterID: counter.id) {
                         Text("\(left.text) at your pace").font(.faunBold(18, relativeTo: .subheadline))
