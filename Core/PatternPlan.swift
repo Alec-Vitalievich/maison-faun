@@ -37,15 +37,7 @@ struct PatternScan {
 }
 
 enum PatternPlan {
-    private static func groups(_ pattern: String, _ line: String) -> [String]? {
-        guard let re = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]),
-            let m = re.firstMatch(in: line, range: NSRange(line.startIndex..., in: line))
-        else { return nil }
-        return (0..<m.numberOfRanges).map { n in
-            guard let r = Range(m.range(at: n), in: line) else { return "" }
-            return String(line[r])
-        }
-    }
+    private static func groups(_ pattern: String, _ line: String) -> [String]? { WorkWording.groups(pattern, line) }
 
     private static let caption = #"^\s*(?:chart|diagram|graph|motif)\s+(?:[a-z0-9]{1,3}\b|[a-z][\w -]+)"#
     private static let identifier = #"\b(?:chart|diagram|graph|motif)\s*([a-z]|\d{1,3}|[a-z]\.?\d{1,2})\b"#
@@ -107,7 +99,10 @@ enum PatternPlan {
     }
 
     static func matchingChart(_ text: String, charts: [KnittingChart]) -> KnittingChart? {
-        if let ref = groups(identifier, text)?[1].lowercased() {
+        // "The 12-stitch motif 8 times" is a count, not a chart called 8.
+        let count = #"(?!\s*(?:times|repeats|[x×]|sts?|stitches)\b)"#
+        let named = #"\b(?:chart|diagram)\s*([a-z]|\d{1,3}|[a-z]\.?\d{1,2})\b"#
+        if let ref = (groups(named + count, text) ?? groups(identifier + count, text))?[1].lowercased() {
             let candidates = charts.filter { groups(identifier, $0.name)?[1].lowercased() == ref }
             return candidates.count == 1 ? candidates[0] : nil
         }
@@ -133,27 +128,7 @@ enum PatternPlan {
         return n
     }
 
-    static func repeats(_ text: String) -> Int {
-        // Only vertical repeats advance the row cursor. A horizontal motif
-        // repeated six times across the same round still counts as one row.
-        func count(_ word: String) -> Int {
-            if let number = Int(word.prefix(while: \.isNumber)) { return max(1, number) }
-            return ["thrice", "three times"].contains(word.lowercased()) ? 3 : 2
-        }
-        let phrase = #"(?:\d{1,3}\s*(?:times|x|repeats)|twice|two times|thrice|three times)"#
-        let vertical = #"(?:vertically|in height|in the vertical direction)"#
-        if let explicit = groups(#"\b("# + phrase + #")\s+"# + vertical + #"\b"#, text)
-            ?? groups(#"\b"# + vertical + #"\s+("# + phrase + #")\b"#, text)
-        {
-            return count(explicit[1])
-        }
-        let sentences = text.components(separatedBy: CharacterSet(charactersIn: ".!?\n"))
-        for line in sentences {
-            if groups(#"\b(?:across|around|horizontally|in width|wide)\b"#, line) != nil { continue }
-            if let word = groups(#"\b("# + phrase + #")\b"#, line)?[1] { return count(word) }
-        }
-        return 1
-    }
+    static func repeats(_ text: String) -> Int { WorkWording.repeats(text) ?? 1 }
 
     static func rowText(_ text: String, row: Int) -> String? {
         for line in text.components(separatedBy: .newlines) {
@@ -168,24 +143,63 @@ enum PatternPlan {
         return nil
     }
 
+    private static func plainRows(_ line: String) -> Bool {
+        groups(#"^(?:then\s+)?(?:knit|purl|work) \d+ (?:plain )?(?:rows?|rounds?|rnds?)\b"#, line) != nil
+    }
+    private static func preparing(_ line: String) -> Bool {
+        groups(#"^(?:then\s+)?(?:change|switch) (?:back )?to\b[^.]*\.?$"#, line) != nil && !WorkWording.isFabricWork(line)
+    }
+
+    /// One sentence can hold two stages: "work Chart A twice, then work 2x2 rib for 20 cm".
+    private static func stages(_ line: String, charts: [KnittingChart]) -> [String] {
+        guard groups(#"^\s*(?:rows?|rounds?|rnds?)\.?\s*\d|\*|^(?:at the same time|simultaneously)"#, line) == nil,
+            let re = try? NSRegularExpression(
+                pattern: #"[,;]?\s+(?:and\s+)?then\s+(?=(?:work|knit|purl|follow|continue|begin|start|change|switch|repeat)\b)"#,
+                options: .caseInsensitive)
+        else { return [line] }
+        let source = line as NSString
+        for match in re.matches(in: line, range: NSRange(location: 0, length: source.length)) {
+            let head = source.substring(to: match.range.location)
+            let tail = source.substring(from: match.range.location + match.range.length)
+            let next = matchingChart(tail, charts: charts)
+            let here = matchingChart(head, charts: charts)
+            if WorkWording.isFabricWork(tail) || plainRows(tail) || (next != nil && next?.id != here?.id) {
+                return [head] + stages(tail.prefix(1).uppercased() + tail.dropFirst(), charts: charts)
+            }
+        }
+        return [line]
+    }
+
     /// Split at clear changes of work. Keep unrecognised wording with its
     /// neighbours, including every size alternative and simultaneous action.
     static func make(pages: [PatternPage], charts: [KnittingChart]) -> GuideBuilder.Draft {
         var draft = GuideBuilder.build(pages: pages)
         var results: [GuideStep] = []
+        var notes: Set<UUID> = []
         for base in draft.steps {
             var chunk = [String]()
             var casting = false
             var linked: KnittingChart?
+            // A length or row count has been given, so the next kind of work is a section of its own.
+            var measured = false
+            var fabric: String?
             var splitCount = 0
-            func flush() {
+            func flush(last: Bool = false) {
+                // "Change to 4 mm needles" gets ready for whatever comes next.
+                var ahead = [String]()
+                while !last, chunk.count > 1, let line = chunk.last, preparing(line) { ahead.insert(chunk.removeLast(), at: 0) }
                 let instruction = chunk.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !instruction.isEmpty else { return }
+                let generic = base.title == "Work the pattern" || base.title.lowercased() == "cast on"
                 var title = base.title
                 if casting {
                     title = "Cast on"
                 } else if let chart = linked, splitCount > 0 || title == "Work the pattern" {
                     title = chart.name
+                } else if let fabric, linked == nil, groups(#"\brib"#, title) == nil {
+                    title = generic || splitCount > 1 ? fabric : base.title + " · " + fabric
+                } else if splitCount > 0, groups(#"^(?:bind|cast) off\b"#, instruction) != nil {
+                    title = "Bind off"
                 } else if title.lowercased() == "cast on" {
                     title = "First rows"
                 }
@@ -193,57 +207,80 @@ enum PatternPlan {
                     title: title, instruction: instruction, pageNumber: base.pageNumber, sourcePages: base.sourcePages)
                 if casting {
                     step.castOn = CastOn(target: castCount(instruction))
-                } else if let chart = linked {
-                    step.chartID = chart.id
-                    step.chartPasses = repeats(instruction)
-                } else if let g = groups(
-                    #"\b(?:work|knit|purl)(?:\s+for)?\s+(\d{1,4})\s+(?:plain )?(?:rows|rnds|rounds)\b"#, instruction),
-                    let n = Int(g[1]), n > 0
-                {
-                    step.rowGoal = n
-                } else if groups(#"\b(?:repeat|until|times|every|rep\b)"#, instruction) == nil {
-                    let labels = instruction.components(separatedBy: .newlines).compactMap { line -> Int? in
-                        guard let g = groups(#"^\s*(?:row|round|rnd)\.?\s*(\d{1,4})\b"#, line) else { return nil }
-                        return Int(g[1])
-                    }
-                    if !labels.isEmpty && labels == Array(1...labels.count) { step.rowGoal = labels.count }
+                } else {
+                    step.chartID = linked?.id
+                    step.apply(WorkWording.targets(instruction, chart: linked != nil))
+                    if draft.chartNotes.contains(base.id) { notes.insert(step.id) }
                 }
                 results.append(step)
-                chunk.removeAll()
+                chunk = ahead
                 linked = nil
                 casting = false
+                measured = false
+                fabric = nil
                 splitCount += 1
             }
             let text = base.instruction.replacingOccurrences(
                 of:
-                    #"(?i)(?<=[.!?])\s+(?=(?:work|follow|begin|start|read|continue|knit|cast on|bind off|then|next (?:row|round)|(?:from|on|starting (?:on|with)) (?:the )?(?:next )?(?:row|round)|rows?\s+\d+|rounds?\s+\d+)\b)"#,
+                    #"(?i)(?<=[.!?])\s+(?=(?:work|follow|begin|start|read|continue|knit|purl|cast on|bind off|cast off|change to|switch to|then|\d+\s*[x×]\s*\d+\s+rib|rib(?:bing)?\b|next (?:row|round)|(?:from|on|starting (?:on|with)) (?:the )?(?:next )?(?:row|round)|rows?\s+\d+|rounds?\s+\d+|(?:chart|diagram)\s+[a-z0-9]{1,2}\b|(?:the|with|using)\b[^.!?\n]{0,90}\brib)\b)"#,
                 with: "\n", options: .regularExpression)
-            for line in text.components(separatedBy: .newlines) {
+            for line in text.components(separatedBy: .newlines).flatMap({ stages($0, charts: charts) }) {
                 let isCast = groups(#"^(?:(?:using|with)\b.{0,90}?\b)?(?:cast[ -]+on|co)\s+(?:\d|\()"#, line) != nil
+                let together = groups(#"^(?:at the same time|simultaneously|while)\b"#, line) != nil
+                let chart = matchingChart(line, charts: charts)
+                let fabricWork = chart == nil && !together && !isCast && WorkWording.isFabricWork(line)
                 let change =
-                    groups(
+                    fabricWork
+                    || groups(
                         #"^(?:rows?\s*\d|rounds?\s*\d|rnds?\.?\s*\d|work\b|knit\b|purl\b|begin\b|follow\b|start\b|continue\b|bind off\b|cast off\b)"#,
                         line) != nil
-                let chart = matchingChart(line, charts: charts)
-                let chartChange =
-                    chart != nil && linked?.id != chart?.id
-                    && groups(#"^(?:at the same time|simultaneously)"#, line) == nil
+                let chartChange = chart != nil && linked?.id != chart?.id && !together
                 let ends =
                     groups(
-                        #"^(?:then\s+)?(?:bind off|cast off|weave in|sew|block\b|(?:continue|work) in (?:stockinette|stocking stitch|ribbing|garter stitch)\b|(?:knit|purl|work) \d+ (?:plain )?(?:rows|rounds)\b)"#,
-                        line) != nil
-                if !chunk.isEmpty
-                    && (isCast || (casting && change) || chartChange || (linked != nil && chart == nil && ends))
+                        #"^(?:then\s+)?(?:bind off|cast off|weave in|sew|block\b|(?:continue|work|knit) in [^.]{0,30}\b(?:stockinette|stocking st(?:itch)?|st st|rib(?:bing)?|garter(?: st(?:itch)?)?|(?:moss|seed) st(?:itch)?)\b)"#,
+                        line) != nil || plainRows(line)
+                // After "20 cm of ribbing", anything that moves the work on is the next section.
+                let movesOn =
+                    groups(
+                        #"^(?:then\s+)?(?:change to|switch to|divide|separate|increase|decrease|shape|next (?:row|round|rnd)|(?:row|round|rnd)\.?\s*1\b|(?:work|knit) (?:even|straight)|begin|start)\b"#,
+                        line) != nil && !(chunk.last ?? "").hasSuffix(":")
+                    && groups(#"\b(?:as follows|as set|thus)\W*$"#, chunk.last ?? "") == nil
+                let carriesOn = groups(#"^(?:repeat|rep|end|ending|continue|cont)\b"#, line) != nil
+                let rowsWritten = chunk.contains {
+                    groups(#"^\s*(?:rows?|rounds?|rnds?)\.?\s*\d"#, $0) != nil || WorkWording.rowCount($0) != nil
+                }
+                if !chunk.allSatisfy(preparing)
+                    && (isCast || (casting && change) || chartChange
+                        || (linked != nil && chart == nil && !together && (ends || fabricWork))
+                        || (linked == nil && measured && !together && (movesOn || (ends && !carriesOn)))
+                        || (fabricWork && (measured || rowsWritten && !carriesOn)))
                 {
                     flush()
                 }
                 if isCast { casting = true }
-                if !casting && linked == nil {
-                    linked = chart ?? (splitCount == 0 ? matchingChart(base.title, charts: charts) : nil)
+                if !casting && linked == nil && !fabricWork {
+                    linked = chart ?? (splitCount == 0 && chunk.isEmpty && !ends ? matchingChart(base.title, charts: charts) : nil)
+                }
+                if fabricWork && !casting {
+                    measured = true
+                    fabric = WorkWording.fabric(line)
                 }
                 chunk.append(line)
             }
-            flush()
+            flush(last: true)
+        }
+        // A chart's own page may say how often to work it. Prefer the place where the instructions use the chart.
+        for note in results where notes.contains(note.id) {
+            guard let i = results.firstIndex(where: { $0.chartID == note.chartID && !notes.contains($0.id) }) else {
+                continue
+            }
+            if WorkWording.repeats(results[i].instruction) == nil && results[i].openEnded != true {
+                results[i].chartPasses = note.chartPasses
+                results[i].instruction += "\n" + note.instruction
+            } else {
+                draft.reference += "\n" + note.instruction
+            }
+            results.removeAll { $0.id == note.id }
         }
         for chart in charts where !results.contains(where: { $0.chartID == chart.id }) {
             results.append(

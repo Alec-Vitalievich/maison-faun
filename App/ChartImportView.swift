@@ -23,16 +23,16 @@ struct ChartImportView: View {
                     PhotoInput { bytes in try setImage(bytes) }
                     Text(
                         "PDF, JPG/JPEG, PNG, HEIC and other images supported by iOS. For animated or multi-frame images, the first frame is used."
-                    ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                    ).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                     if let pdf {
                         Stepper("PDF page \(page) of \(pdf.pageCount)", value: $page, in: 1...max(1, pdf.pageCount))
                             .onChange(of: page) { _, _ in renderPage() }
                     }
                     if let image {
-                        Text("Crop to the chart").font(.custom("Gaegu-Bold", size: 27, relativeTo: .title2))
+                        Text("Crop to the chart").font(.faunBold(27, relativeTo: .title2))
                         Text(
                             "Drag the pink corners to the outside edges of the stitch cells. Leave row numbers and the legend outside the crop."
-                        ).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
+                        ).font(.faun(18, relativeTo: .subheadline))
                         InteractiveChartCrop(image: image, crop: $crop).frame(height: 380)
                         Button("Reset crop") { crop = ChartCrop() }
                         Button("Use cropped chart", systemImage: "crop") {
@@ -52,7 +52,7 @@ struct ChartImportView: View {
                             } catch { status = error.localizedDescription }
                         }.buttonStyle(PurlPrimaryButtonStyle())
                     }
-                    if let status { Text(status).font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).foregroundStyle(.red) }
+                    if let status { Text(status).font(.faun(16, relativeTo: .footnote)).foregroundStyle(.red) }
                 }.padding(20)
             }.background(PurlTheme.background).navigationTitle("Import & crop chart").navigationBarTitleDisplayMode(
                 .inline

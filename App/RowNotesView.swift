@@ -12,10 +12,10 @@ struct RowNotesView: View {
             Section {
                 Text(
                     "Attach a reminder to a row number, such as ‘change colour’ or ‘start waist shaping’. It appears when you count up to that number."
-                ).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
+                ).font(.faun(18, relativeTo: .subheadline))
                 Text(
                     "While locked, the note is shown in the Live Activity and kept for a pop-up when you return to the app. Editing a count manually does not trigger notes."
-                ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                ).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
             }
             Section("Your row reminders") {
                 ForEach((counter?.rowNotes ?? []).sorted { $0.row < $1.row }) { note in
@@ -25,7 +25,7 @@ struct RowNotesView: View {
                         VStack(alignment: .leading, spacing: 5) {
                             Text("Row \(note.row)" + (note.repeatEvery.map { $0 == 1 ? " · every row" : " · every \($0) rows" } ?? "")).font(
                                 .headline)
-                            Text(note.text).font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)).foregroundStyle(.secondary)
+                            Text(note.text).font(.faun(18, relativeTo: .subheadline)).foregroundStyle(.secondary)
                         }.padding(.vertical, 4)
                     }.buttonStyle(.plain)
                         .swipeActions {
@@ -81,7 +81,7 @@ private struct RowNoteEditor: View {
                     }
                     Text(
                         "For the end of a 20-row repeat, use first row 20 and repeat every 20. It will remind you at 20, 40, 60…"
-                    ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                    ).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                 }
                 Section("Your note") { TextEditor(text: $message).frame(minHeight: 150) }
             }.navigationTitle("Row note").navigationBarTitleDisplayMode(.inline)

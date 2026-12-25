@@ -77,6 +77,9 @@ struct GuideStep: Identifiable, Codable, Equatable {
     var rowGoal: Int? = nil
     var castOn: CastOn? = nil
     var lastWorkedAt: Date? = nil
+    var rowRepeat: RowRepeat? = nil
+    /// Repeats until you finish it, for "until the piece measures 30 cm".
+    var openEnded: Bool? = nil
 }
 
 struct PatternGuide: Codable, Equatable {
@@ -140,6 +143,8 @@ struct AppData: Codable, Equatable {
     var pendingReminders: [RowReminder]? = nil
     var patterns: [SavedPattern]? = nil
     var yarns: [YarnEntry]? = nil
+    /// Yarns removed from the stash, kept so they can be chosen again.
+    var yarnHistory: [YarnEntry]? = nil
     var preferences: UserPreferences? = nil
     var sessions: [KnittingSession]? = nil
     var rowEvents: [RowEvent]? = nil
@@ -194,7 +199,7 @@ struct AppData: Codable, Equatable {
                 $0.start.timeIntervalSince1970.isFinite && $0.end.timeIntervalSince1970.isFinite && $0.end >= $0.start
             }),
             (rowEvents ?? []).allSatisfy({ [-1, 1].contains($0.delta) && $0.date.timeIntervalSince1970.isFinite }),
-            (yarns ?? []).allSatisfy({
+            ((yarns ?? []) + (yarnHistory ?? [])).allSatisfy({
                 [$0.skeins, $0.gramsPerSkein, $0.metresPerSkein].allSatisfy {
                     $0.isFinite && (0...1_000_000).contains($0)
                 }
@@ -204,7 +209,10 @@ struct AppData: Codable, Equatable {
             guard pattern.isPDF ? Self.safePatternName(pattern.filename) : Self.safeMediaName(pattern.filename),
                 pattern.guide.map({ $0.filename == pattern.filename }) ?? true
             else { throw PurlError.message("Invalid pattern library file.") }
+            for chart in pattern.charts ?? [] { try chart.validate() }
+            for step in pattern.guide?.steps ?? [] { try step.validateProgress() }
         }
+        try preferences?.appearance?.validate()
         for project in projects {
             for filename in project.mediaFiles {
                 guard Self.safeMediaName(filename) else {

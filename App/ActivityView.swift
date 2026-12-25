@@ -48,7 +48,7 @@ struct ActivityView: View {
                             Image(systemName: "chevron.left").frame(width: 40, height: 40)
                         }.accessibilityLabel("Previous period")
                         Spacer()
-                        Button(summary.label) { offset = 0 }.font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline))
+                        Button(summary.label) { offset = 0 }.font(.faunBold(18, relativeTo: .subheadline))
                             .multilineTextAlignment(.center)
                         Spacer()
                         Button {
@@ -90,11 +90,11 @@ struct ActivityView: View {
                     }.buttonStyle(PurlPrimaryButtonStyle())
                     Text(
                         "\(store.data.projects.count) project\(store.data.projects.count == 1 ? "" : "s") in your collection. Figures above count projects with recorded time or rows. Weeks run Monday to Sunday."
-                    ).font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).foregroundStyle(.secondary)
+                    ).font(.faun(16, relativeTo: .footnote)).foregroundStyle(.secondary)
                     if let since = store.data.statisticsSince {
                         Text(
                             "Detailed records begin \(since.formatted(date:.abbreviated,time:.omitted)). Earlier hours are included in your project totals."
-                        ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                        ).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                     }
                 }.padding(18)
             }
@@ -131,14 +131,7 @@ struct ActivityView: View {
         return item.seconds / 60
     }
     /// Stands out from the other bars by being darker, or lighter on a dark background.
-    private var chosenBar: Color {
-        Color(
-            uiColor: UIColor { traits in
-                traits.userInterfaceStyle == .dark
-                    ? UIColor(red: 1, green: 0.94, blue: 0.96, alpha: 1)
-                    : UIColor(red: 0.545, green: 0.227, blue: 0.345, alpha: 1)
-            })
-    }
+    private var chosenBar: Color { PurlTheme.adaptive(Look.palette.deep, dark: Look.palette.inkDark) }
     /// Charts clears its selection when the finger lifts. Keep the last bar, so its totals stay on screen.
     private var keptSelection: Binding<Double?> {
         Binding(get: { selected }, set: { if let bar = $0 { selected = bar } })
@@ -163,7 +156,7 @@ struct ActivityView: View {
                     ForEach(Array(summary.buckets.enumerated()), id: \.offset) { index, bucket in
                         BarMark(x: .value("Interval", Double(index)), y: .value("Amount", value(bucket)))
                             .cornerRadius(4)
-                            .foregroundStyle(selection == index ? chosenBar : Color(chartHex: "DC8DA9"))
+                            .foregroundStyle(selection == index ? chosenBar : PurlTheme.medium)
                             .accessibilityLabel(Text(stamp(bucket.start)))
                             .accessibilityValue(Text("\(ActivityReport.duration(bucket.seconds)), \(counted(bucket.rows, "row"))"))
                     }
@@ -190,7 +183,7 @@ struct ActivityView: View {
                     let bin = summary.buckets[selected]
                     Text(
                         "\(stamp(bin.start))  ·  \(ActivityReport.duration(bin.seconds))  ·  \(counted(bin.rows, "row"))  ·  \(counted(bin.projects.count, "project"))"
-                    ).font(.custom("Gaegu-Bold", size: 15, relativeTo: .caption))
+                    ).font(.faunBold(15, relativeTo: .caption))
                 } else {
                     Text(period == .day ? "Tap an hour to see its totals." : "Tap a day to see its totals.").font(
                         .caption
@@ -202,7 +195,7 @@ struct ActivityView: View {
 
     private func metric(_ label: String, _ number: String, _ symbol: String) -> some View {
         VStack(alignment: .leading, spacing: 9) {
-            Label(label, systemImage: symbol).font(.custom("Gaegu-Bold", size: 15, relativeTo: .caption)).foregroundStyle(PurlTheme.ink).lineLimit(1)
+            Label(label, systemImage: symbol).font(.faunBold(15, relativeTo: .caption)).foregroundStyle(PurlTheme.ink).lineLimit(1)
                 .minimumScaleFactor(0.75)
             Text(number).font(.system(.title2, design: .rounded, weight: .bold)).minimumScaleFactor(0.6).lineLimit(1)
         }.frame(maxWidth: .infinity, alignment: .leading).padding(15).background(
@@ -214,7 +207,7 @@ struct ActivityView: View {
         // A finished project without a pace has no use for the hint.
         if pace != nil || store.project(id)?.review?.completedAt == nil {
             VStack(alignment: .leading, spacing: 9) {
-                Label("Recent pace", systemImage: "gauge").font(.custom("Gaegu-Bold", size: 15, relativeTo: .caption))
+                Label("Recent pace", systemImage: "gauge").font(.faunBold(15, relativeTo: .caption))
                 if let pace {
                     Text(pace.label).font(.system(.title3, design: .rounded, weight: .bold))
                 }
@@ -222,7 +215,7 @@ struct ActivityView: View {
                     pace == nil
                         ? "Keep the timer running and tap after each row. Your pace appears here after a little knitting."
                         : "From your latest rows counted with the timer running. Long breaks are left out."
-                ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+                ).font(.faun(15, relativeTo: .caption))
             }.foregroundStyle(PurlTheme.ink).frame(maxWidth: .infinity, alignment: .leading).padding(15).background(
                 PurlTheme.blush, in: RoundedRectangle(cornerRadius: 17)
             ).accessibilityElement(children: .combine)
@@ -235,7 +228,7 @@ struct ActivityView: View {
                 Text("Days on the needles").balletHeading(29)
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 9) {
                     ForEach(0..<7, id: \.self) { i in
-                        Text(["M", "T", "W", "T", "F", "S", "S"][i]).font(.custom("Gaegu-Bold", size: 14, relativeTo: .caption2))
+                        Text(["M", "T", "W", "T", "F", "S", "S"][i]).font(.faunBold(14, relativeTo: .caption2))
                     }
                     ForEach(0..<skip, id: \.self) { _ in Color.clear.frame(height: 24) }
                     ForEach(summary.buckets) { bin in
@@ -245,8 +238,8 @@ struct ActivityView: View {
                                 Image(systemName: "heart.fill").font(.system(size: 28)).foregroundStyle(
                                     PurlTheme.babyPink)
                             }
-                            Text(bin.start, format: .dateTime.day()).font(.custom("Gaegu-Bold", size: 15, relativeTo: .caption)).foregroundStyle(
-                                active ? Color(chartHex: "5D2B42") : PurlTheme.ink)
+                            Text(bin.start, format: .dateTime.day()).font(.faunBold(15, relativeTo: .caption)).foregroundStyle(
+                                active ? PurlTheme.onSoft : PurlTheme.ink)
                         }.frame(height: 29)
                     }
                 }
@@ -275,17 +268,17 @@ struct SessionLabel: View {
         HStack(spacing: 12) {
             Image(systemName: "clock.arrow.circlepath")
             VStack(alignment: .leading, spacing: 5) {
-                Text(name.map { "Last session  ·  \($0)" } ?? "Last session").font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline)).lineLimit(1)
+                Text(name.map { "Last session  ·  \($0)" } ?? "Last session").font(.faunBold(18, relativeTo: .subheadline)).lineLimit(1)
                 Text(
                     session.start.formatted(date: .abbreviated, time: .shortened) + " – "
                         + session.end.formatted(
                             date: Calendar.current.isDate(session.start, inSameDayAs: session.end)
                                 ? .omitted : .abbreviated, time: .shortened)
-                ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                ).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
             }
             Spacer()
-            Text(KnittingClock.formatted(session.duration)).monospacedDigit().font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline))
-            Image(systemName: "chevron.right").font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+            Text(KnittingClock.formatted(session.duration)).monospacedDigit().font(.faunBold(18, relativeTo: .subheadline))
+            Image(systemName: "chevron.right").font(.faun(15, relativeTo: .caption))
         }.padding(14).background(PurlTheme.blush, in: RoundedRectangle(cornerRadius: 17))
     }
 }
@@ -306,8 +299,8 @@ struct SessionHistoryView: View {
                     editing = s
                 } label: {
                     VStack(alignment: .leading, spacing: 7) {
-                        Text(store.project(s.projectID)?.name ?? "Previous project").font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
-                        Text(s.start.formatted() + " – " + s.end.formatted()).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                        Text(store.project(s.projectID)?.name ?? "Previous project").font(.faunBold(21, relativeTo: .headline))
+                        Text(s.start.formatted() + " – " + s.end.formatted()).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                         Text(KnittingClock.formatted(s.duration)).monospacedDigit()
                     }
                 }

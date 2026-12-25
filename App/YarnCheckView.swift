@@ -34,13 +34,13 @@ struct YarnCheckView: View {
         return Section {
             VStack(alignment: .leading, spacing: 8) {
                 Label(answer.headline, systemImage: answer.symbol)
-                    .font(.custom("Gaegu-Bold", size: 27, relativeTo: .title2)).foregroundStyle(PurlTheme.ink)
-                Text(answer.message()).font(.custom("Gaegu-Regular", size: 20, relativeTo: .body))
+                    .font(.faunBold(27, relativeTo: .title2)).foregroundStyle(PurlTheme.ink)
+                Text(answer.message()).font(.faun(20, relativeTo: .body))
                 if let rate = answer.rateText() {
-                    Text(rate).font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline))
+                    Text(rate).font(.faunBold(18, relativeTo: .subheadline))
                 }
                 if case .estimate(let estimate) = answer {
-                    Text(estimate.spareText()).font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote))
+                    Text(estimate.spareText()).font(.faun(16, relativeTo: .footnote))
                         .foregroundStyle(.secondary)
                 }
             }.padding(.vertical, 6)
@@ -70,7 +70,7 @@ struct YarnCheckView: View {
         if let counter = goalCounter(project), project.rowsLeft(on: counter.id) == nil {
             Section {
                 Text("Set how far \(counter.name) needs to go, so there’s something to compare your yarn with.")
-                    .font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline))
+                    .font(.faun(18, relativeTo: .subheadline))
                 Button("Add a goal", systemImage: "flag") { editingCounter = counter }
             }.listRowBackground(PurlTheme.blush)
         }
@@ -104,11 +104,11 @@ struct YarnCheckView: View {
         return HStack {
             VStack(alignment: .leading, spacing: 5) {
                 Text("\(YarnWeighing.number(weighing.grams)) g left")
-                    .font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
+                    .font(.faunBold(21, relativeTo: .headline))
                 Text("\(counter) · \(weighing.rows) finished")
-                    .font(.custom("Gaegu-Regular", size: 18, relativeTo: .subheadline)).foregroundStyle(.secondary)
+                    .font(.faun(18, relativeTo: .subheadline)).foregroundStyle(.secondary)
                 Text(weighing.date, format: .dateTime.day().month().year())
-                    .font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                    .font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                 if weighing.addedYarn == true { flag("Added yarn before this", symbol: "plus.circle") }
                 if weighing.countReset == true { flag("Counter set back after this", symbol: "arrow.counterclockwise") }
             }
@@ -118,7 +118,7 @@ struct YarnCheckView: View {
     }
 
     private func flag(_ text: String, symbol: String) -> some View {
-        Label(text, systemImage: symbol).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
+        Label(text, systemImage: symbol).font(.faun(15, relativeTo: .caption))
     }
 
     private var notesSection: some View {
@@ -127,7 +127,7 @@ struct YarnCheckView: View {
             Text("Using several colours? Follow the one you’re most likely to run out of, and weigh only that yarn each time.")
             Text("If your rows are getting longer, as in a growing shawl, you’ll need more than this suggests.")
             Text("Keep extra for casting off, edgings and sewing up.")
-        }.font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).foregroundStyle(.secondary)
+        }.font(.faun(16, relativeTo: .footnote)).foregroundStyle(.secondary)
             .listRowBackground(PurlTheme.blush)
     }
 }
@@ -266,7 +266,7 @@ private struct YarnWeighingEditor: View {
     }
 
     private func note(_ text: String) -> some View {
-        Text(text).font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).foregroundStyle(.secondary)
+        Text(text).font(.faun(16, relativeTo: .footnote)).foregroundStyle(.secondary)
     }
 
     private func save() {

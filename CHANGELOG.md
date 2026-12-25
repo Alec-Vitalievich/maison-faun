@@ -1,4 +1,16 @@
-# Maison Faun 2.6.1
+# Maison Faun 2.7.0
+
+- Scanned patterns keep their ribbing. Work such as “20 cm in 2x2 rib” gets its own section, wherever it sits in the sentence or on the page. Anything still left out is listed so you can add it with a tap.
+- Charts and written rows stop when their repeats are done, and tell you what comes next. Counts such as “9 times”, “nine times”, “2x” and “2 more times” are all understood, and sized counts follow the size you choose.
+- See which repeat you’re on beside your row, with how many are done and how many are left. Tap the repeat to change it.
+- Start again from a pattern you’ve already checked. Its sections, charts and designer are saved on your shelf, and the same PDF is recognised if you add it twice.
+- Choose yarns, brands, colours and storage places you’ve used before, even after a yarn leaves your stash.
+- Fit more of your stash on the screen with Compact and Tiles.
+- Choose your own colours, fonts, text size and light or dark look in Settings.
+
+To fix a pattern you’ve already added, open Pattern & guide and choose Rebuild guide. You keep your place in the sections that match.
+
+## Maison Faun 2.6.1
 
 - The Lock Screen keeps the counter you chose after iOS closes the app, so your next tap is no longer missed.
 - Charts found in a PDF now line up on your knitting desk, and pattern pages fill the frame when you check them. If an older chart shows the wrong part of its page, use Adjust chart or add the pattern again.

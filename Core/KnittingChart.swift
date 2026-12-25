@@ -67,6 +67,8 @@ struct KnittingChart: Identifiable, Codable, Equatable {
     var detectionReviewed: Bool? = nil
     var sourcePage: Int? = nil
     var colourwork: Bool? = nil
+    /// Your own number of repeats. Zero never stops. Nil follows the guide.
+    var repeatGoal: Int? = nil
 
     init(name: String, rows: Int = 20, columns: Int = 20) {
         self.name = name
@@ -109,12 +111,12 @@ struct KnittingChart: Identifiable, Codable, Equatable {
         return text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
     }
 
-    mutating func advanceRow() {
+    mutating func advanceRow(repeatGoal goal: Int? = nil) {
         guard !finished else { return }
         currentStitch = 0
         if currentRow < rows {
             currentRow += 1
-        } else if repeats && repeatNumber < 999_999 {
+        } else if repeats && repeatNumber < min(999_999, goal ?? .max) {
             currentRow = 1
             repeatNumber += 1
         } else {
@@ -124,9 +126,9 @@ struct KnittingChart: Identifiable, Codable, Equatable {
 
     /// Returns false for an unknown symbol or missing WS instruction. The user
     /// can still track an untranscribed image using the explicit Next row button.
-    @discardableResult mutating func advanceStitch() -> Bool {
+    @discardableResult mutating func advanceStitch(repeatGoal goal: Int? = nil) -> Bool {
         guard currentInstruction != nil else { return false }
-        if currentStitch + 1 < activeColumns.count { currentStitch += 1 } else { advanceRow() }
+        if currentStitch + 1 < activeColumns.count { currentStitch += 1 } else { advanceRow(repeatGoal: goal) }
         return true
     }
 
@@ -145,7 +147,7 @@ struct KnittingChart: Identifiable, Codable, Equatable {
     func validate() throws {
         guard (1...100).contains(rows), (1...100).contains(columns), cells.count == rows * columns,
             (1...rows).contains(currentRow), (0...columns).contains(currentStitch),
-            (1...999_999).contains(repeatNumber),
+            (1...999_999).contains(repeatNumber), (0...999).contains(repeatGoal ?? 0),
             Set(legend.map(\.id)).count == legend.count
         else {
             throw PurlError.message("Invalid chart dimensions or progress.")

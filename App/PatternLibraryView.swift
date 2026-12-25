@@ -15,11 +15,16 @@ extension AppStore {
             guard bytes.count <= 30_000_000, let pdf = PDFDocument(data: bytes), !pdf.isLocked,
                 (1...100).contains(pdf.pageCount)
             else { throw PurlError.message("Use an unlocked PDF under 30 MB with 1–100 pages.") }
+            if let saved = savedPattern(matching: bytes) { return saved }
+            let pages = (0..<min(3, pdf.pageCount)).map {
+                PatternPage(number: $0 + 1, text: pdf.page(at: $0)?.string ?? "", usedOCR: false)
+            }
+            let designer = PatternPlan.designer(pages, known: SavedPattern.designers(data.patterns ?? []))
             try Self.prepareDirectories()
             let filename = UUID().uuidString + ".pdf"
             let target = Self.patternsDirectory.appendingPathComponent(filename)
             try bytes.write(to: target, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
-            let pattern = SavedPattern(title: title, filename: filename)
+            let pattern = SavedPattern(title: title, designer: designer, filename: filename)
             do { try changeData { $0.patterns = ($0.patterns ?? []) + [pattern] } } catch {
                 try? FileManager.default.removeItem(at: target)
                 throw error
@@ -46,12 +51,14 @@ struct PatternLibraryView: View {
     @State private var importing = false
     @State private var alphabetical = false
     @State private var category: ProjectIcon? = nil
+    @State private var designer: String? = nil
     @State private var deleting: SavedPattern?
     private var patterns: [SavedPattern] {
         (store.data.patterns ?? []).filter { pattern in
             (query.isEmpty
                 || "\(pattern.title) \(pattern.designer) \(pattern.notes)".localizedCaseInsensitiveContains(query))
                 && (category == nil || pattern.category == category)
+                && (designer.map { pattern.designer.localizedCaseInsensitiveContains($0) } ?? true)
         }.sorted {
             alphabetical
                 ? $0.title.localizedStandardCompare($1.title) == .orderedAscending : $0.createdAt > $1.createdAt
@@ -73,16 +80,16 @@ struct PatternLibraryView: View {
                                 Color.clear.aspectRatio(1.08, contentMode: .fit)
                                     .overlay { PatternThumbnail(pattern: pattern) }.clipped()
                                     .overlay(alignment: .bottomLeading) {
-                                        Text(pattern.category.rawValue).font(.custom("Gaegu-Bold", size: 15))
+                                        Text(pattern.category.rawValue).font(.faunBold(15))
                                             .padding(.horizontal, 9).padding(.vertical, 5)
                                             .background(PurlTheme.blush, in: Capsule()).padding(9)
                                     }
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text(pattern.title).balletHeading(26).lineLimit(3).minimumScaleFactor(0.75)
                                     Text(pattern.designer.isEmpty ? "Add a designer" : pattern.designer)
-                                        .font(.custom("Gaegu-Regular", size: 17)).lineLimit(1)
+                                        .font(.faun(17)).lineLimit(1)
                                     Text(pattern.difficulty.isEmpty ? pattern.notes : pattern.difficulty)
-                                        .font(.custom("Gaegu-Regular", size: 15)).lineLimit(1, reservesSpace: true)
+                                        .font(.faun(15)).lineLimit(1, reservesSpace: true)
                                         .foregroundStyle(.secondary)
                                 }.padding(12)
                             }.foregroundStyle(PurlTheme.ink).background(PurlTheme.blush)
@@ -103,6 +110,13 @@ struct PatternLibraryView: View {
                         Picker("Category", selection: $category) {
                             Text("All patterns").tag(Optional<ProjectIcon>.none)
                             ForEach(ProjectIcon.allCases, id: \.self) { Text($0.rawValue).tag(Optional($0)) }
+                        }
+                        let designers = SavedPattern.designers(store.data.patterns ?? [])
+                        if !designers.isEmpty {
+                            Picker("Designer", selection: $designer) {
+                                Text("All designers").tag(Optional<String>.none)
+                                ForEach(designers, id: \.self) { Text($0).tag(Optional($0)) }
+                            }
                         }
                     } label: {
                         Image(systemName: "line.3.horizontal.decrease.circle")
@@ -125,7 +139,7 @@ struct PatternLibraryView: View {
                         store.report {
                             try store.changeData { $0.patterns?.removeAll { $0.id == pattern.id } }
                             store.removeUnusedPatterns([pattern.filename])
-                            store.removeUnusedMedia([pattern.filename] + [pattern.imageFilename].compactMap { $0 })
+                            store.removeUnusedMedia([pattern.filename] + [pattern.imageFilename].compactMap { $0 } + (pattern.charts ?? []).compactMap(\.imageFilename))
                         }
                     }
                     deleting = nil
@@ -178,7 +192,9 @@ private struct PatternLibraryDetail: View {
                     }
                     Section("Pattern details") {
                         TextField("Title", text: binding.title)
-                        TextField("Designer", text: binding.designer)
+                        ChoiceField(
+                            "Designer", text: binding.designer,
+                            options: SavedPattern.designers(store.data.patterns ?? []))
                         Picker("Category", selection: binding.category) {
                             ForEach(ProjectIcon.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                         }
@@ -211,7 +227,7 @@ private struct PatternLibraryDetail: View {
                                 }
                             }
                         }.disabled(store.data.projects.isEmpty)
-                        Text("Scan the source for sections and charts, then check the results before saving.").font(
+                        Text(pattern.isReady ? "Your checked sections and charts are saved, so there is nothing to scan or type again." : "Scan the source for sections and charts, then check the results before saving.").font(
                             .caption
                         ).foregroundStyle(.secondary)
                         if !pattern.isPDF {

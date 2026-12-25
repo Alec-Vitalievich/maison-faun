@@ -1,6 +1,19 @@
 import Security
 import SwiftUI
 
+enum StashLayout: String, CaseIterable {
+    case large = "Large"
+    case compact = "Compact"
+    case tiles = "Tiles"
+    var icon: String {
+        switch self {
+        case .large: return "rectangle.grid.1x2"
+        case .compact: return "list.bullet"
+        case .tiles: return "square.grid.3x3"
+        }
+    }
+}
+
 @MainActor
 struct YarnStashView: View {
     @EnvironmentObject private var store: AppStore
@@ -9,6 +22,7 @@ struct YarnStashView: View {
     @State private var deleting: YarnEntry?
     @State private var inStock = false
     @State private var grouping = "All"
+    @AppStorage("stashLayout") private var layout = StashLayout.large
     private var groups: [String: [YarnEntry]] {
         Dictionary(grouping: yarns) { yarn in
             if grouping == "All" { return "All yarns" }
@@ -26,17 +40,16 @@ struct YarnStashView: View {
     }
     var body: some View {
         List {
-            Section {
-                let all = store.data.yarns ?? []
-                Text("My yarn stash").font(.custom("Gaegu-Bold", size: 32, relativeTo: .title)).fontDesign(.rounded)
-                Text(
-                    "\(all.reduce(0) { $0 + $1.skeins }, specifier: "%.1f") skeins · \(counted(Set(all.map { $0.brand.trimmingCharacters(in: .whitespaces).lowercased() }.filter { !$0.isEmpty }).count, "brand"))"
-                )
-                Toggle("Only yarn in stock", isOn: $inStock)
-            }.listRowBackground(PurlTheme.blush)
-            Picker("Group by", selection: $grouping) {
-                ForEach(["All", "Weight", "Brand"], id: \.self) { Text($0).tag($0) }
-            }.pickerStyle(.segmented)
+            if layout == .large {
+                Section {
+                    Text("My yarn stash").font(.faunBold(32, relativeTo: .title))
+                    Text(totals)
+                    Toggle("Only yarn in stock", isOn: $inStock)
+                }.listRowBackground(PurlTheme.blush)
+                Picker("Group by", selection: $grouping) {
+                    ForEach(["All", "Weight", "Brand"], id: \.self) { Text($0).tag($0) }
+                }.pickerStyle(.segmented)
+            }
             if yarns.isEmpty {
                 ContentUnavailableView(
                     "A home for your yarn", systemImage: "shippingbox",
@@ -45,13 +58,41 @@ struct YarnStashView: View {
             }
             let sections = groups
             ForEach(sections.keys.sorted(), id: \.self) { key in
-                Section(key) {
-                    ForEach(sections[key] ?? []) { yarn in stashRow(yarn) }
+                Section {
+                    if layout == .tiles {
+                        tiles(sections[key] ?? [])
+                    } else {
+                        ForEach(sections[key] ?? []) { yarn in stashRow(yarn) }
+                    }
+                } header: {
+                    // One group needs no heading of its own, so the totals go here.
+                    Text(layout != .large && grouping == "All" ? totals : key).textCase(nil)
                 }
             }
-        }.navigationTitle("Stash").searchable(text: $query, prompt: "Search yarn, colour or location")
+        }.modifier(StashDensity(compact: layout != .large))
+            .navigationTitle("Stash").searchable(text: $query, prompt: "Search yarn, colour or location")
             .scrollContentBackground(.hidden).background(PurlTheme.background)
-            .toolbar { Button("Add yarn", systemImage: "plus") { editing = YarnEntry() } }
+            .navigationBarTitleDisplayMode(layout == .large ? .automatic : .inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Menu {
+                        Picker("Size", selection: $layout) {
+                            ForEach(StashLayout.allCases, id: \.self) { Label($0.rawValue, systemImage: $0.icon).tag($0) }
+                        }
+                        Picker("Group by", selection: $grouping) {
+                            Text("No groups").tag("All")
+                            Text("Weight").tag("Weight")
+                            Text("Brand").tag("Brand")
+                        }
+                        Toggle("Only yarn in stock", isOn: $inStock)
+                    } label: {
+                        Label("Stash layout", systemImage: layout.icon)
+                    }
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Add yarn", systemImage: "plus") { editing = YarnEntry() }
+                }
+            }
             .sheet(item: $editing) { YarnEditor(original: $0) }
             .confirmationDialog(
                 "Remove this yarn from your stash?",
@@ -61,7 +102,7 @@ struct YarnStashView: View {
                 Button("Delete yarn", role: .destructive) {
                     if let yarn = deleting {
                         store.report {
-                            try store.changeData { $0.yarns?.removeAll { $0.id == yarn.id } }
+                            try store.changeData { $0.removeYarn(yarn.id) }
                             if let photo = yarn.photoFilename { store.removeUnusedMedia([photo]) }
                         }
                     }
@@ -69,44 +110,107 @@ struct YarnStashView: View {
                 }
             }
     }
+    private var totals: String {
+        let all = store.data.yarns ?? []
+        let brands = Set(all.map { $0.brand.trimmingCharacters(in: .whitespaces).lowercased() }.filter { !$0.isEmpty })
+        let skeins = all.reduce(0) { $0 + $1.skeins }
+        return String(format: "%.1f skeins", skeins) + " · " + counted(brands.count, "brand")
+    }
+
+    @ViewBuilder
+    private func picture(_ yarn: YarnEntry, size: CGFloat) -> some View {
+        if let photo = yarn.photoFilename {
+            SavedPhoto(filename: photo).frame(width: size, height: size)
+                .clipShape(RoundedRectangle(cornerRadius: size * 0.2))
+        } else {
+            Image(systemName: "circle.hexagongrid.fill").resizable().scaledToFit().foregroundStyle(PurlTheme.babyPink)
+                .padding(size * 0.2).frame(width: size, height: size)
+        }
+    }
+
+    private func tiles(_ yarns: [YarnEntry]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 74), spacing: 8)], alignment: .leading, spacing: 10) {
+            ForEach(yarns) { yarn in
+                Button {
+                    editing = yarn
+                } label: {
+                    VStack(spacing: 2) {
+                        picture(yarn, size: 54)
+                        Text(yarn.name).font(.faunBold(15, relativeTo: .caption)).lineLimit(1)
+                        Text(yarn.colourway.isEmpty ? yarn.skeinsText() : yarn.colourway)
+                            .font(.faun(13, relativeTo: .caption2)).lineLimit(1).foregroundStyle(.secondary)
+                    }.frame(maxWidth: .infinity)
+                }.buttonStyle(.plain).contextMenu {
+                    Button("Add colourway", systemImage: "paintpalette") { editing = yarn.colourCopy() }
+                    Button("Delete", systemImage: "trash", role: .destructive) { deleting = yarn }
+                }
+                .accessibilityLabel(
+                    [yarn.name, yarn.brand, yarn.colourway, yarn.skeinsText()].filter { !$0.isEmpty }.joined(separator: ", "))
+            }
+        }.listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
+    }
+
+    private func compactLabel(_ yarn: YarnEntry) -> some View {
+        HStack(spacing: 10) {
+            picture(yarn, size: 30)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(yarn.name).font(.faunBold(18, relativeTo: .subheadline)).lineLimit(1)
+                Text([yarn.brand, yarn.colourway].filter { !$0.isEmpty }.joined(separator: " · "))
+                    .font(.faun(14, relativeTo: .caption2)).lineLimit(1).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 4)
+            Text(yarn.skeinsText()).font(.faun(15, relativeTo: .caption)).lineLimit(1)
+        }.contentShape(Rectangle())
+    }
+
+    private func largeLabel(_ yarn: YarnEntry) -> some View {
+        HStack(spacing: 14) {
+            picture(yarn, size: 68)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(yarn.name).font(.faunBold(21, relativeTo: .headline))
+                Text(
+                    [yarn.brand, yarn.weight, yarn.colourway, yarn.dyeLot].filter { !$0.isEmpty }.joined(
+                        separator: " · ")
+                ).font(
+                    .caption
+                ).foregroundStyle(.secondary)
+                Text(
+                    "\(yarn.skeinsText()) · \(yarn.gramsRemaining, specifier: "%.1f") g remaining"
+                ).font(.faun(15, relativeTo: .caption))
+                if !yarn.location.isEmpty {
+                    Text(yarn.location).font(.faun(15, relativeTo: .caption))
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
     private func stashRow(_ yarn: YarnEntry) -> some View {
         Button {
             editing = yarn
         } label: {
-            HStack(spacing: 14) {
-                if let photo = yarn.photoFilename {
-                    SavedPhoto(filename: photo).frame(width: 68, height: 68).clipShape(
-                        RoundedRectangle(cornerRadius: 14))
-                } else {
-                    Image(systemName: "circle.hexagongrid.fill").font(.largeTitle).foregroundStyle(
-                        PurlTheme.babyPink
-                    ).frame(width: 68, height: 68)
-                }
-                VStack(alignment: .leading, spacing: 5) {
-                    Text(yarn.name).font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
-                    Text(
-                        [yarn.brand, yarn.weight, yarn.colourway, yarn.dyeLot].filter { !$0.isEmpty }.joined(
-                            separator: " · ")
-                    ).font(
-                        .caption
-                    ).foregroundStyle(.secondary)
-                    Text(
-                        "\(yarn.skeinsText()) · \(yarn.gramsRemaining, specifier: "%.1f") g remaining"
-                    ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
-                    if !yarn.location.isEmpty {
-                        Text(yarn.location).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
+            if layout == .compact { compactLabel(yarn) } else { largeLabel(yarn) }
         }.buttonStyle(.plain).swipeActions { Button("Delete", role: .destructive) { deleting = yarn } }
-
+            .listRowInsets(
+                layout == .compact ? EdgeInsets(top: 3, leading: 12, bottom: 3, trailing: 12) : nil)
             .contextMenu {
                 Button("Add colourway", systemImage: "paintpalette") { editing = yarn.colourCopy() }
             }
             .swipeActions(edge: .leading) {
                 Button("Colourway", systemImage: "plus") { editing = yarn.colourCopy() }.tint(PurlTheme.thread)
             }
+    }
+}
+
+/// Rows as short as their contents, with little space between groups.
+private struct StashDensity: ViewModifier {
+    let compact: Bool
+    func body(content: Content) -> some View {
+        if compact {
+            content.environment(\.defaultMinListRowHeight, 34).listSectionSpacing(.compact)
+        } else {
+            content
+        }
     }
 }
 
@@ -134,20 +238,29 @@ private struct YarnEditor: View {
             Form {
                 Section {
                     Button("Find yarn on Ravelry", systemImage: "magnifyingglass") { lookup = true }
-                    Menu("Use saved yarn or starter") {
-                        ForEach(YarnEntry.catalogue(store.data.yarns ?? [])) { yarn in
-                            Button(yarn.brand + " · " + yarn.name) { draft.applySpecs(yarn) }
-                        }
+                    NavigationLink {
+                        SavedYarnList { draft.applySpecs($0) }
+                    } label: {
+                        Label("Choose a yarn I’ve used", systemImage: "clock.arrow.circlepath")
                     }
                     Text("Long-press any stash entry to add another colourway.").font(.footnote)
                 }
                 Section("Yarn") {
                     TextField("Yarn name", text: $draft.name)
-                    TextField("Brand", text: $draft.brand)
-                    TextField("Colourway / colour number", text: $draft.colourway)
+                    ChoiceField("Brand", text: $draft.brand, options: store.data.yarnOptions(\.brand))
+                    ForEach(YarnEntry.suggestions(for: draft, in: store.data.knownYarns)) { yarn in
+                        Button {
+                            draft.applySpecs(yarn)
+                        } label: {
+                            Label("Use \(yarn.brand) \(yarn.name)", systemImage: "text.badge.checkmark")
+                        }
+                    }
+                    ChoiceField(
+                        "Colourway / colour number", text: $draft.colourway,
+                        options: store.data.yarnOptions(\.colourway, for: draft))
                     TextField("Dye lot", text: $draft.dyeLot)
-                    TextField("Fibre, e.g. 100% silk", text: $draft.fibre)
-                    TextField("Weight, e.g. fingering", text: $draft.weight)
+                    ChoiceField("Fibre, e.g. 100% silk", text: $draft.fibre, options: store.data.yarnOptions(\.fibre))
+                    ChoiceField("Weight, e.g. fingering", text: $draft.weight, options: store.data.yarnOptions(\.weight))
                 }
                 Section("What is left") {
                     Picker("Enter remaining quantity", selection: $byWeight) {
@@ -191,15 +304,15 @@ private struct YarnEditor: View {
                     }
                     Text(
                         "\(draft.gramsRemaining, specifier: "%.1f") g · \(draft.skeins * draft.metresPerSkein, specifier: "%.0f") m remaining"
-                    ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption))
-                    TextField("Storage location", text: $draft.location)
+                    ).font(.faun(15, relativeTo: .caption))
+                    ChoiceField("Storage location", text: $draft.location, options: store.data.yarnOptions(\.location))
                     Picker("Using for", selection: $draft.projectID) {
                         Text("No project").tag(Optional<UUID>.none)
                         ForEach(store.data.projects) { Text($0.name).tag(Optional($0.id)) }
                     }
                     Text(
                         "Update the quantity after using yarn. Linking a project does not subtract yarn automatically."
-                    ).font(.custom("Gaegu-Regular", size: 15, relativeTo: .caption)).foregroundStyle(.secondary)
+                    ).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                 }
                 Section("Photo") {
                     if let photo = draft.photoFilename {
@@ -231,6 +344,35 @@ private struct YarnEditor: View {
                     }
                 }
         }.onDisappear { store.removeUnusedMedia(newPhotos) }
+    }
+}
+
+/// Everything in the stash, yarns removed from it, and a few to start with.
+@MainActor
+private struct SavedYarnList: View {
+    @EnvironmentObject private var store: AppStore
+    @Environment(\.dismiss) private var dismiss
+    let choose: (YarnEntry) -> Void
+    @State private var query = ""
+    var body: some View {
+        List(
+            store.data.knownYarns.filter {
+                query.isEmpty || "\($0.brand) \($0.name) \($0.weight) \($0.fibre)".localizedCaseInsensitiveContains(query)
+            }
+        ) { yarn in
+            Button {
+                choose(yarn)
+                dismiss()
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text([yarn.brand, yarn.name].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.faunBold(20, relativeTo: .headline))
+                    Text([yarn.weight, yarn.fibre].filter { !$0.isEmpty }.joined(separator: " · "))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+        }.searchable(text: $query, prompt: "Search brand or yarn").navigationTitle("Yarns I’ve used")
+            .navigationBarTitleDisplayMode(.inline)
     }
 }
 

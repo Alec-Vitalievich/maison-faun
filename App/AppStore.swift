@@ -4,7 +4,12 @@ import Foundation
 @MainActor
 final class AppStore: ObservableObject {
     static let shared = AppStore()
-    @Published private(set) var data = AppData()
+    @Published private(set) var data = AppData() {
+        didSet {
+            let look = data.preferences?.appearance
+            if look != oldValue.preferences?.appearance { Look.use(look) }
+        }
+    }
     @Published var errorMessage: String?
     /// A page covers the whole screen and shows its own notices.
     @Published var fullScreenOpen = false
@@ -328,6 +333,9 @@ final class AppStore: ObservableObject {
                 let old = archive.data.patterns![i]
                 archive.data.patterns?[i].filename = (old.isPDF ? pdfs[old.filename] : images[old.filename])!
                 if let image = old.imageFilename { archive.data.patterns?[i].imageFilename = images[image] }
+                for c in old.charts?.indices ?? 0..<0 {
+                    if let name = old.charts?[c].imageFilename { archive.data.patterns?[i].charts?[c].imageFilename = images[name] }
+                }
                 if old.guide != nil {
                     archive.data.patterns?[i].guide?.filename = (old.isPDF ? pdfs[old.filename] : images[old.filename])!
                 }

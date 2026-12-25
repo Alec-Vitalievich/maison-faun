@@ -7,11 +7,13 @@ struct SectionEditor: View {
     @State private var kind: Int
     @State private var target: String
     @State private var goal: String
+    private let original: GuideStep
     let charts: [KnittingChart]
     let pageCount: Int
     var save: (GuideStep) -> Void
 
     init(original: GuideStep, charts: [KnittingChart], pageCount: Int, save: @escaping (GuideStep) -> Void) {
+        self.original = original
         self.charts = charts
         self.pageCount = pageCount
         self.save = save
@@ -44,10 +46,15 @@ struct SectionEditor: View {
                             Text("Choose…").tag(UUID?.none)
                             ForEach(charts) { chart in Text(chart.name).tag(Optional(chart.id)) }
                         }
-                        Stepper(
-                            "Repeats  ·  \(draft.chartPasses ?? 1)",
-                            value: Binding(get: { draft.chartPasses ?? 1 }, set: { draft.chartPasses = $0 }),
-                            in: 1...999)
+                        if draft.openEnded != true {
+                            Stepper(
+                                "Repeats  ·  \(draft.chartPasses ?? 1)",
+                                value: Binding(get: { draft.chartPasses ?? 1 }, set: { draft.chartPasses = $0 }),
+                                in: 1...999)
+                        }
+                        Toggle(
+                            "Repeat until I finish the section",
+                            isOn: Binding(get: { draft.openEnded == true }, set: { draft.openEnded = $0 ? true : nil }))
                         if charts.isEmpty { Text("Add a chart first, or choose Written for now.") }
                     }
                 } else if kind == 1 {
@@ -75,7 +82,13 @@ struct SectionEditor: View {
                                 draft.chartID = nil
                                 draft.chartPasses = nil
                             }
+                            if kind != 2 { draft.openEnded = nil }
                             draft.rowGoal = kind == 0 ? Int(goal) : nil
+                            if kind != 0 {
+                                draft.rowRepeat = nil
+                            } else if draft.instruction != original.instruction {
+                                draft.rowRepeat = WorkWording.rowRepeat(draft.instruction)?.rows
+                            }
                             save(draft)
                             dismiss()
                         }.disabled(!valid)
@@ -99,12 +112,12 @@ struct CastOnCard: View {
         PurlCard {
             VStack(spacing: 12) {
                 HStack {
-                    Label("Cast on", systemImage: "plus.circle").font(.custom("Gaegu-Bold", size: 21, relativeTo: .headline))
+                    Label("Cast on", systemImage: "plus.circle").font(.faunBold(21, relativeTo: .headline))
                     Spacer()
                     Button(target.map { "\($0) sts   ✎" } ?? "Set target") {
                         field = value.target.map(String.init) ?? ""
                         edit = true
-                    }.font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline))
+                    }.font(.faunBold(18, relativeTo: .subheadline))
                 }
                 Text("\(value.count)").font(.system(size: 68, weight: .semibold, design: .rounded))
                     .monospacedDigit().contentTransition(.numericText()).minimumScaleFactor(0.5).lineLimit(1)
@@ -119,7 +132,7 @@ struct CastOnCard: View {
                             ? "Target reached"
                             : value.count < target
                                 ? "\(target-value.count) \(target-value.count == 1 ? "stitch" : "stitches") left" : "\(value.count-target) over target"
-                    ).font(.custom("Gaegu-Bold", size: 18, relativeTo: .subheadline))
+                    ).font(.faunBold(18, relativeTo: .subheadline))
                 }
                 ForEach([1, -1], id: \.self) { sign in
                     HStack(spacing: 12) {
@@ -130,16 +143,16 @@ struct CastOnCard: View {
                                 update(next)
                                 UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                             } label: {
-                                Text((sign > 0 ? "+" : "−") + String(amount)).font(.custom("Gaegu-Bold", size: 24, relativeTo: .title3))
+                                Text((sign > 0 ? "+" : "−") + String(amount)).font(.faunBold(24, relativeTo: .title3))
                                     .frame(maxWidth: .infinity, minHeight: 48)
-                                    .foregroundStyle(Color(chartHex: "643045"))
+                                    .foregroundStyle(PurlTheme.onSoft)
                                     .background(
-                                        sign > 0 ? PurlTheme.babyPink : Color(chartHex: "F4E9EF"), in: Capsule())
+                                        sign > 0 ? PurlTheme.babyPink : PurlTheme.faint, in: Capsule())
                             }.buttonStyle(.plain).disabled(sign < 0 && value.count == 0)
                         }
                     }
                 }
-                Button("Reset stitches") { reset = true }.font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).disabled(value.count == 0)
+                Button("Reset stitches") { reset = true }.font(.faun(16, relativeTo: .footnote)).disabled(value.count == 0)
             }
         }
         .overlay { FaunLace() }
@@ -176,7 +189,7 @@ struct CastOnView: View {
                     }.disabled(project.review?.completedAt != nil)
                     Text(
                         "This quick counter keeps stitches separate from rows. Your guide also saves a count for each cast-on section."
-                    ).font(.custom("Gaegu-Regular", size: 16, relativeTo: .footnote)).foregroundStyle(.secondary)
+                    ).font(.faun(16, relativeTo: .footnote)).foregroundStyle(.secondary)
                 }.padding()
             }
         }.background(PurlTheme.background).navigationTitle("Cast on").navigationBarTitleDisplayMode(.inline)
