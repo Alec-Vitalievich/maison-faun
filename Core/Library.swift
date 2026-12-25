@@ -152,10 +152,12 @@ extension PatternGuide {
             if let cast = match.castOn { steps[i].castOn = CastOn(count: cast.count, target: cast.target ?? steps[i].castOn?.target) }
         }
         // Sections that are new to the guide, but not to your knitting.
-        let done = old.steps.filter(\.isComplete).map { plain($0.instruction) }
+        // A cast-on or a chart kept its other wording out of the way, so ribbing found there may have been missed.
+        let finished = old.steps.allSatisfy(\.isComplete)
+        let done = old.steps.filter { $0.isComplete && $0.castOn == nil && $0.chartID == nil }.map { plain($0.instruction) }
         for i in steps.indices where matches[i] == nil && steps[i].castOn == nil {
             let words = plain(steps[i].instruction)
-            if done.count == old.steps.count || !words.isEmpty && done.contains(where: { $0.contains(words) }) {
+            if finished || !words.isEmpty && done.contains(where: { $0.contains(words) }) {
                 steps[i].isComplete = true
             }
         }

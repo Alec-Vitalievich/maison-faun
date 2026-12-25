@@ -292,10 +292,20 @@ final class PatternWordingTests: XCTestCase {
         XCTAssertEqual(going.active?.chartID, chart.id)
         XCTAssertEqual(going.active?.rowsWorked, 20)
         XCTAssertEqual(going.steps.map(\.isComplete), [true, true, false, false, false])
-        // Past the old chart section, which held the last ribbing too.
+        // The finished chart section hid the last ribbing, so that comes before binding off.
         let later = try XCTUnwrap(dated(active: 2, done: 2).improved(charts: [chart, own]))
-        XCTAssertEqual(later.active?.title, "Bind off")
-        XCTAssertEqual(later.steps.map(\.isComplete), [true, false, true, true, false])
+        XCTAssertEqual(later.active?.stopText(in: [chart], sizing: nil), "Until 5 cm")
+        XCTAssertEqual(later.steps.map(\.isComplete), [true, false, true, false, false])
+        // The same goes for ribbing buried in a finished cast-on.
+        var buried = dated(active: 1, done: 1)
+        buried.steps[0].instruction = "Cast on 80 sts.\nWork in 2x2 rib until the neck measures 18 cm.\nChange to 4 mm needles."
+        let found = try XCTUnwrap(buried.improved(charts: [chart, own]))
+        XCTAssertEqual(found.steps.map(\.isComplete), [true, false, false, false, false])
+        XCTAssertEqual(found.active?.stopText(in: [chart], sizing: nil), "Until 18 cm")
+        // An ordinary section showed all its wording, so its parts are done with it.
+        var split = dated(active: 1, done: 1)
+        split.steps.insert(GuideStep(title: "Neck", instruction: "Hold two strands together.\nWork in 2x2 rib until the neck measures 18 cm.", pageNumber: 1, isComplete: true), at: 1)
+        XCTAssertEqual(split.improved(charts: [chart, own])?.active?.chartID, chart.id)
         // Finished knitting stays finished, and is never asked about.
         XCTAssertNil(dated(active: 2, done: 3).improved(charts: [chart, own]))
         XCTAssertTrue(dated(active: 2, done: 3).rebuilt(charts: [chart, own]).steps.allSatisfy(\.isComplete))
