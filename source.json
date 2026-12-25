@@ -14,6 +14,16 @@
       "localizedDescription": "Knitting patterns, project notes and a linked row counter.",
       "versions": [
         {
+          "version": "2.7.0",
+          "buildVersion": "19",
+          "size": 10736948,
+          "sha256": "e7ffae9512b10391c69c1f11c7db7cd888e63e57302e1eb6ef61c9526a15db6d",
+          "minOSVersion": "17.0",
+          "downloadURL": "https://github.com/Alec-Vitalievich/maison-faun/releases/download/v2.7.0/MaisonFaun.ipa",
+          "date": "2026-12-25T12:34:22Z",
+          "localizedDescription": "Keep ribbing in scanned patterns, stop charts when their repeats are done, repair saved patterns and charts, and make the app your own"
+        },
+        {
           "version": "2.6.1",
           "buildVersion": "18",
           "size": 10389141,
