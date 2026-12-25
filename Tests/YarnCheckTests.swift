@@ -285,13 +285,20 @@ final class YarnCheckTests: XCTestCase {
             ("52", 52.0), ("52.5", 52.5), ("52,5", 52.5), (" 0,25 ", 0.25), (",5", 0.5), ("7.", 7), ("٥٢٫٥", 52.5),
             ("100000", 100_000), ("1.239", 1.24), ("0", 0),
         ] { XCTAssertEqual(YarnWeighing.grams(from: text), grams, text) }
-        for text in ["", " ", ".", ",", "-5", "1,234.5", "1.2.3", "52 g", "100001", "1e3", "nan", "inf", "½"] {
+        for text in ["", " ", ".", ",", "-5", "1,2,3", "1.234,5.6", "12,34.5", "1.2.3", "52 g", "100001", "1e3", "nan", "inf", "½"] {
             XCTAssertNil(YarnWeighing.grams(from: text), text)
         }
+        for (text, name, amount) in [
+            ("1,234", "en_US", 1234.0), ("1,234.5", "en_US", 1234.5), ("1.234", "en_US", 1.234), ("1,234", "de_DE", 1.234),
+            ("1.234", "de_DE", 1234), ("1.234,5", "de_DE", 1234.5), ("0,125", "en_US", 0.125), ("12,5", "en_US", 12.5),
+            ("1,234,567", "en_US", 1_234_567), ("12", "en_US", 12), ("0", "en_US", 0),
+        ] { XCTAssertEqual(YarnWeighing.amount(from: text, locale: Locale(identifier: name)), amount, "\(text) \(name)") }
         // What the editor shows can be read back.
         for name in ["en_AU", "de_DE", "fr_FR"] {
             let text = YarnWeighing.number(1234.25, grouping: false, locale: Locale(identifier: name))
-            XCTAssertEqual(YarnWeighing.grams(from: text), 1234.25, text)
+            XCTAssertEqual(YarnWeighing.grams(from: text, locale: Locale(identifier: name)), 1234.25, text)
+            let thousandth = YarnWeighing.number(1.234, places: 3, grouping: false, locale: Locale(identifier: name))
+            XCTAssertEqual(YarnWeighing.amount(from: thousandth, locale: Locale(identifier: name)), 1.234, thousandth)
         }
         XCTAssertEqual(YarnWeighing.number(52.5, locale: Locale(identifier: "de_DE")), "52,5")
     }

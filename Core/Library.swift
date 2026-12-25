@@ -98,6 +98,31 @@ extension PatternGuide {
         return new
     }
 
+    /// The sections from before the last rebuild, with the knitting done since then.
+    func restoringPrevious() -> PatternGuide? {
+        guard var earlier = previousSteps else { return nil }
+        let known = Set(earlier.map(\.id))
+        var active: UUID?
+        for i in earlier.indices {
+            guard let now = steps.firstIndex(where: { $0.id == earlier[i].id }) else { continue }
+            // One earlier section may be several now. It is done when all of them are.
+            let parts = [steps[now]] + steps[(now + 1)...].prefix { !known.contains($0.id) }
+            if parts.contains(where: { $0.id == self.active?.id }) { active = earlier[i].id }
+            earlier[i].isComplete = earlier[i].isComplete || parts.allSatisfy(\.isComplete)
+            earlier[i].rowsWorked = steps[now].rowsWorked
+            earlier[i].sectionCounterID = steps[now].sectionCounterID
+            earlier[i].lastWorkedAt = parts.compactMap(\.lastWorkedAt).max()
+            if let count = steps[now].castOn?.count { earlier[i].castOn?.count = count }
+        }
+        var new = self
+        new.steps = earlier
+        new.previousSteps = nil
+        new.reviewed = false
+        new.resize(from: nil)
+        new.activeStepID = active
+        return new
+    }
+
     /// Better sections for a guide saved by an earlier version. Nil when nothing would change or the knitting is done.
     func improved(charts: [KnittingChart]) -> PatternGuide? {
         guard isDated, !steps.allSatisfy(\.isComplete) else { return nil }

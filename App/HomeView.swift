@@ -159,19 +159,20 @@ struct HomeView: View {
             Button {
                 adding = true
             } label: {
-                Image(systemName: "plus").frame(width: 44, height: 44).background(PurlTheme.blush, in: Circle())
+                Image(systemName: "plus").font(.system(size: 19)).frame(width: 44, height: 44).background(PurlTheme.blush, in: Circle())
             }
             .accessibilityLabel("New project")
             Button {
                 settings = true
             } label: {
-                Image(systemName: "gearshape").frame(width: 44, height: 44).background(
+                Image(systemName: "gearshape").font(.system(size: 19)).frame(width: 44, height: 44).background(
                     PurlTheme.blush, in: Circle())
             }
             .accessibilityLabel("Settings")
         }
     }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
     @AppStorage("homeBannerRevision") private var bannerRevision = ""
     private var garden: some View {
         VStack(spacing: 12) {
@@ -202,8 +203,12 @@ struct HomeView: View {
         return "\(progress.title), row \(progress.row)"
     }
     private func currentCard(_ project: KnittingProject) -> some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 16) {
+        // The largest text sizes need the full width, so the photo goes underneath.
+        let layout =
+            typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 16)) : AnyLayout(HStackLayout(spacing: 16))
+        return VStack(alignment: .leading, spacing: 12) {
+            layout {
                 VStack(alignment: .leading, spacing: 7) {
                     Text(project.clock.isRunning ? "TIMER RUNNING" : "ON MY NEEDLES").tracking(1.3).font(
                         .caption2.bold())
@@ -222,7 +227,7 @@ struct HomeView: View {
                         }
                     }
                 }
-                Spacer(minLength: 0)
+                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
                 Button {
                     appearance = project
                 } label: {
@@ -242,7 +247,7 @@ struct HomeView: View {
             }
             if let fraction = project.completion {
                 HStack {
-                    ProgressView(value: fraction).tint(PurlTheme.thread)
+                    ProgressView(value: fraction).tint(PurlTheme.thread).accessibilityLabel("Project progress")
                     Text(fraction, format: .percent.precision(.fractionLength(0))).font(.faunBold(15, relativeTo: .caption))
                         .monospacedDigit()
                 }
@@ -381,7 +386,12 @@ private struct PreferencesView: View {
         Task { @MainActor in
             defer { saving = false }
             do {
-                try await WeeklyReminder.configure(enabled: sunday)
+                // A reminder that can’t be set up doesn’t stop the other settings from being saved.
+                var refused: String?
+                do { try await WeeklyReminder.configure(enabled: sunday) } catch {
+                    refused = error.localizedDescription
+                    sunday = false
+                }
                 try store.changeData {
                     var prefs = $0.preferences ?? UserPreferences()
                     prefs.name = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
@@ -395,6 +405,10 @@ private struct PreferencesView: View {
                     // The whole app is drawn again, so let this page close first.
                     try? await Task.sleep(for: .milliseconds(500))
                     try store.changeData { $0.preferences?.appearance = chosen }
+                }
+                if let refused {
+                    try? await Task.sleep(for: .milliseconds(500))
+                    store.errorMessage = refused + " Your other settings are saved."
                 }
             } catch { store.errorMessage = error.localizedDescription }
         }

@@ -6,6 +6,7 @@ struct ChartListView: View {
     @EnvironmentObject private var store: AppStore
     let projectID: UUID
     @State private var adding = false
+    @State private var deleting: KnittingChart?
     var body: some View {
         List {
             Section {
@@ -25,26 +26,37 @@ struct ChartListView: View {
                             ).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                         }
                     }.swipeActions {
-                        Button("Delete", role: .destructive) {
-                            store.report {
-                                try store.changeProject(projectID) { project in
-                                    project.charts?.removeAll { $0.id == chart.id }
-                                    if var guide = project.pattern {
-                                        for i in guide.steps.indices where guide.steps[i].chartID == chart.id {
-                                            guide.steps[i].chartID = nil
-                                        }
-                                        project.pattern = guide
-                                    }
-                                }
-                            }
-                            if let name = chart.imageFilename { store.removeUnusedMedia([name]) }
-                        }
+                        Button("Delete") { deleting = chart }.tint(.red)
                     }
                 }
                 Button("Add chart", systemImage: "plus") { adding = true }
             }
         }.navigationTitle("Chart studio").navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $adding) { NewChartView(projectID: projectID) }
+            .confirmationDialog(
+                "Delete \(deleting?.name ?? "chart")? Your place in it is deleted too.",
+                isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                titleVisibility: .visible
+            ) {
+                Button("Delete chart", role: .destructive) {
+                    if let chart = deleting { delete(chart) }
+                    deleting = nil
+                }
+            }
+    }
+    private func delete(_ chart: KnittingChart) {
+        store.report {
+            try store.changeProject(projectID) { project in
+                project.charts?.removeAll { $0.id == chart.id }
+                if var guide = project.pattern {
+                    for i in guide.steps.indices where guide.steps[i].chartID == chart.id {
+                        guide.steps[i].chartID = nil
+                    }
+                    project.pattern = guide
+                }
+            }
+        }
+        if let name = chart.imageFilename { store.removeUnusedMedia([name]) }
     }
 }
 
@@ -382,6 +394,7 @@ private struct ChartEditor: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.dismiss) private var dismiss
     let projectID: UUID
+    private let original: KnittingChart
     @State private var draft: KnittingChart
     @State private var selected = "knit"
     @State private var editingSymbol: ChartSymbol?
@@ -389,6 +402,7 @@ private struct ChartEditor: View {
     @State private var cell = 30.0
     init(projectID: UUID, chart: KnittingChart) {
         self.projectID = projectID
+        original = chart
         _draft = State(initialValue: chart)
     }
     var body: some View {
@@ -498,7 +512,12 @@ private struct ChartEditor: View {
                         Button("Save") {
                             store.report {
                                 draft.currentStitch = 0
-                                draft.finished = false
+                                // A new name or colour doesn’t undo a chart you’ve finished.
+                                if draft.cells != original.cells || draft.rows != original.rows
+                                    || draft.columns != original.columns
+                                {
+                                    draft.finished = false
+                                }
                                 draft.detectionReviewed = true
                                 try store.changeChart(projectID: projectID, chartID: draft.id) { $0 = draft }
                                 dismiss()

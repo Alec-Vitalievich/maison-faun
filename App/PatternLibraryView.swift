@@ -85,7 +85,7 @@ struct PatternLibraryView: View {
                                             .background(PurlTheme.blush, in: Capsule()).padding(9)
                                     }
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(pattern.title).balletHeading(26).lineLimit(3).minimumScaleFactor(0.75)
+                                    Text(pattern.shownTitle).balletHeading(26).lineLimit(3).minimumScaleFactor(0.75)
                                     Text(pattern.designer.isEmpty ? "Add a designer" : pattern.designer)
                                         .font(.faun(17)).lineLimit(1)
                                     Text(pattern.difficulty.isEmpty ? pattern.notes : pattern.difficulty)
@@ -201,18 +201,8 @@ private struct PatternLibraryDetail: View {
                         TextField("Difficulty", text: binding.difficulty)
                         TextField("Notes", text: binding.notes, axis: .vertical)
                         Button("Save details") {
-                            store.report {
-                                try store.changeData {
-                                    if let i = $0.patterns?.firstIndex(where: { $0.id == patternID }) {
-                                        $0.patterns?[i].title = binding.wrappedValue.title
-                                        $0.patterns?[i].designer = binding.wrappedValue.designer
-                                        $0.patterns?[i].category = binding.wrappedValue.category
-                                        $0.patterns?[i].difficulty = binding.wrappedValue.difficulty
-                                        $0.patterns?[i].notes = binding.wrappedValue.notes
-                                    }
-                                }
-                            }
-                        }
+                            store.report { try saveDetails() }
+                        }.disabled(binding.wrappedValue.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                     Section("Knit this pattern") {
                         Button("Start a new project") { use(pattern, projectID: nil) }
@@ -234,7 +224,7 @@ private struct PatternLibraryDetail: View {
                             Menu("Add only as a chart image") {
                                 ForEach(store.data.projects) { project in
                                     Button(project.name) {
-                                        var chart = KnittingChart(name: pattern.title)
+                                        var chart = KnittingChart(name: pattern.shownTitle)
                                         chart.imageFilename = pattern.filename
                                         store.report {
                                             try store.changeProject(project.id) {
@@ -252,7 +242,7 @@ private struct PatternLibraryDetail: View {
                     if pattern.isPDF {
                         PDFSheet(url: AppStore.patternsDirectory.appendingPathComponent(pattern.filename), page: 1)
                     } else {
-                        PatternImageSheet(filename: pattern.filename, title: pattern.title)
+                        PatternImageSheet(filename: pattern.filename, title: pattern.shownTitle)
                     }
                 }
             } else {
@@ -283,10 +273,27 @@ private struct PatternLibraryDetail: View {
                 if let destination { ProjectView(projectID: destination) }
             }
     }
+    private func saveDetails() throws {
+        guard let draft else { return }
+        // A pattern keeps its name when the title is cleared.
+        let title = draft.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        try store.changeData {
+            guard let i = $0.patterns?.firstIndex(where: { $0.id == patternID }) else { return }
+            if !title.isEmpty { $0.patterns?[i].title = title }
+            $0.patterns?[i].designer = draft.designer
+            $0.patterns?[i].category = draft.category
+            $0.patterns?[i].difficulty = draft.difficulty
+            $0.patterns?[i].notes = draft.notes
+        }
+    }
+    /// The new project takes its name and details from what is on the page, saved or not.
     private func use(_ pattern: SavedPattern, projectID: UUID?) {
-        chosenProject = projectID
-        destination = nil
-        configuring = true
+        store.report {
+            try saveDetails()
+            chosenProject = projectID
+            destination = nil
+            configuring = true
+        }
     }
 }
 

@@ -69,10 +69,11 @@ final class AppStore: ObservableObject {
             let current = candidate.projects[i]
             let old = project(current.id)
             if !allowRecovery, let old, old == current { continue }
-            let changed = old?.pattern?.active?.id != current.pattern?.active?.id
+            let moved = old?.pattern?.active?.id != current.pattern?.active?.id
+            let changed = moved
                 || old?.guideCounter?.id != current.guideCounter?.id
                 || old?.linkRowsToGuide != current.linkRowsToGuide || allowRecovery
-            candidate.projects[i].alignGuide(select: changed)
+            candidate.projects[i].alignGuide(select: changed, newSection: moved && old?.pattern != nil)
         }
         if reconcile {
             candidate.reconcileTimers(previous: data, at: instant)
@@ -285,9 +286,12 @@ final class AppStore: ObservableObject {
         guard bytes.count < Self.largestBackup else {
             throw PurlError.message("That backup is too large to restore on this device.")
         }
-        var archive = try JSONDecoder().decode(PurlBackup.self, from: bytes)
+        guard var archive = try? JSONDecoder().decode(PurlBackup.self, from: bytes) else {
+            throw PurlError.message(
+                "This file isn’t a Maison Faun backup, or part of it is missing. Your projects haven’t been changed.")
+        }
         guard ["PurlBloom-1", "PurlBloom-2", "PurlBloom-3"].contains(archive.format) else {
-            throw PurlError.message("Choose a Maison Faun or PurlBloom backup file.")
+            throw PurlError.message("Choose a Maison Faun backup file. If it is one, update the app and try again.")
         }
         try archive.data.validate()
         archive.data.migrateWorkspace()

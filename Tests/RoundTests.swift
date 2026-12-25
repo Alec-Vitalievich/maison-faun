@@ -584,3 +584,116 @@ final class LibraryTests: XCTestCase {
         }
     }
 #endif
+
+/// Problems found by testing 2.7.0 more deeply.
+final class DeepTestFixes: XCTestCase {
+    private func project(_ steps: [GuideStep], counters: [RowCounter]) -> KnittingProject {
+        var p = KnittingProject(name: "Cardigan")
+        p.counters = counters
+        p.pattern = PatternGuide(
+            filename: "k.pdf", displayName: "Cardigan", pages: [], steps: steps, warnings: [], activeStepID: steps.first?.id)
+        return p
+    }
+
+    func testRelinkingTheSameCounterKeepsYourPlace() {
+        let body = GuideStep(title: "Body", instruction: "Knit 40 rows.", pageNumber: 1, rowsWorked: 6, rowGoal: 40)
+        // "Rows" is a running total over every section.
+        var p = project(
+            [body],
+            counters: [
+                RowCounter(name: "Rows", value: 31, countsTowardStatistics: true), RowCounter(name: "Repeats", value: 3),
+            ])
+        p.alignGuide(select: true)
+        XCTAssertEqual(p.guideRow, 7)
+        p.linkGuide(to: p.counters[0].id)
+        XCTAssertEqual(p.guideRow, 7)
+        XCTAssertEqual(p.counters[0].value, 31)
+        p.linkGuide(to: p.counters[1].id)
+        XCTAssertEqual(p.guideCounter?.id, p.counters[1].id)
+        XCTAssertEqual(p.guideRow, 3)
+        p.linkGuide(to: p.counters[0].id)
+        XCTAssertEqual(p.guideCounter?.id, p.counters[0].id)
+        XCTAssertEqual(p.guideRow, 3)
+        XCTAssertEqual(p.counters[0].value, 31)
+        p.linkRowsToGuide = false
+        p.linkGuide(to: p.counters[0].id)
+        XCTAssertEqual(p.linkRowsToGuide, true)
+        XCTAssertEqual(p.guideRow, 3)
+    }
+
+    func testTwoSectionsWithOneNameKeepTheirOwnRows() throws {
+        let first = GuideStep(title: "Sleeve", instruction: "Knit 40 rows.", pageNumber: 1, rowGoal: 40)
+        let second = GuideStep(title: "Sleeve", instruction: "Knit 40 rows.", pageNumber: 2, rowGoal: 40)
+        var p = project([first, second], counters: [RowCounter(name: "Sleeve", value: 1)])
+        p.alignGuide(select: true)
+        var data = AppData(projects: [p])
+        for _ in 0..<5 { try data.workRow(projectID: p.id, stepID: first.id, delta: 1) }
+        XCTAssertEqual(data.projects[0].guideRow, 6)
+        data.projects[0].pattern?.activeStepID = second.id
+        data.projects[0].alignGuide(select: true, newSection: true)
+        data.projects[0].alignGuide(select: false)
+        XCTAssertEqual(data.projects[0].guideRow, 1)
+        XCTAssertEqual(data.projects[0].displayCount, 1)
+        for _ in 0..<2 { try data.workRow(projectID: p.id, stepID: second.id, delta: 1) }
+        XCTAssertEqual(data.projects[0].guideRow, 3)
+        data.projects[0].pattern?.activeStepID = first.id
+        data.projects[0].alignGuide(select: true, newSection: true)
+        XCTAssertEqual(data.projects[0].guideRow, 6)
+        XCTAssertEqual(data.projects[0].pattern?.steps.map(\.rowsWorked), [5, 2])
+    }
+
+    func testGoingBackToOldSectionsKeepsNewerRows() {
+        let ids = (0..<3).map { _ in UUID() }
+        func step(_ id: UUID, _ title: String, rows: Int = 0, done: Bool = false) -> GuideStep {
+            var step = GuideStep(title: title, instruction: title, pageNumber: 1, rowsWorked: rows)
+            step.id = id
+            step.isComplete = done
+            return step
+        }
+        var guide = PatternGuide(
+            filename: "k.pdf", displayName: "Guide", pages: [],
+            steps: [
+                step(ids[0], "Hem", rows: 12, done: true), step(ids[1], "Body", rows: 9),
+                step(UUID(), "Body, part 2"), step(ids[2], "Neck"),
+            ], warnings: [], reviewed: true)
+        guide.activeStepID = guide.steps[2].id
+        guide.previousSteps = [step(ids[0], "Hem", rows: 4), step(ids[1], "Body"), step(ids[2], "Neck")]
+        let restored = guide.restoringPrevious()
+        XCTAssertEqual(restored?.steps.map(\.title), ["Hem", "Body", "Neck"])
+        XCTAssertEqual(restored?.steps.map(\.rowsWorked), [12, 9, 0])
+        XCTAssertEqual(restored?.steps.map(\.isComplete), [true, false, false])
+        XCTAssertEqual(restored?.active?.id, ids[1])
+        XCTAssertNil(restored?.previousSteps)
+        guide.steps[1].isComplete = true
+        XCTAssertEqual(guide.restoringPrevious()?.steps[1].isComplete, false)
+        guide.steps[2].isComplete = true
+        XCTAssertEqual(guide.restoringPrevious()?.steps[1].isComplete, true)
+        XCTAssertNil(restored?.restoringPrevious())
+    }
+
+    func testCountsRowsThatAreNotNumbered() {
+        let repeated = WorkWording.targets("Knit 1 row, purl 1 row, repeat these 2 rows 4 times.", chart: false)
+        XCTAssertEqual(repeated.rowGoal, 8)
+        XCTAssertEqual(repeated.rowRepeat, RowRepeat(first: 1, last: 2))
+        XCTAssertEqual(
+            WorkWording.targets("Knit 1 row, purl 1 row. Repeat the last 2 rows 3 more times.", chart: false).rowGoal, 8)
+        XCTAssertEqual(WorkWording.targets("Knit 1 row, purl 1 row.", chart: false).rowGoal, 2)
+        XCTAssertEqual(WorkWording.targets("Work 10 rows.", chart: false).rowGoal, 10)
+        // A count that can’t be worked out is left open instead of stopping you early.
+        XCTAssertNil(WorkWording.targets("Knit 1 row. Repeat these rows as needed.", chart: false).rowGoal)
+    }
+
+    func testPastedListingsReadThousandsAndDecimals() throws {
+        func metres(_ text: String) -> Double? { YarnLookup.pasted(text, base: YarnEntry())?.metresPerSkein }
+        XCTAssertEqual(metres("1,312 yards"), 1200)
+        XCTAssertEqual(metres("1,000 m"), 1000)
+        XCTAssertEqual(metres("262,5 m"), 262.5)
+        XCTAssertEqual(metres("437 yards (400 meters)"), 400)
+        XCTAssertEqual(YarnLookup.pasted("1,000 grams", base: YarnEntry())?.gramsPerSkein, 1000)
+    }
+
+    func testAClearedTitleStillHasAName() {
+        XCTAssertEqual(SavedPattern(title: "  ", filename: "k.pdf").shownTitle, "Untitled pattern")
+        XCTAssertEqual(SavedPattern(title: " Betty ", filename: "k.pdf").shownTitle, "Betty")
+    }
+}

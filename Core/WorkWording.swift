@@ -165,6 +165,23 @@ enum WorkWording {
         groups(#"\b\d{1,3}\s*[(\[][\d\s,;:/–-]+[)\]](?:\s*\d{1,3})?\s*(?:times|repeats|[x×])(?=\W|$)"#, text)?[0]
     }
 
+    private static let plainRow = #"\b(?:work|knit|purl)(?:\s+for)?\s+(\d{1,4})\s+(?:plain )?(?:rows?|rnds?|rounds?)\b"#
+    /// "Repeat these 2 rows", but not "repeat from *".
+    private static let repeatedRows = #"\b(?:repeat|rep)\b[^.;\n*]{0,24}\b(?:rows?|rounds?|rnds?)\b"#
+
+    private static func plainRows(_ text: String) -> [Int] {
+        guard let re = try? NSRegularExpression(pattern: plainRow, options: .caseInsensitive) else { return [] }
+        return re.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap {
+            Range($0.range(at: 1), in: text).flatMap { Int(text[$0]) }
+        }
+    }
+
+    /// "Knit 1 row, purl 1 row, repeat these 2 rows 4 times" counts its rows without numbering them.
+    private static func plainRowsBeforeRepeat(_ text: String) -> Int {
+        guard let start = text.range(of: repeatedRows, options: [.regularExpression, .caseInsensitive]) else { return 0 }
+        return plainRows(String(text[..<start.lowerBound])).reduce(0, +)
+    }
+
     private static let rowWord = #"(?:rows?|rounds?|rnds?)\.?"#
 
     /// "Repeat rows 1–8 9 times" after rows 1 to 8 have been written out.
@@ -177,6 +194,7 @@ enum WorkWording {
             guard a == end + 1 else { return nil }
             end = max(a, Int(g[2]) ?? a)
         }
+        if end == 0 { end = plainRowsBeforeRepeat(text) }
         guard end > 0 else { return nil }
         for line in text.components(separatedBy: CharacterSet(charactersIn: ".;\n"))
         where has(#"\b(?:repeat|rep|work)\b"#, line) && !has(#"^\s*"# + rowWord + #"\s*\d"#, line) {
@@ -224,13 +242,13 @@ enum WorkWording {
         let measured = lengthGoal(text) != nil
         let lines = text.components(separatedBy: .newlines)
         let counts = lines.flatMap { $0.components(separatedBy: ". ") }.compactMap { line -> Int? in
-            guard
-                let g = groups(#"\b(?:work|knit|purl)(?:\s+for)?\s+(\d{1,4})\s+(?:plain )?(?:rows?|rnds?|rounds?)\b"#, line)
-            else { return fabric(line) == nil ? nil : rowCount(line) }
-            return Int(g[1])
+            let plain = plainRows(line)
+            return plain.isEmpty ? (fabric(line) == nil ? nil : rowCount(line)) : plain.reduce(0, +)
         }
         let again = has(#"\b(?:repeat|until|times|every|rep\b)"#, text)
-        if !measured, !counts.isEmpty, counts.count == 1 || !again {
+        // Repeated rows that could not be worked out have no known end.
+        let repeated = has(repeatedRows, text)
+        if !measured, !repeated, !counts.isEmpty, counts.count == 1 || !again {
             let total = counts.reduce(0, +)
             result.rowGoal = total > 0 ? min(999_999, total) : nil
         } else if !measured && !again {

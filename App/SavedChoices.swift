@@ -50,7 +50,7 @@ struct ShelfPicker: View {
                             PatternThumbnail(pattern: pattern).frame(width: 40, height: 48)
                                 .clipShape(RoundedRectangle(cornerRadius: 8))
                             VStack(alignment: .leading, spacing: 2) {
-                                Text(pattern.title).font(.faunBold(20, relativeTo: .headline)).lineLimit(2)
+                                Text(pattern.shownTitle).font(.faunBold(20, relativeTo: .headline)).lineLimit(2)
                                 Text(
                                     [pattern.designer, pattern.isReady ? "Ready to knit" : "Needs a scan"]
                                         .filter { !$0.isEmpty }.joined(separator: " · ")
@@ -87,7 +87,7 @@ struct SavedPatternStart: View {
     var body: some View {
         List {
             Section {
-                Text(pattern.title).balletHeading(31, relativeTo: .title2)
+                Text(pattern.shownTitle).balletHeading(31, relativeTo: .title2)
                 if !pattern.designer.isEmpty { Text(pattern.designer).font(.faunBold(19, relativeTo: .headline)) }
                 Text("Your checked sections and charts are saved with this pattern, so it is ready to start.")
                     .font(.faun(18, relativeTo: .subheadline))
@@ -129,7 +129,7 @@ extension AppStore {
         let id = projectID ?? UUID()
         try changeData { data in
             if projectID == nil {
-                var project = KnittingProject(id: id, name: String(pattern.title.prefix(200)))
+                var project = KnittingProject(id: id, name: String(pattern.shownTitle.prefix(200)))
                 project.icon = pattern.category
                 project.counters[0].countsTowardStatistics = true
                 project.counters[1].countsTowardStatistics = false

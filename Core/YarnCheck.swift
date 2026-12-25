@@ -21,21 +21,48 @@ struct YarnWeighing: Identifiable, Codable, Equatable {
             && date.timeIntervalSince1970.isFinite
     }
 
-    /// Reads a decimal point or a decimal comma, to a hundredth of a gram.
-    static func grams(from text: String) -> Double? {
+    /// Reads a weight to a hundredth of a gram.
+    static func grams(from text: String, locale: Locale = .current) -> Double? {
+        guard let value = amount(from: text, locale: locale), (0...mostGrams).contains(value) else { return nil }
+        return (value * 100).rounded() / 100
+    }
+
+    /// Reads a decimal point or a decimal comma, and separators between thousands.
+    static func amount(from text: String, locale: Locale = .current) -> Double? {
         var plain = ""
         for character in text.trimmingCharacters(in: .whitespacesAndNewlines) {
-            if let digit = character.wholeNumberValue, (0...9).contains(digit) {
+            if let digit = character.wholeNumberValue, (0...9).contains(digit), character.isNumber,
+                character.unicodeScalars.first?.properties.numericType == .decimal
+            {
                 plain += String(digit)
-            } else if [".", ",", "٫"].contains(character), !plain.contains(".") {
+            } else if [".", ","].contains(character) {
+                plain.append(character)
+            } else if character == "٫" {
                 plain += "."
+            } else if character == "٬" {
+                plain += ","
             } else {
                 return nil
             }
         }
-        guard plain.contains(where: \.isNumber), let value = Double(plain), (0...mostGrams).contains(value)
-        else { return nil }
-        return (value * 100).rounded() / 100
+        guard plain.contains(where: \.isNumber) else { return nil }
+        let marks = plain.filter { !$0.isNumber }
+        var decimal: Character?
+        if Set(marks).count == 2 {
+            decimal = marks.last
+        } else if marks.count == 1 {
+            // "1,234" is a thousand in English and a decimal in German. "0,125" is a decimal in both.
+            let thousands = plain.range(of: #"^[1-9][0-9]{0,2}[.,][0-9]{3}$"#, options: .regularExpression) != nil
+            if !(thousands && locale.groupingSeparator == marks) { decimal = marks.first }
+        }
+        let parts = decimal.map { plain.split(separator: $0, omittingEmptySubsequences: false).map(String.init) } ?? [plain]
+        guard parts.count <= 2 else { return nil }
+        var whole = parts[0]
+        if whole.contains(where: { !$0.isNumber }) {
+            guard whole.range(of: #"^[0-9]{1,3}(?:[.,][0-9]{3})+$"#, options: .regularExpression) != nil else { return nil }
+            whole.removeAll { !$0.isNumber }
+        }
+        return Double((whole.isEmpty ? "0" : whole) + "." + (parts.count == 2 && !parts[1].isEmpty ? parts[1] : "0"))
     }
 
     static func number(_ grams: Double, places: Int = 2, grouping: Bool = true, locale: Locale = .current) -> String {
