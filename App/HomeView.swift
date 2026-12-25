@@ -322,10 +322,11 @@ private struct PreferencesView: View {
                 }
                 Section("Home screen photo") {
                     HomeBanner(revision: bannerRevision)
+                    let hasPhoto = !bannerRevision.isEmpty
                     PhotosPicker(selection: $selection, matching: .images) {
-                        Label(bannerRevision.isEmpty ? "Choose photo" : "Replace photo", systemImage: "photo")
+                        Label(hasPhoto ? "Replace photo" : "Choose photo", systemImage: "photo")
                     }
-                    if !bannerRevision.isEmpty {
+                    if hasPhoto {
                         Button("Remove photo", role: .destructive) {
                             store.report {
                                 if FileManager.default.fileExists(atPath: HomeBanner.url.path) {

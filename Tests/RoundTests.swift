@@ -28,7 +28,7 @@ final class PatternWordingTests: XCTestCase {
         for line in [
             "The body is worked in 2x2 rib until it measures 20 cm.", "2x2 ribbing for 20 cm", "Ribbing: K2, P2 for 20 cm.",
             "Work in 2 x 2 rib for 20 cm.", "With smaller needles, work 2×2 rib until\nwork measures 20 cm.",
-            "Rib (k2, p2) for 20 cm / 8 in.", "K2, p2 around for 20 cm.",
+            "Rib (k2, p2) for 20 cm / 8 in.", "K2, p2 around for 20 cm.", "Work 2x2 rib for 20 cm (= 56 rounds).",
         ] {
             for start in ["", "CUFF DETAILS\n", "BODY\nCast on 96 sts.\n", "CHART B\n", "NOTES\nThe body is seamless.\nCast on 96 sts.\n"] {
                 let steps = guide(start + line + "\nFollow Chart A 9 times.").steps
@@ -146,6 +146,51 @@ final class PatternWordingTests: XCTestCase {
         XCTAssertNil(WorkWording.length("With 60 cm circular needles, knit 5 rounds."))
         let missed = guide("GAUGE\nWork 2x2 rib for 10 cm.\nYOKE\nFollow Chart A.", charts: [a])
         XCTAssertEqual(missed.skipped.map(\.text), ["Work 2x2 rib for 10 cm."])
+    }
+
+    /// Long prose, wrapped lines, a length in brackets and a second "repeat" for an optional edging.
+    func testAWholeGarmentReadsInOrder() {
+        let front = """
+            Willow Cape
+            By Example Studio
+            Sizes: S (M) L
+            Length: 50 cm (from the stockinette yoke, incl. garter)
+            Gauge: 4 mm needle: 20 sts = 10 cm
+            PATTERN
+            Willow Cape starts at the neck. A tall ribbed neck comes first and is turned in. The
+            work is then carried on in stockinette stitch, with a lace panel on both sides. The cape in the picture
+            with extra mohair has a neck of its own that was made shorter and is worked to 12 cm.
+
+            ABOUT INCREASES AND DECREASES
+            Bind off: Knit 2 stitches, *pass the first over the second, knit 1*, repeat *-* to the end.
+            CAPE
+            SHAWL
+            The cape is worked in the round with two strands. The ribbed neck is worked on 3 mm circular needle (40 cm). The body is
+            then worked on 4 mm circular needle (40 cm and later 80 cm).
+            Work as follows:
+            Cast on 80 (88) 96 sts on 3 mm circular needle (40 cm). Work in the
+            round in 2 x 2 rib (k2, p2) until the neck measures approx. 18 cm. If you like a shorter
+            neck, work until it measures approx. 12 cm.
+            Change to 4 mm circular needle (40 cm). On the next round, increase 10 (12) 14 sts evenly. The lace panel (Chart A) is now worked at the front and back.
+            Round 1: K 10, work Chart A, k 20, work Chart A, k 10.
+            Round 2: K 10, M1R, work Chart A, M1L, k 20, M1R, work Chart A, M1L, k 10.
+            Repeat Round 1 and 2 until you have worked a total of 28 increase rounds. This corresponds to 7 repeats of Chart A. The work will measure approx. 30 cm. Work 1
+            round in stockinette stitch, and at the same time decrease 1 st on each side of each chart (= 4 sts decreased) = 188 sts.
+            Work garter stitch in the round for a firm edge, as follows:
+            Round 1: Knit
+            Round 2: Purl
+            Repeat these 2 rounds a total of 4 times (= 8 rounds). If you add fringe, repeat Round 1 and 2 a total of 2 times. Bind off loosely.
+            FRINGE
+            Cut strands approx. 25 cm long. Pull each one through the edge from the wrong side to the right side.
+            See video on YouTube
+            Willow Chart: https://www.youtube.com/watch?v=example
+            """
+        let draft = guide(front, charts: [a])
+        let steps = draft.steps
+        XCTAssertEqual(steps.map(\.title), ["Cast on", "Shawl · 2×2 ribbing", "Shawl", "Chart A", "Stockinette stitch", "Garter stitch", "Bind off", "Fringe"])
+        XCTAssertEqual(steps.map { $0.stopText(in: [a], sizing: nil) },
+            [nil, "Until 18 cm", nil, "7 repeats · 56 rows", "1 row", "4 repeats · 8 rows", nil, nil])
+        XCTAssertTrue(draft.skipped.isEmpty, "\(draft.skipped)")
     }
 
     func testChartOnItsOwnStopsWithTheGuide() {

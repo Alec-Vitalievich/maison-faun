@@ -143,8 +143,22 @@ enum PatternPlan {
         return nil
     }
 
+    private static func works(_ line: String) -> Bool {
+        groups(#"^(?:then\s+)?(?:work(?! as follows)|knit|purl|k\s?\d|p\s?\d|rows?|rounds?|rnds?|join|pick up|begin|start|continue|repeat|place|slip|make|bind off|cast off)\b"#, line) != nil
+    }
     private static func plainRows(_ line: String) -> Bool {
         groups(#"^(?:then\s+)?(?:knit|purl|work) \d+ (?:plain )?(?:rows?|rounds?|rnds?)\b"#, line) != nil
+    }
+    /// "Work 1 round in stockinette, decreasing on each side of each chart" is no longer the chart itself.
+    private static func leavesChart(_ line: String) -> Bool {
+        if groups(#"\b(?:https?:|www\.|youtu|videos?\b)"#, line) != nil { return true }
+        return plainRows(line) && WorkWording.fabric(line) != nil
+            && groups(#"\b(?:of|from|in|following) (?:the )?(?:charts?|diagrams?)\b|\b(?:chart|diagram) [a-z0-9]{1,2}\b"#, line) == nil
+    }
+    /// "Work garter stitch in the round, as follows:" with its rounds written out below.
+    private static func startsFabric(_ line: String) -> Bool {
+        WorkWording.fabric(line) != nil
+            && groups(#"^(?:then\s+)?(?:work|knit)\s+(?:in\s+)?(?:\S+\s+){0,3}(?:rib|garter|stockinette|stocking|st\.? st|moss|seed)\w*\b.*\b(?:as follows|thus)\W*$"#, line) != nil
     }
     private static func preparing(_ line: String) -> Bool {
         groups(#"^(?:then\s+)?(?:change|switch) (?:back )?to\b[^.]*\.?$"#, line) != nil && !WorkWording.isFabricWork(line)
@@ -222,13 +236,14 @@ enum PatternPlan {
             }
             let text = base.instruction.replacingOccurrences(
                 of:
-                    #"(?i)(?<=[.!?])\s+(?=(?:work|follow|begin|start|read|continue|knit|purl|cast on|bind off|cast off|change to|switch to|then|\d+\s*[x×]\s*\d+\s+rib|rib(?:bing)?\b|next (?:row|round)|(?:from|on|starting (?:on|with)) (?:the )?(?:next )?(?:row|round)|rows?\s+\d+|rounds?\s+\d+|(?:chart|diagram)\s+[a-z0-9]{1,2}\b|(?:the|with|using)\b[^.!?\n]{0,90}\brib)\b)"#,
+                    #"(?i)(?<=[.!?])\s+(?=(?:work|follow|begin|start|read|continue|knit|purl|cast on|bind off|cast off|change to|switch to|then|\d+\s*[x×]\s*\d+\s+rib|rib(?:bing)?\b|next (?:row|round)|(?:from|on|starting (?:on|with)) (?:the )?(?:next )?(?:row|round)|rows?\s+\d+|rounds?\s+\d+|(?:chart|diagram)\s+[a-z0-9]{1,2}\b|(?:the|with|using)\b[^.!?\n]{0,90}\brib|the\b[^.!?\n]{0,60}\b(?:chart|diagram)\s+[a-z0-9]{1,2})\b)"#,
                 with: "\n", options: .regularExpression)
             for line in text.components(separatedBy: .newlines).flatMap({ stages($0, charts: charts) }) {
                 let isCast = groups(#"^(?:(?:using|with)\b.{0,90}?\b)?(?:cast[ -]+on|co)\s+(?:\d|\()"#, line) != nil
                 let together = groups(#"^(?:at the same time|simultaneously|while)\b"#, line) != nil
-                let chart = matchingChart(line, charts: charts)
-                let fabricWork = chart == nil && !together && !isCast && WorkWording.isFabricWork(line)
+                let chart = leavesChart(line) ? nil : matchingChart(line, charts: charts)
+                let fabricWork =
+                    chart == nil && !together && !isCast && (WorkWording.isFabricWork(line) || startsFabric(line))
                 let change =
                     fabricWork
                     || groups(
@@ -249,7 +264,9 @@ enum PatternPlan {
                 let rowsWritten = chunk.contains {
                     groups(#"^\s*(?:rows?|rounds?|rnds?)\.?\s*\d"#, $0) != nil || WorkWording.rowCount($0) != nil
                 }
-                if !chunk.allSatisfy(preparing)
+                // An introduction such as "The poncho is worked in the round" belongs with the cast-on.
+                let introduces = isCast && splitCount == 0 && !casting && linked == nil && !measured && !rowsWritten && !chunk.contains(where: works)
+                if !chunk.allSatisfy(preparing) && !introduces
                     && (isCast || (casting && change) || chartChange
                         || (linked != nil && chart == nil && !together && (ends || fabricWork))
                         || (linked == nil && measured && !together && (movesOn || (ends && !carriesOn)))

@@ -52,14 +52,20 @@ enum WorkWording {
 
     /// "20 cm", with any size alternatives still in place.
     static func length(_ line: String) -> String? {
-        groups(measure, line)?[1].replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+        // "3.5 mm circular needle (40 cm)" gives the needle's length.
+        let work = line.replacingOccurrences(
+            of: #"\bneedles?\b[^.()]{0,12}\([^)]*\)"#, with: "needle", options: [.regularExpression, .caseInsensitive])
+        return groups(measure, work)?[1].replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
     }
 
     /// How far to knit when the pattern gives a length instead of a row count.
     static func lengthGoal(_ text: String) -> String? {
-        for line in text.components(separatedBy: CharacterSet(charactersIn: "!?\n")) where !isGauge(line) {
+        // "approx. 20 cm" is still one sentence.
+        let sentences = text.replacingOccurrences(
+            of: #"(?i)(?<!\bapprox)(?<!\bca)(?<!\bst)(?<!\bsts)[.!?]\s+"#, with: "\n", options: .regularExpression)
+        for line in sentences.components(separatedBy: "\n") where !isGauge(line) && !isMeasurement(line) {
             guard let value = length(line) else { continue }
-            if fabric(line) != nil || has(#"\b(?:until|for|to|measur\w+)\b"#, line) { return value }
+            if fabric(line) != nil || has(#"\b(?:until|for|to|measur\w+)\b.*\d"#, line) { return value }
         }
         return nil
     }
@@ -74,13 +80,18 @@ enum WorkWording {
 
     static func isGauge(_ line: String) -> Bool {
         has(
-            #"=|\b(?:gauge|tension|swatch)\b|\bst(?:itche)?s?\.?\s*(?:x|×|and|&|/)\s*\d+\s*(?:rows|rounds|rnds)|\b10\s*(?:cm)?\s*(?:x|×|by)\s*10\b"#,
+            #"^\s*=|\b(?:sts?|stitches|rows|rounds|rnds)\b[^=(]*=[^=]{0,12}(?:cm\b|in\b|inch|["”″])|(?:cm|in|inch(?:es)?|["”″])\s*=\s*\d+\s*(?:sts?|stitches)\b|\b(?:gauge|tension|swatch)\b|\bst(?:itche)?s?\.?\s*(?:x|×|and|&|/)\s*\d+\s*(?:rows|rounds|rnds)|\b10\s*(?:cm)?\s*(?:x|×|by)\s*10\b"#,
             line)
+    }
+
+    /// A finished size, such as "Length: 44 cm (from the stockinette transition)".
+    static func isMeasurement(_ line: String) -> Bool {
+        has(#"^\s*(?:(?:finished|total|body|sleeve)\s+)?(?:width|length|height|circumference|chest|bust|measurements?)\b[^:]{0,30}:(?!.*\b(?:work|knit|until)\b)"#, line)
     }
 
     /// A stage of its own, such as "2x2 ribbing for 20 cm", whichever word it starts with.
     static func isFabricWork(_ line: String) -> Bool {
-        fabric(line) != nil && !isGauge(line)
+        fabric(line) != nil && !isGauge(line) && !isMeasurement(line)
             && (length(line) != nil || rowCount(line) != nil || has(#"\buntil\b"#, line)
                 || has(#"\b(?:rows|rounds|rnds)\b"#, line) && has(#"\d\s*[(\[]\s*\d"#, line))
     }

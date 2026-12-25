@@ -52,7 +52,9 @@ enum GuideBuilder {
         var skipped: [SkippedLine] = []
         var chartNotes: Set<UUID> = []
         func refer(_ line: String, page: Int) {
+            let wrapped = wraps(line, after: reference.last ?? "")
             reference.append(line)
+            if wrapped { return }
             if WorkWording.isFabricWork(line)
                 || instruction(line) && !WorkWording.isGauge(line) && WorkWording.lengthGoal(line) != nil
             {
@@ -163,7 +165,9 @@ enum GuideBuilder {
                     flush()
                     section = ""
                 }
-                if section.isEmpty && buffer.isEmpty && !works(line) {
+                if section.isEmpty && buffer.isEmpty
+                    && (!works(line) || wraps(line, after: reference.last ?? "") && !WorkWording.isFabricWork(line))
+                {
                     refer(line, page: page.number)
                     continue
                 }
@@ -189,9 +193,14 @@ enum GuideBuilder {
     }
     private static func works(_ text: String) -> Bool { instruction(text) || WorkWording.isFabricWork(text) }
 
+    /// A full line of prose that runs on: "First, a high collar is worked. The / work is then continued".
+    private static func wraps(_ line: String, after previous: String) -> Bool {
+        previous.count >= 60 && line.first?.isLowercase == true && !matches(previous, #"[.!?:;]$"#)
+    }
+
     /// A wrapped line such as "until / work measures 20 cm" stays with the line above.
     private static func startsLine(_ line: String, after text: String) -> Bool {
-        guard works(line) else { return false }
+        guard works(line), !wraps(line, after: text.components(separatedBy: "\n").last ?? "") else { return false }
         if matches(line, #"(?i)^(?:rows?|rounds?|rnds?)\.?\s*\d"#) || matches(line, #"^\d+[.)]\s"#) { return true }
         return !matches(text, #"(?i)(?:\b(?:until|the|for|and|in|to|of|a|with|on|by|from|or|your|each|every)|[,-])$"#)
     }
@@ -215,14 +224,14 @@ enum GuideBuilder {
     private static func referenceHeading(_ text: String) -> Bool {
         matches(
             text,
-            #"(?i)^(?:materials|yarn|needles|notions|gauge|tension|sizes?|sizing|measurements|finished measurements|abbreviations|notes|pattern notes|techniques)\s*:?$"#
+            #"(?i)^(?:about (?:the )?(?:increases|decreases|increasing|decreasing|stitches|techniques|sizing|sizes|pattern|yarn|charts?)\b[^.:]{0,50}|materials|yarn|needles|notions|gauge|tension|sizes?|sizing|measurements|finished measurements|abbreviations|notes|pattern notes|techniques)\s*:?$"#
         )
     }
     private static func sectionHeading(_ text: String) -> Bool {
         text.count < 90
             && matches(
                 text,
-                #"(?i)^(?:(?:left|right|upper|lower)\s+)?(?:neck(?:band|line)?\s+(?:ribbing|rib|edging|shaping)|(?:hem|collar|cuff|waist|sleeve|body)\s+ribbing|(?:round|circular|stranded|colo[u]?rwork|raglan)\s+yoke|(?:short|turning)\s+rows|(?:yoke|body|sleeve)\s+(?:shaping|increases|decreases|separation)|colo[u]?rwork(?:\s+(?:section|pattern))?|lace(?: pattern)?|[a-z]+(?: [a-z]+){0,3} (?:edge|border|motif)(?: pattern)?|(?:front|back)\s+panels?|instructions|pattern|directions|body|back|front|sleeves?|cuffs?|ribbing|hem|yoke|raglan|neck(?:band|line)?|collar|button\s*band|pockets?|crown|brim|heel|toe|gusset|foot|leg|finishing|assembly|blocking|cast[ -]on|bind[ -]off|shoulders?|armholes?|(?:neck|shoulder|armhole|waist|crown) shaping)\s*(?:\([^\n]*\))?\s*:?$"#
+                #"(?i)^(?:(?:left|right|upper|lower)\s+)?(?:neck(?:band|line)?\s+(?:ribbing|rib|edging|shaping)|(?:hem|collar|cuff|waist|sleeve|body)\s+ribbing|(?:round|circular|stranded|colo[u]?rwork|raglan)\s+yoke|(?:short|turning)\s+rows|(?:yoke|body|sleeve)\s+(?:shaping|increases|decreases|separation)|colo[u]?rwork(?:\s+(?:section|pattern))?|lace(?: pattern)?|[a-z]+(?: [a-z]+){0,3} (?:edge|border|motif)(?: pattern)?|(?:front|back)\s+panels?|instructions|pattern|directions|body|back|front|sleeves?|cuffs?|ribbing|hem|poncho|shawl|scarf|cowl|hat|mittens?|socks?|blanket|sweater|cardigan|vest|hood|thumbs?|edging|fringes?|tassels?|yoke|raglan|neck(?:band|line)?|collar|button\s*band|pockets?|crown|brim|heel|toe|gusset|foot|leg|finishing|assembly|blocking|cast[ -]on|bind[ -]off|shoulders?|armholes?|(?:neck|shoulder|armhole|waist|crown) shaping)\s*(?:\([^\n]*\))?\s*:?$"#
             )
     }
     private static func otherHeading(_ text: String) -> Bool {
