@@ -141,6 +141,11 @@ enum Look {
         bar.largeTitleTextAttributes = [.font: heading(29), .foregroundColor: UIColor.label]
     }
 
+    /// Room for the tail of a last letter such as A, which is about half as wide as the letter is tall.
+    static let swashRoom = String(repeating: "\u{00A0}", count: 3)
+    /// A page title whose last letter keeps its tail.
+    static func title(_ text: String) -> String { current.headings == .script ? text + swashRoom : text }
+
     private static func heading(_ size: CGFloat) -> UIFont {
         if current.headings == .script, let script = UIFont(name: "Ballet28pt-Regular", size: size) { return script }
         return font(size, bold: true, in: current)
@@ -262,12 +267,11 @@ struct Ribbon: Shape {
 }
 
 extension Text {
-    // Ballet's swashes extend beyond the advance width of the first letter.
-    // Leave space inside clipping parents and allow wrapped lines to grow.
+    // Ballet's swashes reach past the first and last letters. Spaces keep them inside the text's own edges,
+    // where they aren't cut off, and wrapped lines can grow.
     func balletHeading(_ points: CGFloat, relativeTo style: Font.TextStyle = .title2) -> some View {
         let script = Look.current.headings == .script
-        // The last letter needs room too, or its tail is cut off. A space keeps it inside the text's own edges.
-        let words = script ? Text("\(self)\u{00A0}") : self
+        let words = script ? Text("\u{00A0}\(self)\(Look.swashRoom)") : self
         return words.font(
             script
                 ? .custom("Ballet28pt-Regular", size: points * Look.current.size, relativeTo: style)
@@ -275,7 +279,7 @@ extension Text {
         )
         .lineSpacing(4)
         .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, script ? points * 0.23 : 0)
+        .padding(.horizontal, script ? points * 0.05 : 0)
         .padding(.vertical, script ? points * 0.16 : 3)
     }
 }

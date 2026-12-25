@@ -172,8 +172,18 @@ private final class RowScroll: UIScrollView, UIScrollViewDelegate {
         }
         setNeedsLayout()
     }
+    /// Keeps the marked row in the middle while it is on screen, or whatever you have moved to.
     func scale(by factor: CGFloat) {
-        setZoomScale(min(maximumZoomScale, max(minimumZoomScale, zoomScale * factor)), animated: true)
+        let next = min(maximumZoomScale, max(minimumZoomScale, zoomScale * factor))
+        guard next != zoomScale, zoomScale > 0 else { return }
+        let seen = CGRect(
+            x: contentOffset.x / zoomScale, y: contentOffset.y / zoomScale, width: bounds.width / zoomScale,
+            height: bounds.height / zoomScale)
+        let y = !ring.isHidden && ring.frame.intersects(seen) ? ring.frame.midY : seen.midY
+        let size = CGSize(width: bounds.width / next, height: bounds.height / next)
+        zoom(
+            to: CGRect(x: seen.midX - size.width / 2, y: y - size.height / 2, width: size.width, height: size.height),
+            animated: true)
     }
     @objc func resetView() {
         lastSize = .zero

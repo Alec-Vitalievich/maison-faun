@@ -224,7 +224,7 @@ struct ChartReader: View {
             } else {
                 ContentUnavailableView("Chart not found", systemImage: "square.grid.3x3")
             }
-        }.navigationTitle(chart?.name ?? "Chart").navigationBarTitleDisplayMode(.inline)
+        }.navigationTitle(Look.title(chart?.name ?? "Chart")).navigationBarTitleDisplayMode(.inline)
             .alert("How many repeats?", isPresented: $settingRepeats) {
                 TextField("Repeats", text: $repeats).keyboardType(.numberPad)
                 Button("Save") { setRepeats(Int(repeats) ?? 1) }.disabled(!(1...999).contains(Int(repeats) ?? 0))
@@ -579,7 +579,7 @@ struct ChartSymbolEditor: View {
                 Text(
                     "Enter exactly what this symbol means in your pattern. Cable symbols and decreases can involve several stitches."
                 ).font(.faun(16, relativeTo: .footnote)).foregroundStyle(.secondary)
-            }.navigationTitle("Chart legend").navigationBarTitleDisplayMode(.inline)
+            }.navigationTitle(Look.title("Chart legend")).navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {

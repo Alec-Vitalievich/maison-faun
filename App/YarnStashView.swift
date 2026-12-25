@@ -70,7 +70,11 @@ struct YarnStashView: View {
                 }
             }
         }.modifier(StashDensity(compact: layout != .large))
-            .navigationTitle("Stash").searchable(text: $query, prompt: "Search stash")
+            .navigationTitle("Stash")
+            // A list this short can open with the box half folded, which hides its hint.
+            .searchable(
+                text: $query, placement: layout == .large ? .automatic : .navigationBarDrawer(displayMode: .always),
+                prompt: "Search stash")
             .scrollContentBackground(.hidden).background(PurlTheme.background)
             .navigationBarTitleDisplayMode(layout == .large ? .automatic : .inline)
             .toolbar {
@@ -372,7 +376,8 @@ private struct SavedYarnList: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-        }.searchable(text: $query, prompt: "Search yarns").navigationTitle("Yarns I’ve used")
+        }.scrollContentBackground(.hidden).background(PurlTheme.background)
+            .searchable(text: $query, prompt: "Search yarns").navigationTitle("Yarns I’ve used")
             .navigationBarTitleDisplayMode(.inline)
     }
 }
