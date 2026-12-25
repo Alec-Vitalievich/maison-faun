@@ -359,7 +359,8 @@ private struct PreferencesView: View {
                     ).font(.faun(16, relativeTo: .footnote)).foregroundStyle(.secondary)
                 }
                 BariStoreUpdates()
-            }.navigationTitle("Settings").toolbar {
+            }.scrollContentBackground(.hidden).background(PurlTheme.background)
+                .navigationTitle("Settings").toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button(saving ? "Saving…" : "Save") { save() }.disabled(saving)

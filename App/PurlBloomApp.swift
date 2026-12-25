@@ -266,7 +266,9 @@ extension Text {
     // Leave space inside clipping parents and allow wrapped lines to grow.
     func balletHeading(_ points: CGFloat, relativeTo style: Font.TextStyle = .title2) -> some View {
         let script = Look.current.headings == .script
-        return self.font(
+        // The last letter needs room too, or its tail is cut off. A space keeps it inside the text's own edges.
+        let words = script ? Text("\(self)\u{00A0}") : self
+        return words.font(
             script
                 ? .custom("Ballet28pt-Regular", size: points * Look.current.size, relativeTo: style)
                 : .faunBold(points * 0.92, relativeTo: style)

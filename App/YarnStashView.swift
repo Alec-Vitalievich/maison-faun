@@ -70,7 +70,7 @@ struct YarnStashView: View {
                 }
             }
         }.modifier(StashDensity(compact: layout != .large))
-            .navigationTitle("Stash").searchable(text: $query, prompt: "Search yarn, colour or location")
+            .navigationTitle("Stash").searchable(text: $query, prompt: "Search stash")
             .scrollContentBackground(.hidden).background(PurlTheme.background)
             .navigationBarTitleDisplayMode(layout == .large ? .automatic : .inline)
             .toolbar {
@@ -331,6 +331,7 @@ private struct YarnEditor: View {
                     TextField("Needles, care instructions or ideas", text: $draft.notes, axis: .vertical)
                 }
             }.sheet(isPresented: $lookup) { RavelrySearch(draft: $draft) }
+                .scrollContentBackground(.hidden).background(PurlTheme.background)
                 .navigationTitle("Your yarn").toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
@@ -371,7 +372,7 @@ private struct SavedYarnList: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-        }.searchable(text: $query, prompt: "Search brand or yarn").navigationTitle("Yarns I’ve used")
+        }.searchable(text: $query, prompt: "Search yarns").navigationTitle("Yarns I’ve used")
             .navigationBarTitleDisplayMode(.inline)
     }
 }

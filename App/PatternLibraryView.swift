@@ -101,7 +101,7 @@ struct PatternLibraryView: View {
                 }
                 PhotoInput { _ = try store.importPatternImage($0) }
             }.padding(16)
-        }.navigationTitle("Patterns").searchable(text: $query, prompt: "Search patterns or designers")
+        }.navigationTitle("Patterns").searchable(text: $query, prompt: "Search patterns")
             .scrollContentBackground(.hidden).background(PurlTheme.background)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {

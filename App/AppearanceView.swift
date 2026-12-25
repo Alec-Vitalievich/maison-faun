@@ -59,7 +59,8 @@ struct AppearanceView: View {
             } footer: {
                 Text("Go back and tap Save to use your changes everywhere.")
             }
-        }.navigationTitle("Colours & fonts").navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).background(PurlTheme.background)
+            .navigationTitle("Colours & fonts").navigationBarTitleDisplayMode(.inline)
     }
 
     private func swatch(_ theme: Appearance.Theme) -> some View {
