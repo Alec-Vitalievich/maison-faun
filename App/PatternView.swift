@@ -45,7 +45,7 @@ struct PatternView: View {
                     Button("Rebuild guide as pattern stages", systemImage: "arrow.triangle.2.circlepath") {
                         confirmRebuild = true
                     }
-                    if (guide.builderVersion ?? 0) < GuideBuilder.version {
+                    if guide.isDated {
                         Text("Patterns are read more carefully now. Rebuild to pick up missed ribbing and repeat counts. You keep your place in sections that match.")
                             .font(.faun(16, relativeTo: .footnote))
                     }
@@ -196,17 +196,9 @@ struct PatternView: View {
         ) {
             Button("Rebuild guide") {
                 guard let guide else { return }
-                let draft = PatternPlan.make(pages: guide.pages, charts: store.project(projectID)?.charts ?? [])
                 store.report {
                     try store.changeProject(projectID) {
-                        $0.pattern?.previousSteps = guide.steps
-                        $0.pattern?.steps = draft.steps
-                        $0.pattern?.referenceText = draft.reference
-                        $0.pattern?.warnings = draft.warnings
-                        $0.pattern?.resize(from: nil)
-                        $0.pattern?.carryProgress(from: guide)
-                        $0.pattern?.builderVersion = GuideBuilder.version
-                        $0.pattern?.reviewed = false
+                        $0.pattern = guide.rebuilt(charts: $0.charts ?? [])
                     }
                 }
             }

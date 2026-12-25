@@ -16,6 +16,7 @@ struct KnittingDesk: View {
     @State private var choosingSize = false
     @State private var settingRepeats = false
     @State private var repeats = ""
+    @State private var betterSections = false
 
     private var project: KnittingProject? { store.project(projectID) }
     private var charts: [KnittingChart] { project?.charts ?? [] }
@@ -24,6 +25,7 @@ struct KnittingDesk: View {
         Group {
             if let p = project, let guide = p.pattern, let step = guide.active {
                 VStack(alignment: .leading, spacing: 14) {
+                    if betterSections && guide.isDated { rereadCard }
                     header(guide, p, step)
                     if let cast = step.castOn {
                         if !step.instruction.isEmpty { wording(guide.wording(step.instruction)) }
@@ -80,6 +82,7 @@ struct KnittingDesk: View {
                 }.id(step.id)
             }
         }
+        .task(id: project?.pattern?.isDated) { await checkSections() }
         .sheet(isPresented: Binding(get: { pdfPage != nil }, set: { if !$0 { pdfPage = nil } })) {
             if let guide = project?.pattern {
                 PDFSheet(url: AppStore.patternsDirectory.appendingPathComponent(guide.filename), page: pdfPage ?? 1)
@@ -143,6 +146,41 @@ struct KnittingDesk: View {
             "Finish this section before reaching the target?", isPresented: $warn, titleVisibility: .visible
         ) {
             Button("Finish section") { if let step = active { finish(step) } }
+        }
+    }
+
+    /// After an update that reads patterns better, offer the new sections for a pattern that is already saved.
+    private func checkSections() async {
+        betterSections = false
+        guard let p = project, let guide = p.pattern, guide.isDated, p.review?.completedAt == nil else { return }
+        let charts = charts
+        let better = await Task.detached(priority: .userInitiated) { guide.improved(charts: charts) != nil }.value
+        guard !Task.isCancelled else { return }
+        if better { betterSections = true } else { keepSections() }
+    }
+    private func keepSections() {
+        store.report { try store.changeProject(projectID) { $0.pattern?.builderVersion = GuideBuilder.version } }
+    }
+    private var rereadCard: some View {
+        PurlCard {
+            VStack(alignment: .leading, spacing: 10) {
+                Label("Better instructions are ready", systemImage: "sparkles").font(.faunBold(23, relativeTo: .headline))
+                Text(
+                    "An earlier version of the app read this pattern, and some sections may be missing or wrong. Update them from your saved pattern. There’s no need to add it again."
+                ).fixedSize(horizontal: false, vertical: true)
+                Text(
+                    "You keep your place. Changes you made to the sections are replaced, and you can go back in Pattern & guide."
+                ).font(.faun(16, relativeTo: .footnote)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Update instructions") {
+                    store.report {
+                        try store.changeProject(projectID) {
+                            if let guide = $0.pattern { $0.pattern = guide.rebuilt(charts: $0.charts ?? []) }
+                        }
+                    }
+                }.buttonStyle(PurlPrimaryButtonStyle())
+                Button("Keep mine") { keepSections() }.frame(minHeight: 44)
+            }
         }
     }
 

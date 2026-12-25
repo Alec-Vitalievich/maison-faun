@@ -78,12 +78,50 @@ extension KnittingChart {
 }
 
 extension PatternGuide {
+    /// The sections were read by an earlier version of the app.
+    var isDated: Bool { (builderVersion ?? 0) < GuideBuilder.version && !pages.isEmpty }
+
+    /// The same pattern read again by this version. Your place is kept, and the earlier steps can be restored.
+    func rebuilt(charts: [KnittingChart]) -> PatternGuide {
+        let linked = Set(steps.compactMap(\.chartID))
+        // A chart you drew yourself and never linked is not part of the pattern.
+        let draft = PatternPlan.make(pages: pages, charts: charts.filter { $0.sourcePage != nil || linked.contains($0.id) })
+        var new = self
+        new.previousSteps = steps
+        new.steps = draft.steps
+        new.referenceText = draft.reference
+        new.warnings = draft.warnings
+        new.resize(from: nil)
+        new.carryProgress(from: self)
+        new.builderVersion = GuideBuilder.version
+        new.reviewed = false
+        return new
+    }
+
+    /// Better sections for a guide saved by an earlier version. Nil when nothing would change or the knitting is done.
+    func improved(charts: [KnittingChart]) -> PatternGuide? {
+        guard isDated, !steps.allSatisfy(\.isComplete) else { return nil }
+        let new = rebuilt(charts: charts)
+        func outline(_ steps: [GuideStep]) -> [GuideStep] {
+            steps.map {
+                var step = GuideStep(
+                    title: $0.title, instruction: $0.instruction, pageNumber: 1, chartID: $0.chartID,
+                    chartPasses: $0.chartPasses, rowGoal: $0.rowGoal, rowRepeat: $0.rowRepeat, openEnded: $0.openEnded)
+                step.id = sameID
+                return step
+            }
+        }
+        return new.steps.isEmpty || outline(new.steps) == outline(steps) ? nil : new
+    }
+    private var sameID: UUID { UUID(uuid: (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0)) }
+
     /// Reads the pattern again without losing your place in sections that are still there.
     mutating func carryProgress(from old: PatternGuide) {
         func plain(_ text: String) -> String {
             text.lowercased().split { !$0.isLetter && !$0.isNumber }.joined(separator: " ")
         }
         var used = Set<UUID>()
+        var matches: [Int: GuideStep] = [:]
         for i in steps.indices {
             let words = plain(steps[i].instruction)
             guard
@@ -96,6 +134,16 @@ extension PatternGuide {
                 })
             else { continue }
             used.insert(match.id)
+            matches[i] = match
+        }
+        // The wording around a chart may be split differently now. The chart itself is still the same knitting.
+        for chart in Set(steps.compactMap(\.chartID)) {
+            let new = steps.indices.filter { matches[$0] == nil && steps[$0].chartID == chart }
+            let before = old.steps.filter { !used.contains($0.id) && $0.chartID == chart }
+            guard new.count == before.count else { continue }
+            for (i, match) in zip(new, before) { matches[i] = match }
+        }
+        for (i, match) in matches {
             steps[i].id = match.id
             steps[i].isComplete = match.isComplete
             steps[i].rowsWorked = match.rowsWorked
@@ -103,7 +151,23 @@ extension PatternGuide {
             steps[i].lastWorkedAt = match.lastWorkedAt
             if let cast = match.castOn { steps[i].castOn = CastOn(count: cast.count, target: cast.target ?? steps[i].castOn?.target) }
         }
-        activeStepID = old.active.flatMap { active in steps.contains { $0.id == active.id } ? active.id : nil }
+        // Sections that are new to the guide, but not to your knitting.
+        let done = old.steps.filter(\.isComplete).map { plain($0.instruction) }
+        for i in steps.indices where matches[i] == nil && steps[i].castOn == nil {
+            let words = plain(steps[i].instruction)
+            if done.count == old.steps.count || !words.isEmpty && done.contains(where: { $0.contains(words) }) {
+                steps[i].isComplete = true
+            }
+        }
+        activeStepID = nil
+        guard let active = old.active, var i = steps.firstIndex(where: { $0.id == active.id }) else { return }
+        if (active.rowsWorked ?? 0) > 0 || active.isComplete {
+            for k in 0..<i where matches[k] == nil { steps[k].isComplete = true }
+        } else {
+            // You haven't started this section, so begin with any new one found just before it, such as missed ribbing.
+            while i > 0, matches[i - 1] == nil, !steps[i - 1].isComplete { i -= 1 }
+        }
+        activeStepID = steps[i].id
     }
 }
 

@@ -10,7 +10,7 @@
 - Fit more of your stash on the screen with Compact and Tiles.
 - Choose your own colours, fonts, text size and light or dark look in Settings.
 
-To fix a pattern you’ve already added, open Pattern & guide and choose Rebuild guide. You keep your place in the sections that match.
+Patterns you’ve already added can be put right too. Open the project and tap Update instructions. You don’t need to add the PDF again, you keep your place, and you can go back to the old sections. Future updates that read patterns better will offer the same.
 
 ## Maison Faun 2.6.1
 

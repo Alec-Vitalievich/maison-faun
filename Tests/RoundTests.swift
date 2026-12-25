@@ -149,6 +149,7 @@ final class PatternWordingTests: XCTestCase {
     }
 
     /// Long prose, wrapped lines, a length in brackets and a second "repeat" for an optional edging.
+    /// If the expected sections change here, raise GuideBuilder.version so saved patterns are offered the new ones.
     func testAWholeGarmentReadsInOrder() {
         let front = """
             Willow Cape
@@ -179,7 +180,7 @@ final class PatternWordingTests: XCTestCase {
             Work garter stitch in the round for a firm edge, as follows:
             Round 1: Knit
             Round 2: Purl
-            Repeat these 2 rounds a total of 4 times (= 8 rounds). If you add fringe, repeat Round 1 and 2 a total of 2 times. Bind off loosely.
+            Repeat these 2 rounds a total of 4 times (= 8 rounds, which makes 4 garter ridges). If you add fringe, repeat Round 1 and 2 a total of 2 times (= 4 rounds, or 2 garter ridges). Bind off loosely.
             FRINGE
             Cut strands approx. 25 cm long. Pull each one through the edge from the wrong side to the right side.
             See video on YouTube
@@ -225,6 +226,83 @@ final class PatternWordingTests: XCTestCase {
         XCTAssertNil(new.steps[2].rowsWorked)
         XCTAssertEqual(new.active?.chartID, a.id)
         XCTAssertEqual(Set(new.steps.map(\.id)).count, 3)
+    }
+
+    func testRebuildKeepsAChartWhoseWordingIsSplitDifferently() throws {
+        let text = "BODY\nCast on 96 sts.\nWork 2x2 ribbing for 5 cm.\nChange to 4 mm needles and knit 1 round.\nWork Chart A 9 times.\nWork 2x2 ribbing for 20 cm."
+        func rebuilt(_ rows: Int, done: Bool) -> PatternGuide {
+            var old = PatternGuide(filename: "k.pdf", displayName: "K", pages: [], steps: [
+                GuideStep(title: "Cast on", instruction: "Cast on 96 sts.\nWork 2x2 ribbing for 5 cm.\nChange to 4 mm needles and knit 1 round.", pageNumber: 1, isComplete: true, castOn: CastOn(count: 96, target: 96)),
+                GuideStep(title: "Chart A", instruction: "Work Chart A 9 times.\nWork 2x2 ribbing for 20 cm.", pageNumber: 1, isComplete: done, chartID: a.id, chartPasses: 1, rowsWorked: rows),
+            ], warnings: [])
+            old.activeStepID = old.steps[1].id
+            var new = old
+            new.steps = guide(text, charts: [a]).steps
+            // As the desk words it when the plain round is kept with the chart.
+            let i = new.steps.firstIndex { $0.chartID == a.id }!
+            new.steps[i].instruction = "Change to 4 mm needles and knit 1 round.\nWork Chart A 9 times."
+            new.carryProgress(from: old)
+            return new
+        }
+        let going = rebuilt(20, done: false)
+        XCTAssertEqual(going.active?.chartID, a.id)
+        XCTAssertEqual(going.active?.rowsWorked, 20)
+        XCTAssertEqual(going.active?.repeatProgress(in: [a])?.title, "Repeat 3 of 9")
+        XCTAssertEqual(Set(going.steps.map(\.id)).count, going.steps.count)
+        XCTAssertEqual(rebuilt(72, done: true).steps.first { $0.chartID == a.id }?.isComplete, true)
+        // Two new uses of a chart that was worked in one section can't be told apart.
+        var old = going
+        old.steps = [GuideStep(title: "Chart A", instruction: "Old words.", pageNumber: 1, chartID: a.id, rowsWorked: 5)]
+        var new = old
+        new.steps = guide("BODY\nWork Chart A twice.\nWork 2x2 ribbing for 5 cm.\nWork Chart A once.", charts: [a]).steps
+        new.carryProgress(from: old)
+        XCTAssertTrue(new.steps.allSatisfy { $0.rowsWorked == nil })
+    }
+
+    /// 2.6 hid the ribbing in the cast-on and turned the introduction into a chart section.
+    private func dated(active: Int, rows: Int? = nil, done: Int = 0) -> PatternGuide {
+        let text = "Willow Cape\nCAPE DETAILS\nCast on 80 sts.\nWork in 2x2 rib until the neck measures 18 cm.\nChange to 4 mm needles.\nWork Chart A 7 times.\nWork 2x2 ribbing for 5 cm.\nBind off."
+        var old = PatternGuide(filename: "k.pdf", displayName: "K", pages: [PatternPage(number: 1, text: text, usedOCR: false)], steps: [
+            GuideStep(title: "Cast on", instruction: "Cast on 80 sts.", pageNumber: 1, castOn: CastOn(count: 0, target: 80)),
+            GuideStep(title: "Chart A", instruction: "Work Chart A 7 times.\nWork 2x2 ribbing for 5 cm.", pageNumber: 1, chartID: a.id, chartPasses: 1),
+            GuideStep(title: "Bind off", instruction: "Bind off.", pageNumber: 1),
+        ], warnings: [], builderVersion: 3)
+        for i in 0..<done { old.steps[i].isComplete = true }
+        old.steps[active].rowsWorked = rows
+        old.activeStepID = old.steps[active].id
+        return old
+    }
+
+    func testSavedInstructionsAreOfferedAgainAfterAnUpdate() throws {
+        var chart = a
+        chart.sourcePage = 1
+        var own = b
+        own.name = "My motif"
+        // Not started yet: the missed ribbing comes before the chart.
+        let waiting = try XCTUnwrap(dated(active: 1, done: 1).improved(charts: [chart, own]))
+        XCTAssertEqual(waiting.steps.map(\.chartID), [nil, nil, chart.id, nil, nil])
+        XCTAssertEqual(waiting.steps.map(\.isComplete), [true, false, false, false, false])
+        XCTAssertEqual(waiting.active?.stopText(in: [chart], sizing: nil), "Until 18 cm")
+        XCTAssertEqual(waiting.steps[2].chartPasses, 7)
+        XCTAssertEqual(waiting.previousSteps?.count, 3)
+        XCTAssertFalse(waiting.isDated)
+        XCTAssertNil(waiting.improved(charts: [chart, own]))
+        // Already on the chart: what came before it is behind you.
+        let going = try XCTUnwrap(dated(active: 1, rows: 20, done: 1).improved(charts: [chart, own]))
+        XCTAssertEqual(going.active?.chartID, chart.id)
+        XCTAssertEqual(going.active?.rowsWorked, 20)
+        XCTAssertEqual(going.steps.map(\.isComplete), [true, true, false, false, false])
+        // Past the old chart section, which held the last ribbing too.
+        let later = try XCTUnwrap(dated(active: 2, done: 2).improved(charts: [chart, own]))
+        XCTAssertEqual(later.active?.title, "Bind off")
+        XCTAssertEqual(later.steps.map(\.isComplete), [true, false, true, true, false])
+        // Finished knitting stays finished, and is never asked about.
+        XCTAssertNil(dated(active: 2, done: 3).improved(charts: [chart, own]))
+        XCTAssertTrue(dated(active: 2, done: 3).rebuilt(charts: [chart, own]).steps.allSatisfy(\.isComplete))
+        // Nothing to offer when this version reads the pattern the same way.
+        var same = waiting
+        same.builderVersion = 3
+        XCTAssertNil(same.improved(charts: [chart, own]))
     }
 }
 

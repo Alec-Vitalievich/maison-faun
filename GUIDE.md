@@ -18,7 +18,7 @@ The desk shows your row and, beside it, the repeat you are on. For a chart worke
 
 “Repeat rows 1–8 9 times” is read as 9 repeats altogether, and “9 more times” as 10. Designers differ, so check the count against your pattern.
 
-For a pattern added before 2.7, open **Pattern & guide → Rebuild guide as pattern stages** to pick up missed sections and repeat counts.
+When an update reads patterns better, a project with an older guide shows **Better instructions are ready**. Tap **Update instructions** to use them. You don’t need to add the PDF again, and you keep your place. To go back, open **Pattern & guide → Restore guide from before last rebuild**.
 
 ## Use a pattern or yarn again
 

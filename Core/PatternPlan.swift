@@ -160,6 +160,10 @@ enum PatternPlan {
         WorkWording.fabric(line) != nil
             && groups(#"^(?:then\s+)?(?:work|knit)\s+(?:in\s+)?(?:\S+\s+){0,3}(?:rib|garter|stockinette|stocking|st\.? st|moss|seed)\w*\b.*\b(?:as follows|thus)\W*$"#, line) != nil
     }
+    /// "Repeat these 2 rounds 3 times (= 6 rounds, or 3 garter ridges)" finishes the rows above it.
+    private static func repeatsRows(_ line: String) -> Bool {
+        groups(#"^(?:then\s+)?(?:repeat|rep)\b.{0,24}\b(?:rows?|rounds?|rnds?)\b"#, line) != nil
+    }
     private static func preparing(_ line: String) -> Bool {
         groups(#"^(?:then\s+)?(?:change|switch) (?:back )?to\b[^.]*\.?$"#, line) != nil && !WorkWording.isFabricWork(line)
     }
@@ -243,7 +247,8 @@ enum PatternPlan {
                 let together = groups(#"^(?:at the same time|simultaneously|while)\b"#, line) != nil
                 let chart = leavesChart(line) ? nil : matchingChart(line, charts: charts)
                 let fabricWork =
-                    chart == nil && !together && !isCast && (WorkWording.isFabricWork(line) || startsFabric(line))
+                    chart == nil && !together && !isCast && !repeatsRows(line)
+                    && (WorkWording.isFabricWork(line) || startsFabric(line))
                 let change =
                     fabricWork
                     || groups(
