@@ -153,6 +153,7 @@ struct ProjectListView: View {
                 Button("Replace all projects", role: .destructive) {
                     guard let bytes = pendingBackup else { return }
                     store.report { try store.restore(bytes) }
+                    Task { await store.repairCharts(again: true) }
                     pendingBackup = nil
                 }
                 Button("Cancel", role: .cancel) { pendingBackup = nil }

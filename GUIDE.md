@@ -39,7 +39,7 @@ After updating, tap **Show / restart Lock Screen**. Only the linked counter show
 1. Open **Home → Scan pattern → Try the Blossom Sampler**. The two-page practice pattern is also in [SamplePatterns](SamplePatterns/Blossom-Sampler.pdf).
 2. Check the chart names and boundaries on page two. Petal texture has 12 stitches and 4 rows. Heart colourwork has 12 stitches and 8 rows. Drag the dots or nudge a corner, check the close-ups and confirm each grid. Add missed charts or swipe away an extra one. Confirm the total.
 3. Check the sections and the size. This sample starts with 24 stitches. Work 4 rows of ribbing, 2 passes of chart A and 1 pass of chart B. The two motifs across each row count as one row. Bind off as written.
-4. On the project page, use **+** once for each row you finish. The rose outline moves to the next row. The sage tint marks completed rows. Use minus to undo. Pinch to zoom or double-tap to reset an imported chart. Finish the section to open the next one.
+4. On the project page, use **+** once for each row you finish. The rose outline moves to the next row. The sage tint marks completed rows. Use minus to undo. Pinch the chart or use the plus and minus buttons under it to zoom. Double-tap an imported chart to reset it. Finish the section to open the next one.
 5. Change the cover using the camera on a project card. Hold a project card to see its options.
 
 ## Your patterns

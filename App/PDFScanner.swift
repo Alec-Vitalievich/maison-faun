@@ -163,3 +163,96 @@ enum PatternSource {
         return UIImage(cgImage: try PDFScanner.render(p, pixels: pixels))
     }
 }
+
+@MainActor
+extension AppStore {
+    /// Draws the page again for charts saved before 2.6.1, whose frame pointed at the wrong place. Rows worked,
+    /// repeats and legends are untouched. Charts whose PDF has gone keep their picture.
+    func repairCharts(again: Bool = false) async {
+        let done = "chartPagesRepaired"
+        if again { UserDefaults.standard.removeObject(forKey: done) }
+        guard !UserDefaults.standard.bool(forKey: done) else { return }
+        struct Source: Hashable {
+            var pdf: String
+            var image: String
+            var page: Int
+        }
+        func sources(_ data: AppData) -> [(pdf: String?, charts: [KnittingChart])] {
+            data.projects.map { ($0.pattern?.filename, $0.charts ?? []) }
+                + (data.patterns ?? []).map { ($0.isPDF ? $0.filename : nil, $0.charts ?? []) }
+        }
+        var work: [Source: [KnittingChart]] = [:]
+        for (pdf, charts) in sources(data) {
+            for chart in charts {
+                if let pdf, let image = chart.imageFilename, let page = chart.sourcePage {
+                    work[Source(pdf: pdf, image: image, page: page), default: []].append(chart)
+                }
+            }
+        }
+        for (source, charts) in work {
+            guard AppData.safePatternName(source.pdf), AppData.safeMediaName(source.image) else { continue }
+            let pdf = Self.patternsDirectory.appendingPathComponent(source.pdf)
+            let picture = Self.mediaDirectory.appendingPathComponent(source.image)
+            let drawn = await Task.detached(priority: .userInitiated) {
+                PDFScanner.redraw(pdf, page: source.page, picture: picture, charts: charts)
+            }.value
+            guard let drawn else { continue }
+            do {
+                let name = try saveImage(drawn.jpeg)
+                func fix(_ list: inout [KnittingChart]?) {
+                    for i in list?.indices ?? 0..<0 {
+                        guard let chart = list?[i], chart.imageFilename == source.image, chart.sourcePage == source.page,
+                            let old = charts.first(where: { $0.id == chart.id && $0.crop == chart.crop }),
+                            let crop = drawn.crops[old.id]
+                        else { continue }
+                        list?[i].imageFilename = name
+                        list?[i].crop = crop
+                    }
+                }
+                do {
+                    try changeData { data in
+                        for i in data.projects.indices where data.projects[i].pattern?.filename == source.pdf {
+                            fix(&data.projects[i].charts)
+                        }
+                        for i in data.patterns?.indices ?? 0..<0 where data.patterns?[i].filename == source.pdf {
+                            fix(&data.patterns![i].charts)
+                        }
+                    }
+                } catch {
+                    removeUnusedMedia([name])
+                    throw error
+                }
+                removeUnusedMedia([source.image, name])
+            } catch {
+                // Try again the next time the app opens.
+                return
+            }
+        }
+        UserDefaults.standard.set(true, forKey: done)
+    }
+}
+
+extension PDFScanner {
+    /// Nil when the saved picture is already right, or belongs to another page.
+    static func redraw(_ pdf: URL, page number: Int, picture: URL, charts: [KnittingChart]) -> (jpeg: Data, crops: [UUID: ChartCrop])? {
+        guard let page = PDFDocument(url: pdf)?.page(at: number - 1), let ref = page.pageRef,
+            let source = CGImageSourceCreateWithURL(picture as CFURL, nil),
+            let saved = CGImageSourceCreateImageAtIndex(source, 0, nil), let old = try? raster(saved)
+        else { return nil }
+        let box = ref.getBoxRect(.mediaBox)
+        let turned = abs(Int(ref.rotationAngle)) % 180 != 0
+        let size = ChartPlacement.Size(
+            width: turned ? box.height : box.width, height: turned ? box.width : box.height)
+        guard ChartPlacement.isShrunk(old, page: size), let image = try? render(page, pixels: 2800),
+            let new = try? raster(image), ChartPlacement.samePage(old, new, page: size),
+            let jpeg = UIImage(cgImage: image).jpegData(compressionQuality: 0.98)
+        else { return nil }
+        let grids = GridFinder.find(new)
+        let canvas = ChartPlacement.Size(width: Double(old.width), height: Double(old.height))
+        var crops: [UUID: ChartCrop] = [:]
+        for chart in charts {
+            crops[chart.id] = ChartPlacement.repaired(chart, saved: canvas, page: size, grids: grids)
+        }
+        return (jpeg, crops)
+    }
+}

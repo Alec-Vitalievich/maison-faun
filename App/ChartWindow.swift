@@ -7,30 +7,34 @@ import UIKit
 struct ChartWindow: View {
     let chart: KnittingChart
     var height: CGFloat = 265
-    @State private var uncertain = false
+    /// Nothing was found inside the saved frame, so the whole page is shown without a row marker.
+    @State private var wholePage = false
     @State private var photo: UIImage?
     @State private var loaded = false
     @State private var size = 22.0
+    @State private var zoom = ChartZoom()
+    private var room: CGFloat { max(95, height - 48) }
 
     var body: some View {
-        Group {
+        VStack(spacing: 0) {
             if let photo {
-                let natural = max(95, CGFloat(chart.rows) * 29)
-                if uncertain {
-                    Image(uiImage: photo).resizable().scaledToFit().frame(height: min(height, 340))
-                    Text("Check the grid with Adjust chart. Showing the full page.").font(.caption).foregroundStyle(.black)
-                } else {
-                TrackedImage(image: photo, chart: chart)
-                    .frame(height: min(natural, height))
+                TrackedImage(image: photo, chart: chart, marked: !wholePage, zoom: zoom)
+                    .frame(height: wholePage ? room : min(max(95, CGFloat(chart.rows) * 29), room))
                     .accessibilityLabel(
-                        chart.finished
-                            ? "Chart finished" : "Chart row \(chart.currentRow) of \(chart.rows). Pinch to zoom.")
+                        wholePage
+                            ? "Pattern page" : chart.finished
+                                ? "Chart finished" : "Chart row \(chart.currentRow) of \(chart.rows). Pinch to zoom.")
+                if wholePage {
+                    Text("Use Adjust chart to frame the grid. This is the whole page.").font(.caption)
+                        .foregroundStyle(.black)
                 }
+                zoomButtons
             } else if chart.imageFilename == nil {
                 ScrollView([.vertical, .horizontal]) {
                     ChartCanvas(chart: chart, cellSize: size, showImage: false, editing: false) { _, _ in }.padding(5)
                 }.defaultScrollAnchor(.bottomTrailing).frame(height: min(height, CGFloat(chart.rows) * size + 12))
-                Slider(value: $size, in: 17...55).padding(.horizontal)
+                    .pinchToZoom($size, in: 17...80)
+                Slider(value: $size, in: 17...80).padding(.horizontal)
             } else if loaded {
                 Text("The chart image is missing. Open your original pattern.").foregroundStyle(.black).padding()
             } else {
@@ -41,24 +45,20 @@ struct ChartWindow: View {
         .background(.white, in: RoundedRectangle(cornerRadius: 16))
         .clipShape(RoundedRectangle(cornerRadius: 16))
         .task(id: ChartKey(file: chart.imageFilename, crop: chart.crop, manual: chart.alignedOnDesk)) {
-            uncertain = false
+            wholePage = false
             loaded = false
             photo = nil
             if let name = chart.imageFilename, let raw = MediaFiles.preview(name, maxSize: 3000)?.cgImage {
                 var c = chart.crop
                 if chart.sourcePage != nil && chart.alignedOnDesk != true {
-                    let saved = c
-                    let rows = chart.rows
-                    let columns = chart.columns
-                    let result = await Task.detached(priority: .userInitiated) {
-                        recoverGrid(raw, saved, rows, columns)
-                    }.value
-                    guard !Task.isCancelled else { return }
-                    if let result { c = result }
-                    else {
-                        uncertain = true
-                        c = ChartCrop()
+                    let place = Task.detached(priority: .userInitiated) { [chart] () -> ChartCrop? in
+                        guard let page = try? PDFScanner.raster(raw) else { return chart.crop }
+                        return ChartPlacement.locate(chart, in: page)
                     }
+                    let found = await place.value
+                    guard !Task.isCancelled else { return }
+                    wholePage = found == nil
+                    c = found ?? ChartCrop()
                 }
                 let w = CGFloat(raw.width)
                 let h = CGFloat(raw.height)
@@ -70,15 +70,60 @@ struct ChartWindow: View {
             loaded = true
         }
     }
+
+    private var zoomButtons: some View {
+        HStack(spacing: 4) {
+            Button { zoom.view?.scale(by: 1 / 1.5) } label: {
+                Image(systemName: "minus.magnifyingglass").frame(width: 48, height: 44)
+            }.accessibilityLabel("Zoom out")
+            Button { zoom.view?.scale(by: 1.5) } label: {
+                Image(systemName: "plus.magnifyingglass").frame(width: 48, height: 44)
+            }.accessibilityLabel("Zoom in")
+            Spacer()
+            Button("Reset") { zoom.view?.resetView() }.padding(.horizontal, 12).frame(minHeight: 44)
+                .accessibilityLabel("Reset zoom")
+        }.buttonStyle(.plain).foregroundStyle(Color(chartHex: "8F2F50")).padding(.horizontal, 6)
+    }
+}
+
+/// Lets the buttons under a chart reach its scroll view.
+@MainActor
+private final class ChartZoom {
+    weak var view: RowScroll?
+}
+
+private struct PinchZoom: ViewModifier {
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    @State private var start: Double?
+    func body(content: Content) -> some View {
+        content.simultaneousGesture(
+            MagnifyGesture()
+                .onChanged { pinch in
+                    let from = start ?? value
+                    start = from
+                    value = min(range.upperBound, max(range.lowerBound, from * pinch.magnification))
+                }
+                .onEnded { _ in start = nil })
+    }
+}
+extension View {
+    /// Pinch a drawn chart to change the size of its cells.
+    func pinchToZoom(_ value: Binding<Double>, in range: ClosedRange<Double>) -> some View {
+        modifier(PinchZoom(value: value, range: range))
+    }
 }
 
 @MainActor
 private struct TrackedImage: UIViewRepresentable {
     let image: UIImage
     let chart: KnittingChart
+    let marked: Bool
+    let zoom: ChartZoom
     func makeUIView(context: Context) -> RowScroll { RowScroll(frame: .zero) }
     func updateUIView(_ view: RowScroll, context: Context) {
-        view.configure(image, chart: chart)
+        zoom.view = view
+        view.configure(image, chart: chart, marked: marked)
     }
 }
 
@@ -90,6 +135,7 @@ private final class RowScroll: UIScrollView, UIScrollViewDelegate {
     private var grid: KnittingChart?
     private var lastSize = CGSize.zero
     private var follow = true
+    private var marked = true
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -113,7 +159,8 @@ private final class RowScroll: UIScrollView, UIScrollViewDelegate {
     }
     required init?(coder: NSCoder) { nil }
 
-    func configure(_ image: UIImage, chart: KnittingChart) {
+    func configure(_ image: UIImage, chart: KnittingChart, marked: Bool) {
+        self.marked = marked
         let replacement = page.image !== image || grid?.id != chart.id
         follow =
             follow || replacement || grid?.currentRow != chart.currentRow || grid?.repeatNumber != chart.repeatNumber
@@ -125,7 +172,10 @@ private final class RowScroll: UIScrollView, UIScrollViewDelegate {
         }
         setNeedsLayout()
     }
-    @objc private func resetView() {
+    func scale(by factor: CGFloat) {
+        setZoomScale(min(maximumZoomScale, max(minimumZoomScale, zoomScale * factor)), animated: true)
+    }
+    @objc func resetView() {
         lastSize = .zero
         follow = true
         setNeedsLayout()
@@ -151,7 +201,7 @@ private final class RowScroll: UIScrollView, UIScrollViewDelegate {
             page.frame = CGRect(origin: .zero, size: image.size)
             contentSize = image.size
             let fit = (bounds.width - 16) / image.size.width
-            let readable = 23 * CGFloat(chart.rows) / image.size.height
+            let readable = marked ? 23 * CGFloat(chart.rows) / image.size.height : fit
             minimumZoomScale = min(fit, readable)
             maximumZoomScale = max(fit, readable) * 5
             zoomScale = max(fit, readable)
@@ -161,11 +211,16 @@ private final class RowScroll: UIScrollView, UIScrollViewDelegate {
         let y = image.size.height - row * CGFloat(chart.currentRow)
         let top = chart.finished ? 0 : y + row
         done.frame = CGRect(x: 0, y: top, width: image.size.width, height: max(0, image.size.height - top))
-        ring.isHidden = chart.finished
+        ring.isHidden = chart.finished || !marked
+        done.isHidden = !marked
         ring.frame = CGRect(x: 0, y: y, width: image.size.width, height: row)
         styleRing()
         if follow {
             follow = false
+            guard marked else {
+                contentOffset = CGPoint(x: -contentInset.left, y: -contentInset.top)
+                return
+            }
             let mid = (y + row / 2) * zoomScale - bounds.height / 2
             let right = max(-contentInset.left, contentSize.width - bounds.width + contentInset.right)
             let bottom = max(-contentInset.top, contentSize.height - bounds.height + contentInset.bottom)
@@ -179,20 +234,4 @@ private struct ChartKey: Equatable {
     var file: String?
     var crop: ChartCrop
     var manual: Bool?
-}
-
-// A caption can contain plenty of dark pixels but leaves most of the crop empty.
-// Never jump between two charts with identical dimensions.
-private func recoverGrid(_ image: CGImage, _ saved: ChartCrop, _ rows: Int, _ columns: Int) -> ChartCrop? {
-    guard let page = try? PDFScanner.raster(image),
-          let area = try? page.cropped(saved) else { return saved }
-    var occupied = Set<Int>()
-    for y in 0..<area.height {
-        for x in 0..<area.width where area.dark(x: x, y: y) {
-            occupied.insert(4 * (y * 4 / area.height) + x * 4 / area.width)
-            if occupied.count >= 7 { return saved }
-        }
-    }
-    let candidates = GridFinder.find(page).filter { $0.rows == rows && $0.columns == columns }
-    return candidates.count == 1 ? candidates[0].crop : nil
 }

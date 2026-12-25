@@ -14,6 +14,7 @@ struct ChartScanView: View {
     @State private var busy = false
     @State private var status = ""
     @State private var reviewed = false
+    @State private var cell = 26.0
     @State private var scanTask: Task<ChartScanResult, Error>?
     init(projectID: UUID, chart: KnittingChart) {
         self.projectID = projectID
@@ -86,8 +87,8 @@ struct ChartScanView: View {
                         }
                         Section("4 · Review the draft") {
                             ScrollView([.horizontal, .vertical]) {
-                                ChartCanvas(chart: draft, cellSize: 26, showImage: true, editing: true) { _, _ in }
-                            }.frame(height: 240)
+                                ChartCanvas(chart: draft, cellSize: cell, showImage: true, editing: true) { _, _ in }
+                            }.frame(height: 240).pinchToZoom($cell, in: 16...80)
                             Toggle("I checked the groups and grid against my pattern", isOn: $reviewed)
                             Text(
                                 "Saving replaces this chart's existing grid and legend and resets its position to row 1. Cancel keeps the previous version."

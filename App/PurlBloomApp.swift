@@ -40,6 +40,7 @@ struct PurlBloomApp: App {
             .id(store.data.preferences?.appearance ?? Appearance())
             .tint(PurlTheme.rose)
             .preferredColorScheme(colourScheme)
+            .task { await store.repairCharts() }
             .task { await WeeklyReminder.reconcile(enabled: store.data.preferences?.sundayReminder ?? false) }
             .onChange(of: store.data.preferences?.sundayReminder) { _, enabled in
                 Task { await WeeklyReminder.reconcile(enabled: enabled ?? false) }

@@ -138,9 +138,10 @@ struct ChartReader: View {
                                     }
                                 }
                             }.frame(height: 380).background(.white, in: RoundedRectangle(cornerRadius: 12))
+                                .pinchToZoom($zoom, in: 16...80)
                             HStack {
                                 Image(systemName: "minus.magnifyingglass")
-                                Slider(value: $zoom, in: 16...60)
+                                Slider(value: $zoom, in: 16...80)
                                 Image(systemName: "plus.magnifyingglass")
                             }
                         }
@@ -385,6 +386,7 @@ private struct ChartEditor: View {
     @State private var selected = "knit"
     @State private var editingSymbol: ChartSymbol?
     @State private var fillAll = false
+    @State private var cell = 30.0
     init(projectID: UUID, chart: KnittingChart) {
         self.projectID = projectID
         _draft = State(initialValue: chart)
@@ -413,10 +415,10 @@ private struct ChartEditor: View {
                         }.padding(4)
                     }
                     ScrollView([.horizontal, .vertical]) {
-                        ChartCanvas(chart: draft, cellSize: 30, showImage: true, editing: true) { row, column in
+                        ChartCanvas(chart: draft, cellSize: cell, showImage: true, editing: true) { row, column in
                             draft.cells[(row - 1) * draft.columns + column] = selected
                         }
-                    }.frame(height: 300)
+                    }.frame(height: 300).pinchToZoom($cell, in: 16...80)
                     Stepper("Editing row: \(draft.currentRow)", value: $draft.currentRow, in: 1...draft.rows)
                     Button("Fill this row with selected symbol") {
                         for c in 0..<draft.columns {

@@ -228,6 +228,77 @@ final class PatternWordingTests: XCTestCase {
     }
 }
 
+/// Charts saved before 2.6.1 were framed on a smaller picture than the one kept with the project.
+final class ChartPlacementTests: XCTestCase {
+    private let page = ChartPlacement.Size(width: 595, height: 842)
+    private func paper(_ w: Int, _ h: Int) -> ChartRaster {
+        ChartRaster(width: w, height: h, rgba: [UInt8](repeating: 255, count: w * h * 4))
+    }
+    /// A page with a heading, a footer and one grid, drawn at a scale and offset.
+    private func draw(_ w: Int, _ h: Int, scale: Double, x: Double = 0, y: Double = 0, rows: Int = 12) -> ChartRaster {
+        var image = paper(w, h)
+        func fill(_ left: Double, _ top: Double, _ width: Double, _ height: Double) {
+            for row in Int(y + top * scale)..<Int(y + top * scale) + max(1, Int(height * scale)) {
+                for column in Int(x + left * scale)..<Int(x + left * scale) + max(1, Int(width * scale)) {
+                    for part in 0..<3 { image.rgba[(row * w + column) * 4 + part] = 0 }
+                }
+            }
+        }
+        fill(40, 40, 80, 8)
+        fill(200, 790, 200, 8)
+        for line in 0...rows { fill(37, 90 + Double(line) * 17, 21 * 16 + 1, 1) }
+        for line in 0...21 { fill(37 + Double(line) * 16, 90, 1, Double(rows) * 17 + 1) }
+        return image
+    }
+    private func chart(_ crop: ChartCrop) -> KnittingChart {
+        var chart = KnittingChart(name: "Chart A", rows: 12, columns: 21)
+        chart.crop = crop
+        chart.sourcePage = 1
+        return chart
+    }
+    private func assertSame(_ a: ChartCrop?, _ b: ChartCrop, line: UInt = #line) {
+        guard let a else { return XCTFail("No frame", line: line) }
+        for (x, y) in [(a.left, b.left), (a.top, b.top), (a.width, b.width), (a.height, b.height)] {
+            XCTAssertEqual(x, y, accuracy: 0.006, line: line)
+        }
+    }
+
+    func testAnOldFrameMovesOntoTheChart() throws {
+        let scan = draw(1413, 2000, scale: 1, x: 409, y: 579)
+        let saved = draw(1979, 2800, scale: 1, x: 692, y: 979)
+        let fresh = draw(1979, 2800, scale: 2800.0 / 842)
+        let old = try XCTUnwrap(GridFinder.find(scan).first)
+        let right = try XCTUnwrap(GridFinder.find(fresh).first)
+        XCTAssertEqual([right.rows, right.columns], [12, 21])
+        XCTAssertTrue(ChartPlacement.isShrunk(saved, page: page))
+        XCTAssertFalse(ChartPlacement.isShrunk(fresh, page: page))
+        XCTAssertFalse(ChartPlacement.isShrunk(fresh))
+        XCTAssertTrue(ChartPlacement.samePage(saved, fresh, page: page))
+        XCTAssertFalse(ChartPlacement.samePage(saved, draw(1979, 2800, scale: 2800.0 / 842, rows: 30), page: page))
+        let size = ChartPlacement.Size(width: 1979, height: 2800)
+        assertSame(ChartPlacement.repaired(chart(old.crop), saved: size, page: page, grids: [right]), right.crop)
+        // No grid lines to check against, or framed by hand on the saved picture.
+        assertSame(ChartPlacement.repaired(chart(old.crop), saved: size, page: page, grids: []), right.crop)
+        var byHand = chart(try XCTUnwrap(GridFinder.find(saved).first).crop)
+        byHand.alignedOnDesk = true
+        assertSame(ChartPlacement.repaired(byHand, saved: size, page: page, grids: [right]), right.crop)
+        // Without its PDF, the old picture still opens on the chart.
+        assertSame(ChartPlacement.locate(chart(old.crop), in: saved), byHand.crop)
+    }
+
+    func testAGoodFrameIsLeftAlone() throws {
+        let fresh = draw(1979, 2800, scale: 2800.0 / 842)
+        let crop = try XCTUnwrap(GridFinder.find(fresh).first).crop
+        XCTAssertEqual(ChartPlacement.locate(chart(crop), in: fresh), crop)
+        // Pale marks that are not a clear grid keep the frame you confirmed.
+        var pale = paper(300, 300)
+        for x in 100..<200 { for part in 0..<3 { pale.rgba[(150 * 300 + x) * 4 + part] = 200 } }
+        let frame = ChartCrop(left: 0.2, top: 0.2, width: 0.6, height: 0.6)
+        XCTAssertEqual(ChartPlacement.locate(chart(frame), in: pale), frame)
+        XCTAssertNil(ChartPlacement.locate(chart(frame), in: paper(300, 300)))
+    }
+}
+
 final class LibraryTests: XCTestCase {
     func testSavedPatternStartsAFreshProject() throws {
         var chart = KnittingChart(name: "Chart A", rows: 4, columns: 4)
@@ -324,6 +395,56 @@ final class LibraryTests: XCTestCase {
     import UIKit
 
     final class ScannedPatternTests: XCTestCase {
+        /// A chart saved by 2.6.0 is drawn again from its PDF and framed correctly.
+        func testAnOldChartIsRepairedFromItsPDF() throws {
+            let folder = FileManager.default.temporaryDirectory
+            let url = folder.appendingPathComponent(UUID().uuidString + ".pdf")
+            let picture = folder.appendingPathComponent(UUID().uuidString + ".jpg")
+            defer { for file in [url, picture] { try? FileManager.default.removeItem(at: file) } }
+            let page = CGRect(x: 0, y: 0, width: 595, height: 842)
+            func draw() {
+                ("CHART A" as NSString).draw(at: CGPoint(x: 37, y: 40), withAttributes: [.font: UIFont.boldSystemFont(ofSize: 15)])
+                ("Knit on the right side" as NSString).draw(at: CGPoint(x: 120, y: 790), withAttributes: [.font: UIFont.systemFont(ofSize: 12)])
+                let lines = UIBezierPath()
+                for row in 0...12 {
+                    lines.move(to: CGPoint(x: 37, y: 90 + row * 17))
+                    lines.addLine(to: CGPoint(x: 37 + 21 * 16, y: 90 + row * 17))
+                }
+                for column in 0...21 {
+                    lines.move(to: CGPoint(x: 37 + column * 16, y: 90))
+                    lines.addLine(to: CGPoint(x: 37 + column * 16, y: 90 + 12 * 17))
+                }
+                lines.lineWidth = 1
+                lines.stroke()
+            }
+            try UIGraphicsPDFRenderer(bounds: page).writePDF(to: url) { $0.beginPage(); draw() }
+            func shrunk(_ w: CGFloat, _ h: CGFloat) -> UIImage {
+                let format = UIGraphicsImageRendererFormat()
+                format.scale = 1
+                format.opaque = true
+                return UIGraphicsImageRenderer(size: CGSize(width: w, height: h), format: format).image { context in
+                    UIColor.white.setFill()
+                    context.fill(CGRect(x: 0, y: 0, width: w, height: h))
+                    context.cgContext.translateBy(x: (w - 595) / 2, y: (h - 842) / 2)
+                    draw()
+                }
+            }
+            try XCTUnwrap(shrunk(1979, 2800).jpegData(compressionQuality: 0.88)).write(to: picture)
+            let scan = try PDFScanner.raster(XCTUnwrap(shrunk(1413, 2000).cgImage))
+            var chart = KnittingChart(name: "Chart A", rows: 12, columns: 21)
+            chart.crop = try XCTUnwrap(GridFinder.find(scan).first).crop
+            chart.sourcePage = 1
+            let result = try XCTUnwrap(PDFScanner.redraw(url, page: 1, picture: picture, charts: [chart]))
+            let crop = try XCTUnwrap(result.crops[chart.id])
+            XCTAssertEqual(crop.left, 37.0 / 595, accuracy: 0.004)
+            XCTAssertEqual(crop.top, 90.0 / 842, accuracy: 0.004)
+            XCTAssertEqual(crop.width, 336.0 / 595, accuracy: 0.004)
+            XCTAssertEqual(crop.height, 204.0 / 842, accuracy: 0.004)
+            // Once drawn again, there is nothing left to repair.
+            try result.jpeg.write(to: picture)
+            XCTAssertNil(PDFScanner.redraw(url, page: 1, picture: picture, charts: [chart]))
+        }
+
         /// Two pages drawn the way a pattern is laid out, read back through PDFKit and Vision.
         func testRibbingAndRepeatsSurviveARealScan() throws {
             let text = """
