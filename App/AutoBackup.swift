@@ -209,7 +209,7 @@ struct AutoBackupRows: View {
         let log = backup.log
         if log.isOn {
             VStack(alignment: .leading, spacing: 3) {
-                Text("Saving to “\(log.folderName)”")
+                Text("Saving to “\(place(log.folderName))”")
                 Text(status(log)).font(small).opacity(0.75)
                 if let problem = log.problem { Text(problem).font(small).fixedSize(horizontal: false, vertical: true) }
             }.accessibilityElement(children: .combine).accessibilityIdentifier("autoBackupStatus")
@@ -218,6 +218,14 @@ struct AutoBackupRows: View {
             Button("Turn off automatic backups", systemImage: "xmark.circle") { backup.turnOff() }
         } else {
             Button("Turn on automatic backups", systemImage: "folder.badge.plus") { backup.chooseFolder() }.accessibilityIdentifier("autoBackup")
+        }
+    }
+    /// The top level of iCloud Drive and of the device have names only iOS uses.
+    private func place(_ folder: String) -> String {
+        switch folder {
+        case "com~apple~CloudDocs": return "iCloud Drive"
+        case "File Provider Storage": return UIDevice.current.userInterfaceIdiom == .pad ? "On My iPad" : "On My iPhone"
+        default: return folder
         }
     }
     private func status(_ log: BackupLog) -> String {
