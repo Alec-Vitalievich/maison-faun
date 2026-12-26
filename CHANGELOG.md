@@ -4,6 +4,8 @@ Backups that look after themselves. In Projects, open the ••• menu, choose
 
 Adjust chart can now be zoomed. Pinch or use the buttons to get close, drag to move around, and tap Top left or Bottom right to go straight to a corner. The corner rings are see-through and move smoothly from where you hold them. Lining up a chart in a new pattern works the same way.
 
+On the Line up the chart page, the rings and the buttons around the picture respond to every tap again.
+
 ## Maison Faun 2.7.1
 
 This update fixes problems found while testing the app more deeply.
