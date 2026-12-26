@@ -14,6 +14,16 @@
       "localizedDescription": "Knitting patterns, project notes and a linked row counter.",
       "versions": [
         {
+          "version": "2.8.0",
+          "buildVersion": "21",
+          "size": 10864442,
+          "sha256": "caf5f776d27c0eb5f5c94995ad3829b2df3dee423b5d955541ed2bdaa0232af0",
+          "minOSVersion": "17.0",
+          "downloadURL": "https://github.com/Alec-Vitalievich/maison-faun/releases/download/v2.8.0/MaisonFaun.ipa",
+          "date": "2026-12-26T05:51:26Z",
+          "localizedDescription": "Automatic backups to a folder you choose, and zooming while you adjust a chart (#7)"
+        },
+        {
           "version": "2.7.1",
           "buildVersion": "20",
           "size": 10766555,
