@@ -74,4 +74,4 @@ Open a project and tap **Do I have enough yarn?** under the charts.
 
 ## Project files
 
-The app uses local storage and Apple frameworks. No account or API key is needed inside Maison Faun. Keep regular external backups of the projects, PDFs and photos you care about. [Testing notes](TESTING.md) distinguish portable checks from device checks. [Development notes](DEVELOPMENT.md) describe the source layout. The History folder preserves earlier release notes and setup material for reference only.
+The app uses local storage and Apple frameworks. No account or API key is needed inside Maison Faun. Turn on **Projects → ••• → Automatic backups** to save copies to a folder you pick, such as one in iCloud Drive. [Testing notes](TESTING.md) distinguish portable checks from device checks. [Development notes](DEVELOPMENT.md) describe the source layout. The History folder preserves earlier release notes and setup material for reference only.

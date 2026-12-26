@@ -2,7 +2,7 @@
 
 # Atelier de Maison Faun
 
-**iPhone · iOS 17+ · SwiftUI · v2.7.1**
+**iPhone · iOS 17+ · SwiftUI · v2.8.0**
 [Interactive preview](https://alec-vitalievich.github.io/maison-faun/) · [BariStore & updates](https://alec-vitalievich.github.io/maison-faun/#install) · [Download source ZIP](https://github.com/Alec-Vitalievich/maison-faun/archive/refs/heads/main.zip) · [Install](#install) · [User guide](GUIDE.md) · [Release notes](CHANGELOG.md)
 
 Pick up your knitting where you left off. Open a project to see the current instruction or chart just above the counter. Tap **+** after finishing a row, or **−** to undo a tap.
@@ -34,7 +34,7 @@ Choose **Home → Scan pattern → Try the Blossom Sampler**. The [practice PDF]
 
 ## Privacy and backups
 
-Projects, patterns and photos are stored locally. Pattern recognition uses Apple frameworks on the device. Before updating, choose **Projects → ••• → Export backup**. Keep the installed app, original team and bundle IDs. Backups can contain private patterns and photos.
+Projects, patterns and photos are stored locally. Pattern recognition uses Apple frameworks on the device. **Projects → ••• → Automatic backups** saves copies to a folder you choose and keeps the last three. Before updating, choose **Projects → ••• → Export backup**. Keep the installed app, original team and bundle IDs. Backups can contain private patterns and photos.
 
 ## Explore the project
 

@@ -1,4 +1,12 @@
-# Maison Faun 2.7.1
+# Maison Faun 2.8.0
+
+Backups that look after themselves. In Projects, open the ••• menu, choose Automatic backups and pick a folder once, such as one in iCloud Drive. Your projects, patterns, photos and stash are saved there when you leave the app, up to twice a day, and the last three copies are kept. The app tells you if it can’t reach the folder.
+
+Adjust chart can now be zoomed. Pinch or use the buttons to get close, drag to move around, and tap Top left or Bottom right to go straight to a corner. The corner rings are see-through and move smoothly from where you hold them. Lining up a chart in a new pattern works the same way.
+
+On the Line up the chart page, the rings and the buttons around the picture respond to every tap again.
+
+## Maison Faun 2.7.1
 
 This update fixes problems found while testing the app more deeply.
 
