@@ -27,7 +27,7 @@ struct ChartScanView: View {
                 if let image {
                     Section("1 · Crop & grid") {
                         InteractiveChartCrop(image: image, crop: $draft.crop, rows: draft.rows, columns: draft.columns)
-                            .frame(height: 260)
+                            .frame(height: 390)
                         Button("Detect grid lines", systemImage: "viewfinder") { detectGrid() }.disabled(busy)
                         Stepper("Rows: \(draft.rows)", value: $draft.rows, in: 1...100)
                         Stepper("Columns: \(draft.columns)", value: $draft.columns, in: 1...100)

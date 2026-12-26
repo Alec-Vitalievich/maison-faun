@@ -30,9 +30,9 @@ struct ChartAlignment: View {
                         InteractiveChartCrop(
                             image: image, crop: $item.grid.crop, rows: item.grid.rows, columns: item.grid.columns
                         )
-                        .frame(height: 350).padding(12).background(.white, in: RoundedRectangle(cornerRadius: 18))
+                        .frame(height: 400).padding(12).background(.white, in: RoundedRectangle(cornerRadius: 18))
                         Text(
-                            "Drag the two dots to the outer grid lines. Leave the numbers and key outside. Check for any cut-off rows."
+                            "Drag the two rings to the outer grid lines. Pinch to zoom in, or tap a corner to go to it. Leave the numbers and key outside. Check for any cut-off rows."
                         ).font(.faun(16, relativeTo: .footnote))
                         Button("Find grid inside selection", systemImage: "viewfinder") { findGrid(image) }.disabled(
                             busy)

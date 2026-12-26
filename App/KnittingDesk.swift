@@ -12,7 +12,6 @@ struct KnittingDesk: View {
     @State private var session: KnittingSession?
     @State private var notes = false
     @State private var aligning = false
-    @State private var alignment = ChartCrop()
     @State private var choosingSize = false
     @State private var settingRepeats = false
     @State private var repeats = ""
@@ -249,32 +248,18 @@ struct KnittingDesk: View {
                 if let progress = step.repeatProgress(in: charts) { Text(progress.title) }
             }.font(.faunBold(18, relativeTo: .subheadline))
             ChartWindow(chart: c).id(c.id)
-            if let file = c.imageFilename {
-                Button("Adjust chart", systemImage: "crop") {
-                    alignment = c.crop
-                    aligning = true
-                }.sheet(isPresented: $aligning) {
-                    NavigationStack {
-                        if let page = MediaFiles.preview(file, maxSize: 3000) {
-                            VStack {
-                                Text("Drag the corners to the outer grid lines. Leave out headings and row numbers.")
-                                InteractiveChartCrop(image: page, crop: $alignment, rows: c.rows, columns: c.columns)
-                            }.padding().navigationTitle("Adjust chart").navigationBarTitleDisplayMode(.inline)
-                            .toolbar {
-                                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { aligning = false } }
-                                ToolbarItem(placement: .confirmationAction) {
-                                    Button("Save") {
-                                        store.report {
-                                            try store.changeChart(projectID: projectID, chartID: c.id) {
-                                                $0.crop = alignment
-                                                $0.alignedOnDesk = true
-                                            }
-                                            aligning = false
-                                        }
-                                    }
-                                }
+            if c.imageFilename != nil {
+                Button("Adjust chart", systemImage: "crop") { aligning = true }.sheet(isPresented: $aligning) {
+                    ChartAdjustView(chart: c) { crop in
+                        var saved = false
+                        store.report {
+                            try store.changeChart(projectID: projectID, chartID: c.id) {
+                                $0.crop = crop
+                                $0.alignedOnDesk = true
                             }
-                        } else { Text("Chart image unavailable. Check the original PDF.") }
+                            saved = true
+                        }
+                        return saved
                     }
                 }
             }

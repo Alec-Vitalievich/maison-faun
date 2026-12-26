@@ -31,9 +31,9 @@ struct ChartImportView: View {
                     if let image {
                         Text("Crop to the chart").font(.faunBold(27, relativeTo: .title2))
                         Text(
-                            "Drag the pink corners to the outside edges of the stitch cells. Leave row numbers and the legend outside the crop."
+                            "Drag the pink rings to the outside edges of the stitch cells. Pinch to zoom in. Leave row numbers and the legend outside the crop."
                         ).font(.faun(18, relativeTo: .subheadline))
-                        InteractiveChartCrop(image: image, crop: $crop).frame(height: 380)
+                        InteractiveChartCrop(image: image, crop: $crop).frame(height: 425)
                         Button("Reset crop") { crop = ChartCrop() }
                         Button("Use cropped chart", systemImage: "crop") {
                             do {
@@ -95,56 +95,6 @@ struct ChartImportView: View {
         let scale = 3000 / max(1, max(bounds.width, bounds.height))
         image = source.thumbnail(of: CGSize(width: bounds.width * scale, height: bounds.height * scale), for: .mediaBox)
         crop = ChartCrop()
-    }
-}
-
-@MainActor
-struct InteractiveChartCrop: View {
-    let image: UIImage
-    @Binding var crop: ChartCrop
-    var rows: Int = 1
-    var columns: Int = 1
-    var body: some View {
-        GeometryReader { geometry in
-            let scale = min(geometry.size.width / image.size.width, geometry.size.height / image.size.height)
-            let w = image.size.width * scale
-            let h = image.size.height * scale
-            ZStack(alignment: .topLeading) {
-                Image(uiImage: image).resizable().frame(width: w, height: h)
-                GridLines(rows: rows, columns: columns)
-                    .frame(width: w * crop.width, height: h * crop.height).offset(x: w * crop.left, y: h * crop.top)
-                    .allowsHitTesting(false)
-                handle(topLeft: true, width: w, height: h)
-                handle(topLeft: false, width: w, height: h)
-            }.frame(width: w, height: h).coordinateSpace(name: "crop")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-        }
-    }
-    private func handle(topLeft: Bool, width: CGFloat, height: CGFloat) -> some View {
-        let x = topLeft ? crop.left : crop.left + crop.width
-        let y = topLeft ? crop.top : crop.top + crop.height
-        return Circle().fill(PurlTheme.thread).frame(width: 22, height: 22).frame(width: 44, height: 44).contentShape(
-            Rectangle()
-        )
-        .position(x: x * width, y: y * height)
-        .gesture(
-            DragGesture(minimumDistance: 0, coordinateSpace: .named("crop")).onChanged { value in
-                let nx = min(1, max(0, value.location.x / width))
-                let ny = min(1, max(0, value.location.y / height))
-                if topLeft {
-                    let right = crop.left + crop.width
-                    let bottom = crop.top + crop.height
-                    let left = max(0, min(right - 0.008, nx))
-                    let top = max(0, min(bottom - 0.008, ny))
-                    crop = ChartCrop(left: left, top: top, width: right - left, height: bottom - top)
-                } else {
-                    crop.width = min(1 - crop.left, max(0.008, nx - crop.left))
-                    crop.height = min(1 - crop.top, max(0.008, ny - crop.top))
-                }
-            }
-        )
-        .accessibilityLabel(topLeft ? "Top left crop corner" : "Bottom right crop corner")
-        .accessibilityHint("Drag the corner. Fine adjustment sliders are available in Edit grid and legend.")
     }
 }
 
