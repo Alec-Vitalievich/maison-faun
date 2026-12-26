@@ -13,27 +13,33 @@ struct InteractiveChartCrop: View {
     var body: some View {
         VStack(spacing: 4) {
             CropCanvas(image: image, crop: $crop, rows: rows, columns: columns, link: link)
-            HStack(spacing: 2) {
-                Button { link.view?.scale(by: 1 / 1.6) } label: {
-                    Image(systemName: "minus.magnifyingglass").frame(width: 42, height: 44).contentShape(Rectangle())
-                }.accessibilityLabel("Zoom out")
-                Button { link.view?.scale(by: 1.6) } label: {
-                    Image(systemName: "plus.magnifyingglass").frame(width: 42, height: 44).contentShape(Rectangle())
-                }.accessibilityLabel("Zoom in")
-                Spacer(minLength: 0)
-                Button("Top left") { link.view?.show(topLeft: true) }.accessibilityLabel("Zoom to the top left corner")
-                Spacer(minLength: 0)
-                Button("Bottom right") { link.view?.show(topLeft: false) }
-                    .accessibilityLabel("Zoom to the bottom right corner")
-                Spacer(minLength: 0)
-                Button("Whole page") { link.view?.showAll() }
+            // One size for all three labels, small enough to fit.
+            ViewThatFits(in: .horizontal) {
+                ForEach([17, 15.5, 14, 12.5, 11, 9.5], id: \.self) { buttons(size: $0) }
             }
-            .font(.faunBold(17, relativeTo: .subheadline)).lineLimit(1).minimumScaleFactor(0.6)
             .frame(minHeight: 44).foregroundStyle(Color(chartHex: "8F2F50"))
             // These sit in forms, where a plain row would press every button at once.
             .buttonStyle(.borderless)
             .padding(.horizontal, 6).background(.white, in: RoundedRectangle(cornerRadius: 12))
         }
+    }
+    private func buttons(size: CGFloat) -> some View {
+        HStack(spacing: 2) {
+            Button { link.view?.scale(by: 1 / 1.6) } label: {
+                Image(systemName: "minus.magnifyingglass").frame(width: 42, height: 44).contentShape(Rectangle())
+            }.accessibilityLabel("Zoom out")
+            Button { link.view?.scale(by: 1.6) } label: {
+                Image(systemName: "plus.magnifyingglass").frame(width: 42, height: 44).contentShape(Rectangle())
+            }.accessibilityLabel("Zoom in")
+            Spacer(minLength: 8)
+            Button("Top left") { link.view?.show(topLeft: true) }.accessibilityLabel("Zoom to the top left corner")
+            Spacer(minLength: 8)
+            Button("Bottom right") { link.view?.show(topLeft: false) }
+                .accessibilityLabel("Zoom to the bottom right corner")
+            Spacer(minLength: 8)
+            Button("Whole page") { link.view?.showAll() }
+        }
+        .font(.faunBold(size, relativeTo: .subheadline)).lineLimit(1).minimumScaleFactor(0.6)
     }
 }
 
@@ -110,7 +116,7 @@ private struct CropCanvas: UIViewRepresentable {
 
 /// The picture scrolls and zooms. The frame and its rings are drawn on top, so they stay the same size.
 @MainActor
-private final class CropView: UIView, UIScrollViewDelegate {
+private final class CropView: UIView, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     var changed: (ChartCrop) -> Void = { _ in }
     private let scroll = UIScrollView()
     private let picture = UIImageView()
@@ -149,6 +155,7 @@ private final class CropView: UIView, UIScrollViewDelegate {
             // Starts at once, so the page around it doesn’t scroll instead.
             let hold = UILongPressGestureRecognizer(target: self, action: #selector(drag))
             hold.minimumPressDuration = 0
+            hold.delegate = self
             ring.addGestureRecognizer(hold)
             addSubview(ring)
         }
@@ -267,14 +274,20 @@ private final class CropView: UIView, UIScrollViewDelegate {
         last.center = b
     }
 
+    /// The ring keeps its distance from the finger, so it doesn’t jump. A drag inside a list can start a moment
+    /// late, so this uses where the finger first touched.
+    func gestureRecognizer(_ gesture: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        if let ring = gesture.view {
+            let finger = touch.location(in: self)
+            grab = CGPoint(x: ring.center.x - finger.x, y: ring.center.y - finger.y)
+        }
+        return true
+    }
     @objc private func drag(_ hold: UILongPressGestureRecognizer) {
         guard let ring = hold.view, picture.frame.width > 0, picture.frame.height > 0 else { return }
         let finger = hold.location(in: self)
         switch hold.state {
-        case .began:
-            // The ring keeps its distance from the finger, so it doesn’t jump.
-            grab = CGPoint(x: ring.center.x - finger.x, y: ring.center.y - finger.y)
-        case .changed:
+        case .began, .changed:
             let x = min(bounds.maxX, max(bounds.minX, finger.x + grab.x))
             let y = min(bounds.maxY, max(bounds.minY, finger.y + grab.y))
             let nx = Double(min(1, max(0, (x + scroll.contentOffset.x) / picture.frame.width)))

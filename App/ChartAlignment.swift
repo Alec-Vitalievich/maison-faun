@@ -157,6 +157,8 @@ struct ChartAlignment: View {
                     .offset(x: left + w * CGFloat(b.left), y: top + h * CGFloat(b.top))
             }.frame(width: s.size.width, height: s.size.height, alignment: .topLeading)
                 .background(.white).clipShape(RoundedRectangle(cornerRadius: 12))
+                // The enlarged picture reaches far outside this box, and would take taps meant for the page above.
+                .allowsHitTesting(false).contentShape(Rectangle())
                 .overlay(
                     RoundedRectangle(cornerRadius: 12).stroke(
                         corner == (lower ? 1 : 0) ? PurlTheme.thread : .clear, lineWidth: 2)
