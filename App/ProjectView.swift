@@ -210,6 +210,17 @@ struct ProjectView: View {
         }.buttonStyle(.plain)
         yarnCheckLink(project)
         NavigationLink {
+            CalculatorView(projectID: projectID)
+        } label: {
+            PurlCard {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Knitting calculator", systemImage: "ruler").font(.faunBold(21, relativeTo: .headline))
+                    Text("Match your gauge, or increase and decrease evenly").font(.faun(15, relativeTo: .caption))
+                        .foregroundStyle(.secondary)
+                }
+            }
+        }.buttonStyle(.plain)
+        NavigationLink {
             ProjectReviewView(project: project)
         } label: {
             PurlCard {

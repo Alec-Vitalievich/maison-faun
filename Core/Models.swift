@@ -117,6 +117,7 @@ struct KnittingProject: Identifiable, Codable, Equatable {
     var recentUse: Date? = nil
     var linkRowsToGuide: Bool? = nil
     var weighings: [YarnWeighing]? = nil
+    var gauge: KnittingGauge? = nil
 
     var mediaFiles: [String] {
         ([coverFilename] + (charts ?? []).map(\.imageFilename)).compactMap { $0 }
@@ -254,6 +255,7 @@ struct AppData: Codable, Equatable {
             }
             try project.castOn?.validate()
             try project.validateWeighings()
+            guard project.gauge?.isValid ?? true else { throw PurlError.message("Check the project’s gauge.") }
             if let guide = project.pattern {
                 for step in guide.steps { try step.validateProgress() }
                 guard guide.filename == URL(fileURLWithPath: guide.filename).lastPathComponent,
@@ -282,6 +284,11 @@ struct PurlBackup: Codable {
     var data: AppData
     var pdfs: [String: Data]
     var media: [String: Data]? = nil
+    /// Photos and PDFs that were already gone when the backup was made.
+    var missing: [String]? = nil
+    var homePhoto: Data? = nil
+    /// Saved story layouts, by the name each is kept under.
+    var storyLayouts: [String: Data]? = nil
 }
 
 enum PurlError: LocalizedError {

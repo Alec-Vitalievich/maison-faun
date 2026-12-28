@@ -93,7 +93,7 @@ struct HomeView: View {
                         }.font(.faunBold(16, relativeTo: .footnote)).padding(.horizontal, 6)
                     }
                 }
-                HStack(spacing: 10) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible())], spacing: 10) {
                     Button {
                         newScan()
                     } label: {
@@ -112,6 +112,11 @@ struct HomeView: View {
                         } label: {
                             tool("plus", "New project")
                         }
+                    }
+                    NavigationLink {
+                        CalculatorView(projectID: current?.id)
+                    } label: {
+                        tool("ruler", "Calculator")
                     }
                 }.buttonStyle(.plain)
                 if let last = store.data.latestSession() {
@@ -173,7 +178,7 @@ struct HomeView: View {
     }
 
     @Environment(\.dynamicTypeSize) private var typeSize
-    @AppStorage("homeBannerRevision") private var bannerRevision = ""
+    @AppStorage(AppStore.homePhotoKey) private var bannerRevision = ""
     private var garden: some View {
         VStack(spacing: 12) {
             HomeBanner(revision: bannerRevision)
@@ -300,7 +305,7 @@ struct HeartWeek: View {
 private struct PreferencesView: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.dismiss) private var dismiss
-    @AppStorage("homeBannerRevision") private var bannerRevision = ""
+    @AppStorage(AppStore.homePhotoKey) private var bannerRevision = ""
     @State private var selection: PhotosPickerItem?
     @State private var name = ""
     @State private var sunday = false
@@ -515,7 +520,7 @@ private struct BariStoreUpdates: View {
 }
 
 private struct HomeBanner: View {
-    static let url = URL.applicationSupportDirectory.appendingPathComponent("home-banner.jpg")
+    static var url: URL { AppStore.homePhotoURL }
     let revision: String
     @State private var image: UIImage?
     var body: some View {

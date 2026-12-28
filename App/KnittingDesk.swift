@@ -16,6 +16,8 @@ struct KnittingDesk: View {
     @State private var settingRepeats = false
     @State private var repeats = ""
     @State private var betterSections = false
+    @AppStorage("readEveryRow") private var readEveryRow = false
+    private var reader: RowReader { .shared }
 
     private var project: KnittingProject? { store.project(projectID) }
     private var charts: [KnittingChart] { project?.charts ?? [] }
@@ -82,6 +84,7 @@ struct KnittingDesk: View {
             }
         }
         .task(id: project?.pattern?.isDated) { await checkSections() }
+        .onDisappear { if !full { reader.stop() } }
         .sheet(isPresented: Binding(get: { pdfPage != nil }, set: { if !$0 { pdfPage = nil } })) {
             if let guide = project?.pattern {
                 PDFSheet(url: AppStore.patternsDirectory.appendingPathComponent(guide.filename), page: pdfPage ?? 1)
@@ -298,6 +301,7 @@ struct KnittingDesk: View {
                     .font(.faunBold(18)).lineLimit(1)
                 }.disabled(p.review?.completedAt != nil)
             }
+            readingControls(p)
             HStack {
                 Button {
                     row(-1, step)
@@ -336,6 +340,9 @@ struct KnittingDesk: View {
                 if let length = WorkWording.lengthGoal(text) {
                     Label("Knit until it measures \(length), then tap Finish section", systemImage: "ruler")
                         .font(.faunBold(18, relativeTo: .subheadline)).multilineTextAlignment(.center)
+                    if let rows = p.rowsForLength {
+                        Text("About \(counted(rows, "row")) at your gauge").font(.faunBold(18, relativeTo: .subheadline))
+                    }
                 } else if let sized = WorkWording.sizedRepeats(text) {
                     Button("Choose your size to count \(sized)", systemImage: "ruler") { choosingSize = true }
                         .font(.faunBold(18, relativeTo: .subheadline))
@@ -419,6 +426,22 @@ struct KnittingDesk: View {
         }.padding(14).foregroundStyle(PurlTheme.onSoft)
             .background(PurlTheme.babyPink, in: RoundedRectangle(cornerRadius: 16))
             .accessibilityElement(children: .combine)
+    }
+
+    private func readingControls(_ p: KnittingProject) -> some View {
+        HStack {
+            Button(reader.speaking ? "Stop" : "Read aloud", systemImage: reader.speaking ? "stop.fill" : "speaker.wave.2") {
+                if reader.speaking { reader.stop() } else { reader.say(p.spokenRow()) }
+            }
+            Spacer()
+            Button {
+                readEveryRow.toggle()
+                if !readEveryRow { reader.stop() }
+            } label: {
+                Label("Every row", systemImage: readEveryRow ? "checkmark.circle.fill" : "circle")
+            }.accessibilityHint("Reads the next row each time you tap plus")
+                .accessibilityAddTraits(readEveryRow ? .isSelected : [])
+        }.font(.faunBold(18, relativeTo: .subheadline)).buttonStyle(.borderless).frame(minHeight: 44)
     }
 
     private func deskTools(_ p: KnittingProject, _ step: GuideStep) -> some View {
@@ -545,6 +568,7 @@ struct KnittingDesk: View {
     }
     private func row(_ delta: Int, _ step: GuideStep) {
         store.report { try store.changeData { try $0.workRow(projectID: projectID, stepID: step.id, delta: delta) } }
+        if delta > 0, readEveryRow, store.errorMessage == nil { reader.say(project?.spokenRow(afterTap: true)) }
         let before = step.repeatProgress(in: charts)?.completed ?? 0
         let after = active?.repeatProgress(in: charts)?.completed ?? 0
         if delta > 0 && (after > before || project?.sectionAtEnd == true) {

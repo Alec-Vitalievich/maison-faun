@@ -136,7 +136,15 @@ struct ProjectListView: View {
             .fileExporter(
                 isPresented: $exporting, document: backup, contentType: .json, defaultFilename: "Maison-Faun-backup"
             ) { result in
-                if case .failure(let error) = result { store.errorMessage = error.localizedDescription }
+                switch result {
+                case .failure(let error): store.errorMessage = error.localizedDescription
+                case .success:
+                    let missing = store.missingFiles
+                    if missing > 0 {
+                        store.errorMessage =
+                            "Your backup is saved. \(counted(missing, "photo or PDF", many: "photos or PDFs")) couldn’t be found on this phone, so everything else was saved without \(missing == 1 ? "it" : "them")."
+                    }
+                }
             }
             .fileImporter(isPresented: $importing, allowedContentTypes: [.json]) { result in
                 store.report {
@@ -176,6 +184,7 @@ struct ProjectListView: View {
 
 @MainActor
 struct AutomaticBackupsView: View {
+    @EnvironmentObject private var store: AppStore
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -183,6 +192,12 @@ struct AutomaticBackupsView: View {
             Form {
                 Section {
                     AutoBackupRows(small: .faun(17, relativeTo: .footnote))
+                    let missing = store.missingFiles
+                    if missing > 0 {
+                        Text(
+                            "\(counted(missing, "photo or PDF", many: "photos or PDFs")) couldn’t be found on this phone. Everything else is still backed up."
+                        ).font(.faun(17, relativeTo: .footnote))
+                    }
                 } footer: {
                     Text(
                         "Pick a folder once, such as one in iCloud Drive. When you leave the app, your projects, patterns, photos and stash are saved there, up to twice a day. The last 3 copies are kept. Anyone who can open that folder can read them."

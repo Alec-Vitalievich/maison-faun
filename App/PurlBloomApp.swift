@@ -131,7 +131,7 @@ private struct AppNotice {
 }
 
 /// "1 project" or "3 projects".
-func counted(_ count: Int, _ noun: String) -> String { "\(count) \(noun)\(count == 1 ? "" : "s")" }
+func counted(_ count: Int, _ noun: String, many: String? = nil) -> String { "\(count) \(count == 1 ? noun : many ?? noun + "s")" }
 
 /// The colours and lettering in use. Set before the screens are drawn again.
 enum Look {

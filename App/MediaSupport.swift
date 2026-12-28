@@ -23,6 +23,18 @@ enum MediaFiles {
         return result
     }
 
+    /// Leaves a JPEG this app made untouched. Saving it again would lose a little detail each time.
+    static func savedJPEG(_ bytes: Data) throws -> Data {
+        guard bytes.starts(with: [0xFF, 0xD8]), bytes.count <= 40_000_000,
+            let source = CGImageSourceCreateWithData(bytes as CFData, nil),
+            CGImageSourceGetStatus(source) == .statusComplete,
+            let details = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+            let width = details[kCGImagePropertyPixelWidth] as? Int, let height = details[kCGImagePropertyPixelHeight] as? Int,
+            max(width, height) <= 3000, details[kCGImagePropertyOrientation] as? Int ?? 1 == 1
+        else { return try normalizedJPEG(bytes) }
+        return bytes
+    }
+
     static func preview(_ filename: String, maxSize: Int = 1000) -> UIImage? {
         guard AppData.safeMediaName(filename),
             let source = CGImageSourceCreateWithURL(
