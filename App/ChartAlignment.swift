@@ -42,7 +42,7 @@ struct ChartAlignment: View {
                                 Stepper("\(item.grid.columns) stitches", value: $item.grid.columns, in: 1...100)
                                 Divider()
                                 Stepper("\(item.grid.rows) rows", value: $item.grid.rows, in: 1...100)
-                            }.font(.headline.monospacedDigit())
+                            }.font(.faunBold(21, relativeTo: .headline))
                         }
                         HStack(spacing: 14) {
                             closeUp(image, lower: false)
@@ -81,7 +81,7 @@ struct ChartAlignment: View {
                         image == nil || busy || item.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 }.padding(18)
             }.background(PurlTheme.background)
-                .navigationTitle("Line up the chart").navigationBarTitleDisplayMode(.inline)
+                .navigationTitle(Look.title("Line up the chart")).navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
                 .task(id: item.page) {
                     if image != nil { item.grid.crop = ChartCrop(left: 0.05, top: 0.05, width: 0.9, height: 0.9) }

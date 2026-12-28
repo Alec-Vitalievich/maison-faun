@@ -260,7 +260,7 @@ struct PatternReviewView: View {
     var body: some View {
         NavigationStack {
             Form {
-                PatternSizeFields(sizing: $sizing, steps: guide.steps)
+                PatternSizeFields(sizing: $sizing, steps: guide.steps, expanded: true)
                 Section {
                     ForEach(Array(guide.warnings.enumerated()), id: \.offset) { _, warning in
                         Text(warning).font(.faun(18, relativeTo: .subheadline))
@@ -332,8 +332,11 @@ private struct PDFReader: UIViewRepresentable {
 
 @MainActor
 struct PatternSizeFields: View {
+    @State private var opened = false
     @Binding var sizing: PatternSizing
     let steps: [GuideStep]
+    /// Shows the fields straight away, for someone who came here to choose a size.
+    var expanded = false
 
     private var example: (original: String, filtered: String)? {
         guard sizing.selected != nil else { return nil }
@@ -346,44 +349,60 @@ struct PatternSizeFields: View {
         return nil
     }
 
+    /// Wording such as 80 (84, 88) needs a size, even when the size names weren’t found.
+    private var needed: Bool {
+        !sizing.order.isEmpty || steps.contains { WorkWording.has(#"\d\s*[(\[]\s*\d+(?:[.,]\d+)?\s*[,;/)\]]|\d\s*/\s*\d+\s*/\s*\d"#, $0.instruction) }
+    }
+
     var body: some View {
-        Section {
-            Text("Check or enter every size in the printed order, including sizes outside brackets.")
-                .font(.faun(18, relativeTo: .subheadline))
-            TextField("XS, S, M, L, XL", text: Binding(
-                get: { sizing.order },
-                set: { sizing.order = String($0.prefix(320)); sizing.selection = nil }
-            ), axis: .vertical)
-            .autocorrectionDisabled()
-            .textInputAutocapitalization(.characters)
-            .accessibilityLabel("Size order")
-            if !sizing.labels.isEmpty {
-                Picker("My size", selection: $sizing.selection) {
-                    Text("All sizes").tag(nil as String?)
-                    ForEach(sizing.labels, id: \.self) { label in
-                        Text(label).tag(Optional(label))
-                    }
-                }.pickerStyle(.menu)
-                if let selected = sizing.selected,
-                   let position = sizing.labels.firstIndex(of: selected) {
-                    Text("Size \(selected) · number \(position + 1) of \(sizing.labels.count)")
-                        .foregroundStyle(PurlTheme.rose)
-                    if let example {
-                        Text(example.filtered).fixedSize(horizontal: false, vertical: true)
-                        DisclosureGroup("Compare with original") {
-                            Text(example.original).fixedSize(horizontal: false, vertical: true)
-                        }
-                    } else {
-                        Text("No matching groups found. Check the size order or edit the section wording.")
-                    }
-                }
-            } else if !sizing.order.isEmpty {
-                Text("Use 2–32 different labels, separated by commas or spaces. All sizes are shown for now.")
+        if needed || opened || expanded {
+            Section {
+                fields
+            } header: {
+                Text("Pattern sizes")
+            } footer: {
+                Text("Check the order against the pattern. For S, M, L the middle size shows 84 in 80 (84, 88). Unmatched groups stay visible. Manual targets take priority. Choose All sizes to see the original.")
             }
-        } header: {
-            Text("Pattern sizes")
-        } footer: {
-            Text("Check the order against the pattern. For S, M, L the middle size shows 84 in 80 (84, 88). Unmatched groups stay visible. Manual targets take priority. Choose All sizes to see the original.")
+        } else {
+            Section {
+                Button("My pattern has several sizes", systemImage: "ruler") { opened = true }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var fields: some View {
+        Text("Check or enter every size in the printed order, including sizes outside brackets.")
+            .font(.faun(18, relativeTo: .subheadline))
+        TextField("XS, S, M, L, XL", text: Binding(
+            get: { sizing.order },
+            set: { sizing.order = String($0.prefix(320)); sizing.selection = nil; opened = true }
+        ), axis: .vertical)
+        .autocorrectionDisabled()
+        .textInputAutocapitalization(.characters)
+        .accessibilityLabel("Size order")
+        if !sizing.labels.isEmpty {
+            Picker("My size", selection: $sizing.selection) {
+                Text("All sizes").tag(nil as String?)
+                ForEach(sizing.labels, id: \.self) { label in
+                    Text(label).tag(Optional(label))
+                }
+            }.pickerStyle(.menu)
+            if let selected = sizing.selected,
+               let position = sizing.labels.firstIndex(of: selected) {
+                Text("Size \(selected) · number \(position + 1) of \(sizing.labels.count)")
+                    .foregroundStyle(PurlTheme.rose)
+                if let example {
+                    Text(example.filtered).fixedSize(horizontal: false, vertical: true)
+                    DisclosureGroup("Compare with original") {
+                        Text(example.original).fixedSize(horizontal: false, vertical: true)
+                    }
+                } else {
+                    Text("No matching groups found. Check the size order or edit the section wording.")
+                }
+            }
+        } else if !sizing.order.isEmpty {
+            Text("Use 2–32 different labels, separated by commas or spaces. All sizes are shown for now.")
         }
     }
 }

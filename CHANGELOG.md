@@ -8,6 +8,7 @@
 - Backups now include your Home photo and saved story layouts, and restoring keeps chart pictures exactly as they were.
 - Drag across the bars in Progress to see each day’s totals.
 - Chart marks on dark yarn colours are now white, so you can read them.
+- Adding a pattern is clearer. The size fields stay out of the way when a pattern has no sizes, charts with coloured dots are no longer taken for colourwork, and the page says which charts still need checking.
 
 ## Maison Faun 2.8.0
 

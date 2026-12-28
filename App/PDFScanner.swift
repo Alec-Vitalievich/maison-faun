@@ -117,7 +117,9 @@ enum PDFScanner {
                     for y in 0..<c.rows {
                         for x in 0..<c.columns {
                             let rgb = full.rgb(x: (2 * x + 1) * w / (2 * c.columns), y: (2 * y + 1) * h / (2 * c.rows))
-                            if (rgb.max() ?? 0) - (rgb.min() ?? 0) > 32 { colour += 1 }
+                            // A pink dot in the middle of a white square is a stitch symbol, so look near the edge too.
+                            let edge = full.rgb(x: (4 * x + 1) * w / (4 * c.columns), y: (4 * y + 1) * h / (4 * c.rows))
+                            if [rgb, edge].allSatisfy({ ($0.max() ?? 0) - ($0.min() ?? 0) > 32 }) { colour += 1 }
                         }
                     }
                     if colour * 16 >= c.rows * c.columns { proposals[i].colourwork = true }
