@@ -281,6 +281,17 @@ final class AppStore: ObservableObject {
 
     func makeBackup() throws -> Data { try backupMaker()() }
 
+    /// Automatic backups keep only the last few copies, so an older one that still has the lost file is soon replaced.
+    /// Says so once for each new loss.
+    func warnAboutMissingFiles() {
+        let key = "missingFilesSeen", settings = UserDefaults.standard
+        let missing = missingFiles, seen = settings.integer(forKey: key)
+        settings.set(missing, forKey: key)
+        guard missing > seen, AutoBackup.shared.log.isOn, errorMessage == nil else { return }
+        errorMessage =
+            "\(counted(missing, "photo or PDF", many: "photos or PDFs")) couldn’t be found on this phone, so new backups are saved without \(missing == 1 ? "it" : "them"). If you need \(missing == 1 ? "it" : "them"), copy your oldest backup somewhere safe before it is replaced."
+    }
+
     /// Photos and PDFs the app still lists but that are no longer on the phone.
     var missingFiles: Int {
         let files = Set(data.allPatternFiles).map { Self.patternsDirectory.appendingPathComponent($0) }
