@@ -146,3 +146,63 @@ final class HelperTests: XCTestCase {
         XCTAssertTrue(ChartSymbol.starterLegend.allSatisfy { !$0.lightMark })
     }
 }
+
+#if canImport(UIKit) && !SWIFT_PACKAGE
+    import UIKit
+
+    /// Backups made and restored by the app itself.
+    final class PhoneBackupTests: XCTestCase {
+        @MainActor func testALostPhotoDoesNotStopABackup() throws {
+            let store = AppStore.shared
+            let settings = UserDefaults.standard
+            let picture = UIGraphicsImageRenderer(size: CGSize(width: 90, height: 60)).jpegData(withCompressionQuality: 0.9) {
+                UIColor.systemPink.setFill()
+                $0.fill(CGRect(x: 0, y: 0, width: 60, height: 60))
+            }
+            func photo(_ name: String?) -> Data? { name.flatMap { try? Data(contentsOf: AppStore.mediaDirectory.appendingPathComponent($0)) } }
+
+            let id = try store.addProject(name: "Backup test")
+            try store.setCover(projectID: id, bytes: picture)
+            try store.saveYarn(YarnEntry(name: "Test yarn", photoFilename: try store.saveImage(picture)))
+            try picture.write(to: AppStore.homePhotoURL, options: .atomic)
+            settings.set("before", forKey: AppStore.homePhotoKey)
+            var design = StoryDesign()
+            design.shade = 0.25
+            settings.set(try JSONEncoder().encode(design), forKey: AppStore.storyLayoutKeys[0])
+            let cover = try XCTUnwrap(photo(store.project(id)?.coverFilename))
+            XCTAssertEqual(store.missingFiles, 0)
+            let whole = try store.makeBackup()
+
+            let lost = try XCTUnwrap(store.project(id)?.coverFilename)
+            try FileManager.default.removeItem(at: AppStore.mediaDirectory.appendingPathComponent(lost))
+            XCTAssertEqual(store.missingFiles, 1)
+            let partial = try store.makeBackup()
+
+            try FileManager.default.removeItem(at: AppStore.homePhotoURL)
+            settings.set("", forKey: AppStore.homePhotoKey)
+            settings.removeObject(forKey: AppStore.storyLayoutKeys[0])
+            try store.restore(whole)
+            XCTAssertEqual(store.missingFiles, 0)
+            XCTAssertEqual(photo(store.project(id)?.coverFilename), cover, "The very same picture, not a new copy of it")
+            XCTAssertEqual(try Data(contentsOf: AppStore.homePhotoURL), picture)
+            XCTAssertFalse((settings.string(forKey: AppStore.homePhotoKey) ?? "").isEmpty)
+            let layout = try XCTUnwrap(settings.data(forKey: AppStore.storyLayoutKeys[0]))
+            XCTAssertEqual(try JSONDecoder().decode(StoryDesign.self, from: layout).shade, 0.25)
+
+            try store.restore(partial)
+            XCTAssertEqual(store.missingFiles, 1)
+            XCTAssertNotNil(photo(store.data.yarns?.last?.photoFilename), "Everything else comes back")
+
+            // A file missing without the backup saying so means the backup is damaged.
+            var json = try XCTUnwrap(JSONSerialization.jsonObject(with: partial) as? [String: Any])
+            json["missing"] = nil
+            XCTAssertThrowsError(try store.restore(JSONSerialization.data(withJSONObject: json)))
+            // Made by 2.8.0, which knew nothing of the new fields.
+            json = try XCTUnwrap(JSONSerialization.jsonObject(with: whole) as? [String: Any])
+            for key in ["missing", "homePhoto", "storyLayouts"] { json[key] = nil }
+            try store.restore(JSONSerialization.data(withJSONObject: json))
+            XCTAssertEqual(store.missingFiles, 0)
+            XCTAssertTrue(FileManager.default.fileExists(atPath: AppStore.homePhotoURL.path), "Your own Home photo stays")
+        }
+    }
+#endif

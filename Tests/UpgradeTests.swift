@@ -220,6 +220,7 @@ final class UpgradeTests: XCTestCase {
             let charts = scan.proposals.filter { $0.page == 2 }.map { $0.chart(filename: nil) }
             XCTAssertEqual(charts.map(\.columns), [12, 12])
             XCTAssertEqual(charts.map(\.rows), [4, 8])
+            XCTAssertEqual(charts.map { $0.colourwork ?? false }, [false, true], "Pink dots are stitches, filled squares are colours")
             let draft = PatternPlan.make(pages: scan.pages, charts: charts)
             XCTAssertEqual(draft.steps.first?.castOn?.target, 24)
             XCTAssertEqual(draft.steps.compactMap(\.chartID), charts.map(\.id))
