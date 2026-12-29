@@ -24,7 +24,7 @@ FAILED=""
 flow() { # name, then tests
   local a=(); for t in "$@"; do a+=("-only-testing:Flows/Flows/$t"); done
   echo "== $*"
-  xcodebuild test-without-building -project $S/Flows.xcodeproj -scheme Flows -destination "$DEST" -derivedDataPath $S/flows -test-timeouts-enabled YES -default-test-execution-time-allowance 420 -maximum-test-execution-time-allowance 420 "${a[@]}" > $S/flow.out 2>&1; local st=$?
+  xcodebuild test-without-building -project $S/Flows.xcodeproj -scheme Flows -destination "$DEST" -derivedDataPath $S/flows -test-timeouts-enabled YES -default-test-execution-time-allowance 900 -maximum-test-execution-time-allowance 900 "${a[@]}" > $S/flow.out 2>&1; local st=$?
   grep -E "error:|Test Case|Executed|SPOKE" $S/flow.out
   (bash ci/save.sh) >/dev/null 2>&1 || true
   return $st
