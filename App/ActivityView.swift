@@ -1,6 +1,39 @@
 import Charts
 import SwiftUI
 
+/// Reports where a finger taps or slides sideways. A swipe up or down is left for the page to scroll,
+/// which a SwiftUI drag gesture in a scrolling page would block.
+private struct BarPicker: UIViewRepresentable {
+    let choose: (CGFloat) -> Void
+
+    func makeCoordinator() -> Coordinator { Coordinator(choose: choose) }
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.backgroundColor = .clear
+        let finger = context.coordinator
+        view.addGestureRecognizer(UITapGestureRecognizer(target: finger, action: #selector(Coordinator.moved)))
+        let slide = UIPanGestureRecognizer(target: finger, action: #selector(Coordinator.moved))
+        slide.delegate = finger
+        view.addGestureRecognizer(slide)
+        return view
+    }
+    func updateUIView(_ view: UIView, context: Context) { context.coordinator.choose = choose }
+
+    @MainActor final class Coordinator: NSObject, UIGestureRecognizerDelegate {
+        var choose: (CGFloat) -> Void
+        init(choose: @escaping (CGFloat) -> Void) { self.choose = choose }
+        @objc func moved(_ gesture: UIGestureRecognizer) {
+            guard [.began, .changed, .ended].contains(gesture.state) else { return }
+            choose(gesture.location(in: gesture.view).x)
+        }
+        func gestureRecognizerShouldBegin(_ gesture: UIGestureRecognizer) -> Bool {
+            guard let slide = gesture as? UIPanGestureRecognizer else { return true }
+            let speed = slide.velocity(in: slide.view)
+            return abs(speed.x) > abs(speed.y)
+        }
+    }
+}
+
 @MainActor
 struct ActivityView: View {
     @EnvironmentObject private var store: AppStore
@@ -172,12 +205,7 @@ struct ActivityView: View {
                             else { return }
                             selected = min(Double(summary.buckets.count - 1), max(0, bar))
                         }
-                        Color.clear.contentShape(Rectangle()).onTapGesture { choose($0.x) }
-                            // A sideways drag moves along the bars. An up or down one still scrolls the page.
-                            .simultaneousGesture(
-                                DragGesture(minimumDistance: 12).onChanged { drag in
-                                    if abs(drag.translation.width) > abs(drag.translation.height) { choose(drag.location.x) }
-                                })
+                        BarPicker(choose: choose)
                     }.accessibilityHidden(true)
                 }
                 .frame(height: 170)

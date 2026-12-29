@@ -31,7 +31,8 @@ struct ChartListView: View {
                 }
                 Button("Add chart", systemImage: "plus") { adding = true }
             }
-        }.navigationTitle("Chart studio").navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).background(PurlTheme.background)
+            .navigationTitle("Chart studio").navigationBarTitleDisplayMode(.inline)
             .sheet(isPresented: $adding) { NewChartView(projectID: projectID) }
             .alert(
                 "Delete \(deleting?.name ?? "chart")?",
