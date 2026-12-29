@@ -14,6 +14,16 @@
       "localizedDescription": "Knitting patterns, project notes and a linked row counter.",
       "versions": [
         {
+          "version": "2.9.2",
+          "buildVersion": "24",
+          "size": 10982801,
+          "sha256": "b2125f21fdbd02b2d538b8abd107d70f3348e97f0e6a7222f8ff43717d57c66d",
+          "minOSVersion": "17.0",
+          "downloadURL": "https://github.com/Alec-Vitalievich/maison-faun/releases/download/v2.9.2/MaisonFaun.ipa",
+          "date": "2026-12-29T14:42:26Z",
+          "localizedDescription": "Scroll the Progress page from its chart again, and a matching background in Chart studio (#10)"
+        },
+        {
           "version": "2.9.1",
           "buildVersion": "23",
           "size": 10982603,
