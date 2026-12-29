@@ -1,3 +1,11 @@
+# Maison Faun 2.9.1
+
+- Automatic backups never overwrite or delete a file that you or another app changed in your backup folder.
+- Restoring a backup keeps the counter you had selected, and the timer keeps running while a backup is made.
+- Undoing a row also clears its reminder, and a finished section has to be reopened before its rows can change.
+- Chart recognition checks all four edges for missing columns, and suggests flat or in the round for each chart separately.
+- The knitting timer now shows the total time on the project, and says Resume timer when paused. VoiceOver describes rows and the timer more clearly.
+
 # Maison Faun 2.9.0
 
 - Hear your row. Tap Read aloud on the knitting desk, or turn on Every row to hear the next one each time you tap plus. Shorthand such as k2tog and ssk is read in words.

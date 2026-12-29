@@ -176,6 +176,8 @@ final class HelperTests: XCTestCase {
             let lost = try XCTUnwrap(store.project(id)?.coverFilename)
             try FileManager.default.removeItem(at: AppStore.mediaDirectory.appendingPathComponent(lost))
             XCTAssertEqual(store.missingFiles, 1)
+            try Data().write(to: AppStore.mediaDirectory.appendingPathComponent(lost))
+            XCTAssertEqual(store.missingFiles, 1, "An empty file is as good as gone")
             let partial = try store.makeBackup()
 
             try FileManager.default.removeItem(at: AppStore.homePhotoURL)

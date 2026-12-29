@@ -139,23 +139,54 @@ import UniformTypeIdentifiers
         func exists(_ name: String) -> Bool { files.fileExists(atPath: folder.appending(path: name).path) }
         let bytes = try make()
         let contents = SHA256.hash(data: bytes).map { String(format: "%02x", $0) }.joined()
-        if contents == log.contents, let last = log.copies.last, exists(last.name) {
-            log.succeeded(at: .now)
-            return log
+        let now = Date()
+        if let last = log.copies.last, exists(last.name),
+           contents == log.contents || Calendar.current.isDate(last.date, inSameDayAs: now) {
+            var action = BackupLog.Action.create
+            try coordinate(folder.appending(path: last.name), .forReplacing) { url in
+                action = log.action(for: contents, onDisk: try digest(url), at: now)
+                if action == .replace { try bytes.write(to: url, options: .atomic) }
+            }
+            switch action {
+            case .unchanged: log.succeeded(at: now); return log
+            case .replace: log.saved(last.name, contents: contents, at: now); return log
+            case .create: break
+            }
         }
-        let name = log.fileName(title, at: .now, taken: exists)
-        try coordinate(folder.appending(path: name), .forReplacing) { try bytes.write(to: $0, options: .atomic) }
-        log.saved(name, contents: contents, at: .now)
+        let name = log.newFileName(title, at: now, taken: exists)
+        try coordinate(folder.appending(path: name), .forReplacing) { url in
+            // A second device may have taken this name while we waited.
+            guard !files.fileExists(atPath: url.path) else { throw CocoaError(.fileWriteFileExists) }
+            try bytes.write(to: url, options: .atomic)
+        }
+        log.saved(name, contents: contents, at: now)
         for old in log.surplus(keeping: keep) {
-            if exists(old.name) { try? coordinate(folder.appending(path: old.name), .forDeleting) { try files.removeItem(at: $0) } }
+            if let expected = old.contents, exists(old.name) {
+                do {
+                    try coordinate(folder.appending(path: old.name), .forDeleting) { url in
+                        if try digest(url) == expected { try files.removeItem(at: url) }
+                    }
+                } catch { continue } // Retry later. Never delete a file we could not check.
+            }
             log.copies.removeAll { $0 == old }
         }
         return log
     }
+
+    /// Read in chunks. The snapshot itself may already be hundreds of megabytes.
+    private nonisolated static func digest(_ url: URL) throws -> String? {
+        let info = try url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+        guard info.isRegularFile == true, info.isSymbolicLink != true else { return nil }
+        let file = try FileHandle(forReadingFrom: url)
+        defer { try? file.close() }
+        var hash = SHA256()
+        while let chunk = try file.read(upToCount: 256 * 1024), !chunk.isEmpty { hash.update(data: chunk) }
+        return hash.finalize().map { String(format: "%02x", $0) }.joined()
+    }
     /// Lets iCloud Drive and other apps know about the change.
     private nonisolated static func coordinate(_ url: URL, _ options: NSFileCoordinator.WritingOptions, _ work: (URL) throws -> Void) throws {
         var problem: NSError?
-        var result = Result<Void, Error>.success(())
+        var result = Result<Void, Error>.failure(CocoaError(.fileWriteUnknown))
         NSFileCoordinator().coordinate(writingItemAt: url, options: options, error: &problem) { place in
             result = Result { try work(place) }
         }

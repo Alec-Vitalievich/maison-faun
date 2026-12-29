@@ -345,7 +345,8 @@ struct ProjectView: View {
                         UIImpactFeedbackGenerator(style: .soft).impactOccurred()
                     } label: {
                         Image(systemName: "plus").font(.faun(32, relativeTo: .title)).frame(width: 48, height: 48)
-                    }.buttonStyle(PurlPrimaryButtonStyle()).accessibilityLabel("Increase \(counter.name)")
+                    }.buttonStyle(PurlPrimaryButtonStyle()).disabled(counter.value >= 999_999)
+                        .accessibilityLabel("Increase \(counter.name)")
                 }
                 if let line = project.liveRow {
                     Text(line).font(.faunBold(21)).multilineTextAlignment(.center)

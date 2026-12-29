@@ -309,7 +309,7 @@ struct KnittingDesk: View {
                     Image(systemName: "minus").frame(width: 60, height: 54)
                         .foregroundStyle(PurlTheme.onSoft)
                         .background(PurlTheme.faint, in: Capsule())
-                }.disabled((step.rowsWorked ?? 0) == 0).accessibilityLabel("Previous row")
+                }.disabled((step.rowsWorked ?? 0) == 0).accessibilityLabel("Undo one row")
                 Spacer()
                 rowAndRepeat(p, step)
                 Spacer()
@@ -319,7 +319,8 @@ struct KnittingDesk: View {
                     Image(systemName: "plus").frame(width: 60, height: 54)
                         .foregroundStyle(PurlTheme.onSoft)
                         .background(PurlTheme.medium, in: Capsule())
-                }.disabled(p.sectionAtEnd).accessibilityLabel("Next row")
+                }.disabled(p.sectionAtEnd).accessibilityLabel("Complete current row")
+                    .accessibilityValue("Row \(step.repeatProgress(in: charts)?.row ?? p.guideRow ?? 1) in \(step.title)")
             }.font(.title2.bold()).buttonStyle(.plain).disabled(p.review?.completedAt != nil || step.isComplete)
             if let progress = step.repeatProgress(in: charts), progress.total != 1, !p.sectionAtEnd {
                 VStack(spacing: 3) {
@@ -495,7 +496,7 @@ struct KnittingDesk: View {
                     } label: {
                         Image(systemName: "minus").frame(width: 48, height: 48).background(
                             PurlTheme.background, in: Circle())
-                    }.disabled(n == 0 || project?.review?.completedAt != nil).accessibilityLabel("Undo one row")
+                    }.disabled(n == 0 || step.isComplete || project?.review?.completedAt != nil).accessibilityLabel("Undo one row")
                 }
                 if expanded && (step.isComplete || complete) {
                     Button("Back to guide") { full = false }.frame(maxWidth: .infinity).buttonStyle(
@@ -605,15 +606,17 @@ struct TimerPill: View {
             store.report { try store.setTimer(projectID: project.id, running: !project.clock.isRunning) }
         } label: {
             TimelineView(.periodic(from: .now, by: 1)) { context in
-                let time = project.clock.startedAt.map { context.date.timeIntervalSince($0) } ?? 0
+                let time = project.clock.elapsed(at: context.date)
                 Label(
-                    project.clock.isRunning ? KnittingClock.formatted(time) : "Start timer",
+                    project.clock.isRunning ? KnittingClock.formatted(time) : (time > 0 ? "Resume timer" : "Start timer"),
                     systemImage: project.clock.isRunning ? "pause.fill" : "play.fill"
                 )
                 .font(.faunBold(18, relativeTo: .subheadline)).monospacedDigit().lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .padding(.horizontal, 14).padding(.vertical, 12).foregroundStyle(PurlTheme.onSoft)
                 .background(PurlTheme.babyPink, in: Capsule())
+                .accessibilityLabel(project.clock.isRunning ? "Pause timer" : (time > 0 ? "Resume timer" : "Start timer"))
+                .accessibilityValue("Total knitting time \(KnittingClock.formatted(time))")
             }
         }
     }
