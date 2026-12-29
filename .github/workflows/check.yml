@@ -1,22 +1,35 @@
 name: Check changes
-# Runs only when started by hand from the Actions tab.
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  build:
+  phone:
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v6
         with:
-          persist-credentials: false
-      - name: Test and build unsigned IPA
-        run: |
-          set -eo pipefail
-          swift test
-          python3 release.py build
+          fetch-depth: 0
+      - id: built
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            /tmp/faun/old/Build/Products
+            /tmp/faun/new/Build/Products
+          key: built-${{ runner.arch }}-${{ hashFiles('App/**', 'Core/**', 'Tests/**', 'Shared/**', 'Resources/**', 'LiveActivity/**', 'Config.xcconfig', 'PurlBloom.xcodeproj/**') }}
+      - run: bash ci/run.sh build
+      - if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            /tmp/faun/old/Build/Products
+            /tmp/faun/new/Build/Products
+          key: ${{ steps.built.outputs.cache-primary-key }}
+      - run: bash ci/run.sh test
+      - name: Save pictures and results
+        if: always()
+        run: bash ci/save.sh
