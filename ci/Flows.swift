@@ -26,16 +26,20 @@ final class Flows: XCTestCase {
         a.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.025, dy: to)), withVelocity: .default, thenHoldForDuration: 0.1)
     }
     /// Scrolls along the page margin until the element is well inside the screen.
-    @discardableResult func reach(_ e: XCUIElement, up: Bool = false, tries: Int = 14) -> XCUIElement {
+    @discardableResult func reach(_ e: XCUIElement, up: Bool = false, tries: Int = 25) -> XCUIElement {
         var last: CGFloat?
         for _ in 0..<tries {
-            let h = app.frame.height
+            // With the keyboard up, only the part above it can be touched. The Done button sits just over it.
+            let keys = app.keyboards.firstMatch
+            let typing = keys.exists && keys.frame.height > 0
+            let h = typing ? (keys.frame.minY - 60) / 0.86 : app.frame.height
+            let reach = typing ? 0.55 : 0.7
             if e.exists, e.isHittable, e.frame.midY > h * 0.13, e.frame.midY < h * 0.86 { return e }
             // The page can't scroll any further, so this is as good as it gets.
             if e.exists, e.isHittable, let y = last, abs(y - e.frame.midY) < 1, e.frame.maxY < h * 0.97 { return e }
             last = e.exists ? e.frame.midY : nil
             let above = e.exists && e.frame.height > 0 ? e.frame.midY < h * 0.13 : up
-            above ? drag(from: 0.4, to: 0.7) : drag(from: 0.7, to: 0.4)
+            above ? drag(from: reach - 0.3, to: reach) : drag(from: reach, to: reach - 0.3)
         }
         XCTFail("Can't reach \(e)")
         return e

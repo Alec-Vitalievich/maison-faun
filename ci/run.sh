@@ -45,7 +45,7 @@ flow testOpensAfterUpdate || FAILED+=" opens"
 xcrun simctl terminate $SIM $BID || true; sleep 2
 BOX=$(xcrun simctl get_app_container $SIM $BID data)
 python3 ci/state.py compare "$BOX" $S/before.json || FAILED+=" saved-data"
-for t in testReadAloud testCalculator testStashUpdate testProgressChart testAddPattern; do flow $t || FAILED+=" $t"; done
+for t in testReadAloud testCalculator testStashUpdate testProgressChart; do flow $t || FAILED+=" $t"; done
 xcrun simctl terminate $SIM $BID || true; sleep 2
 python3 ci/state.py dark "$BOX"
 flow testDarkMarks || FAILED+=" testDarkMarks"
@@ -56,4 +56,5 @@ xcrun simctl ui $SIM content_size large
 echo "== Xcode tests"
 xcodebuild test-without-building -xctestrun "$(ls $S/new/Build/Products/*.xctestrun | head -1)" -destination "$DEST" -derivedDataPath $S/unit > $S/unit.out 2>&1 || FAILED+=" xcode-tests"
 grep -E "error:|failed|Executed" $S/unit.out || true
+flow testAddPattern || FAILED+=" testAddPattern"
 [ -z "$FAILED" ] && echo "ALL PASSED" || { echo "FAILED:$FAILED"; exit 1; }
