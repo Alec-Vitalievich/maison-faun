@@ -6,7 +6,7 @@
 - Chart recognition checks all four edges for missing columns, and suggests flat or in the round for each chart separately.
 - The knitting timer now shows the total time on the project, and says Resume timer when paused. VoiceOver describes rows and the timer more clearly.
 
-# Maison Faun 2.9.0
+## Maison Faun 2.9.0
 
 - Hear your row. Tap Read aloud on the knitting desk, or turn on Every row to hear the next one each time you tap plus. Shorthand such as k2tog and ssk is read in words.
 - Knitting calculator. Turn your gauge into a cast-on count or a number of rows, compare it with the pattern’s, and get a line to follow for increasing or decreasing evenly across a row. Find it on Home or in a project.
