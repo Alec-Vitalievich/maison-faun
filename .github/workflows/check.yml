@@ -1,7 +1,9 @@
 name: Check changes
-# Runs only when started by hand from the Actions tab.
+# One pre-release build on this isolated test branch.
 on:
   workflow_dispatch:
+  push:
+    branches: ['codex/check-maison-faun-2.8.1-a250991']
 permissions:
   contents: read
 concurrency:
