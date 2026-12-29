@@ -19,7 +19,7 @@ echo "$LINE"; SIM=${LINE%% *}; DEST="platform=iOS Simulator,id=$SIM"
 [ "$STEP" = build ] && exit 0
 ruby ci/project.rb
 xcodebuild -quiet -project $S/Flows.xcodeproj -scheme Flows -destination "$DEST" -derivedDataPath $S/flows build-for-testing
-xcrun simctl bootstatus $SIM -b
+xcrun simctl bootstatus $SIM -b | tail -1
 FAILED=""
 flow() { # name, then tests
   local a=(); for t in "$@"; do a+=("-only-testing:Flows/Flows/$t"); done

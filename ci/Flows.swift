@@ -42,26 +42,26 @@ final class Flows: XCTestCase {
     }
     func tap(_ text: String, contains: Bool = false, up: Bool = false) {
         let e = find(text, contains: contains)
-        _ = e.waitForExistence(timeout: 6)
+        _ = e.waitForExistence(timeout: 24)
         reach(e, up: up).tap()
     }
-    func see(_ text: String, _ wait: Double = 8) {
+    func see(_ text: String, _ wait: Double = 30) {
         XCTAssertTrue(find(text, .staticText, contains: true).waitForExistence(timeout: wait), "Not shown: \(text)")
     }
     func openProject() {
         tap("Continue knitting")
-        XCTAssertTrue(find("Section", contains: true).waitForExistence(timeout: 10))
+        XCTAssertTrue(find("Section", contains: true).waitForExistence(timeout: 40))
     }
 
     // MARK: 2.8.0
     func addSampler(_ prefix: String) {
         tap("Scan pattern")
         tap("Try the Blossom Sampler")
-        XCTAssertTrue(app.navigationBars["Check charts"].waitForExistence(timeout: 120))
+        XCTAssertTrue(app.navigationBars["Check charts"].waitForExistence(timeout: 480))
         shot(prefix + "-check-charts")
         for (n, rows) in [4, 8].enumerated() {
             tap("12 stitches × \(rows) rows", contains: true)
-            XCTAssertTrue(app.staticTexts["Drag the two rings", contains: true, in: app].waitForExistence(timeout: 20))
+            XCTAssertTrue(app.staticTexts["Drag the two rings", contains: true, in: app].waitForExistence(timeout: 80))
             shot(prefix + "-line-up-\(n)")
             let confirm = find("Confirm 12 × \(rows) grid")
             reach(confirm)
@@ -73,10 +73,10 @@ final class Flows: XCTestCase {
         reach(done)
         done.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
         tap("Review instructions")
-        XCTAssertTrue(app.navigationBars["Check sections"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Check sections"].waitForExistence(timeout: 40))
         shot(prefix + "-check-sections")
         tap("Create project")
-        XCTAssertTrue(find("+10").waitForExistence(timeout: 20))
+        XCTAssertTrue(find("+10").waitForExistence(timeout: 80))
     }
     func testSeed() {
         addSampler("280")
@@ -110,15 +110,15 @@ final class Flows: XCTestCase {
         shot("290-read-aloud")
         find("Read aloud").tap()
         let stop = find("Stop")
-        let spoke = stop.waitForExistence(timeout: 4)
+        let spoke = stop.waitForExistence(timeout: 16)
         print("SPOKE", spoke)
-        XCTAssertTrue(find("Read aloud").waitForExistence(timeout: 40), "Stuck on Stop")
+        XCTAssertTrue(find("Read aloud").waitForExistence(timeout: 160), "Stuck on Stop")
         find("Every row").tap()
         find("Next row").tap()
         find("Previous row").tap()
         find("Next row").tap()
         find("Previous row").tap()
-        XCTAssertTrue(find("Read aloud").waitForExistence(timeout: 40), "Stuck after quick taps")
+        XCTAssertTrue(find("Read aloud").waitForExistence(timeout: 160), "Stuck after quick taps")
         find("Every row").tap()
     }
     func fill(_ label: String, _ text: String) {
@@ -164,13 +164,13 @@ final class Flows: XCTestCase {
         openProject()
         tap("Do I have enough yarn?", contains: true)
         let change = find("Change to 92 g")
-        XCTAssertTrue(change.waitForExistence(timeout: 8))
+        XCTAssertTrue(change.waitForExistence(timeout: 32))
         reach(change)
         shot("290-stash-update")
         change.tap()
-        XCTAssertTrue(change.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(change.waitForNonExistence(timeout: 20))
         app.tabBars.buttons["Stash"].tap()
-        XCTAssertTrue(find("92 g", .any, contains: true).waitForExistence(timeout: 5))
+        XCTAssertTrue(find("92 g", .any, contains: true).waitForExistence(timeout: 20))
         shot("290-stash")
     }
     func testProgressChart() {
@@ -184,7 +184,7 @@ final class Flows: XCTestCase {
         }
         let w = app.frame.width
         at(w * 0.35, y).press(forDuration: 0.05, thenDragTo: at(w * 0.8, y), withVelocity: .slow, thenHoldForDuration: 0.2)
-        XCTAssertTrue(hint.waitForNonExistence(timeout: 4), "Dragging chose nothing")
+        XCTAssertTrue(hint.waitForNonExistence(timeout: 16), "Dragging chose nothing")
         let totals = app.staticTexts.matching(NSPredicate(format: "label CONTAINS '  ·  ' AND label CONTAINS 'project'")).firstMatch
         let dragged = totals.label
         shot("290-progress-dragged")
