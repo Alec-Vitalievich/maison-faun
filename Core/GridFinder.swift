@@ -116,28 +116,36 @@ enum GridFinder {
         }
     }
 
-    /// A cropped screenshot can end mid-chart. Look beyond the extreme
-    /// rules for vertical strokes continuing into the surrounding margin.
+    /// Check all four sides. Several rules still running outside a proposed edge
+    /// usually mean the crop missed one or more rows or columns.
     static func extendsOutside(_ grid: DetectedGrid, in image: ChartRaster) -> Bool {
-        guard image.valid else { return false }
         let b = grid.crop
-        let top = Int((b.top * Double(image.height)).rounded())
-        let bottom = Int(((b.top + b.height) * Double(image.height)).rounded())
-        let dy = max(4, min(12, (bottom - top) / grid.rows / 3))
-        for edge in [top - dy, bottom + dy] where edge >= 0 && edge < image.height {
-            var matches = 0
-            for i in 0...grid.columns {
-                let x = Int(((b.left + b.width * Double(i) / Double(grid.columns)) * Double(image.width)).rounded())
-                if (-2...2).contains(where: { off in
-                    let k = x + off
-                    return k >= 0 && k < image.width && image.dark(x: k, y: edge)
-                }) {
-                    matches += 1
+        guard image.valid, (1...100).contains(grid.rows), (1...100).contains(grid.columns),
+              b.left >= 0, b.top >= 0, b.width > 0, b.height > 0,
+              b.left + b.width <= 1.001, b.top + b.height <= 1.001 else { return false }
+        let left = b.left * Double(image.width), top = b.top * Double(image.height)
+        let width = b.width * Double(image.width), height = b.height * Double(image.height)
+        func continues(from start: Double, length: Double, count: Int,
+                       across origin: Double, span: Double, divisions: Int, horizontal: Bool) -> Bool {
+            let inset = max(4, min(12, Int(length / Double(count) / 3)))
+            for edge in [Int(start.rounded()) - inset, Int((start + length).rounded()) + inset] {
+                var matches = 0
+                for i in 0...divisions {
+                    let rule = Int((origin + span * Double(i) / Double(divisions)).rounded())
+                    if (-2...2).contains(where: { offset in
+                        let x = horizontal ? edge : rule + offset
+                        let y = horizontal ? rule + offset : edge
+                        return x >= 0 && x < image.width && y >= 0 && y < image.height && image.dark(x: x, y: y)
+                    }) { matches += 1 }
                 }
+                if matches * 10 >= (divisions + 1) * 7 { return true }
             }
-            if matches * 10 >= (grid.columns + 1) * 7 { return true }
+            return false
         }
-        return false
+        return continues(from: top, length: height, count: grid.rows,
+                         across: left, span: width, divisions: grid.columns, horizontal: false)
+            || continues(from: left, length: width, count: grid.columns,
+                         across: top, span: height, divisions: grid.rows, horizontal: true)
     }
 
     private static func centres(_ indexes: [Int]) -> [Int] {

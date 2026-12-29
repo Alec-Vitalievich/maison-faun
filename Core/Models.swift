@@ -167,7 +167,13 @@ struct AppData: Codable, Equatable {
         try projects[p].requireActive()
         let previous = projects[p].counters[c].value
         projects[p].counters[c].increment(by: delta)
+        guard projects[p].counters[c].value != previous else { return }
         projects[p].counters[c].lastTap = CounterTap(date: now, delta: delta)
+        if delta < 0 {
+            pendingReminders?.removeAll {
+                $0.projectID == projectID && $0.counterID == counterID && $0.row == previous
+            }
+        }
         let counter = projects[p].counters[c]
         if counter.countsTowardStatistics ?? (c == 0) {
             logRows(projectID: projectID, sourceID: counterID, delta: counter.value - previous, at: now)
@@ -282,6 +288,35 @@ struct PurlBackup: Codable {
     var data: AppData
     var pdfs: [String: Data]
     var media: [String: Data]? = nil
+
+    /// Catch an incomplete file before replacing a working backup or writing any restored media.
+    func validateFiles() throws {
+        for name in data.allPatternFiles {
+            guard let bytes = pdfs[name], bytes.starts(with: Data("%PDF-".utf8)),
+                  bytes.range(of: Data("%%EOF".utf8), options: .backwards) != nil else {
+                throw PurlError.message("A pattern PDF is missing or incomplete. Check the original file.")
+            }
+        }
+        for name in Set(data.allMediaFiles) where media?[name]?.isEmpty != false {
+            throw PurlError.message("An image is missing from this backup.")
+        }
+    }
+
+    mutating func prepareForRestore() throws {
+        guard ["PurlBloom-1", "PurlBloom-2", "PurlBloom-3"].contains(format) else {
+            throw PurlError.message("Choose a Maison Faun backup file. If it is one, update the app and try again.")
+        }
+        try data.validate()
+        data.migrateWorkspace()
+        try validateFiles()
+        for i in data.projects.indices {
+            data.projects[i].clock.startedAt = nil
+            data.projects[i].statisticsSessionStart = nil
+            // Reopen as on launch. Counter selection belongs to the saved project.
+            data.projects[i].openGuide()
+        }
+        try data.validate()
+    }
 }
 
 enum PurlError: LocalizedError {

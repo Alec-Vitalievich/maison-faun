@@ -324,7 +324,7 @@ private struct PDFReader: UIViewRepresentable {
         view.autoScales = true
         view.backgroundColor = .systemBackground
         view.document = PDFDocument(url: url)
-        if let destination = view.document?.page(at: max(0, page - 1)) { view.go(to: destination) }
+        if let destination = view.document?.page(at: max(1, page) - 1) { view.go(to: destination) }
         return view
     }
     func updateUIView(_ uiView: PDFView, context: Context) {}

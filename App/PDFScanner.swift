@@ -127,10 +127,7 @@ enum PDFScanner {
         }
         try Task.checkCancellation()
         scan.title = PatternPlan.patternTitle(scan.pages.first, fallback: title)
-        let allText = scan.pages.map(\.text).joined(separator: "\n")
-        if allText.range(of: #"(?i)\b(in the round|round\s+1|rnd\s+1)\b"#, options: .regularExpression) != nil {
-            for i in scan.proposals.indices { scan.proposals[i].direction = .round }
-        }
+        scan.suggestDirections()
         return scan
     }
 }
@@ -157,7 +154,8 @@ enum PatternSource {
         return img
     }
     static func page(_ url: URL, number: Int, pixels: CGFloat = 2000) throws -> UIImage {
-        guard let source = PDFDocument(url: url), let p = source.page(at: number - 1) else {
+        guard number > 0, let source = PDFDocument(url: url), number <= source.pageCount,
+              let p = source.page(at: number - 1) else {
             throw PurlError.message("Page \(number) is unavailable.")
         }
         return UIImage(cgImage: try PDFScanner.render(p, pixels: pixels))
@@ -235,7 +233,8 @@ extension AppStore {
 extension PDFScanner {
     /// Nil when the saved picture is already right, or belongs to another page.
     static func redraw(_ pdf: URL, page number: Int, picture: URL, charts: [KnittingChart]) -> (jpeg: Data, crops: [UUID: ChartCrop])? {
-        guard let page = PDFDocument(url: pdf)?.page(at: number - 1), let ref = page.pageRef,
+        guard number > 0, let document = PDFDocument(url: pdf), number <= document.pageCount,
+            let page = document.page(at: number - 1), let ref = page.pageRef,
             let source = CGImageSourceCreateWithURL(picture as CFURL, nil),
             let saved = CGImageSourceCreateImageAtIndex(source, 0, nil), let old = try? raster(saved)
         else { return nil }

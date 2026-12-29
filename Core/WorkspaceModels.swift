@@ -161,6 +161,15 @@ extension AppData {
         schemaVersion = 3
     }
 
+    /// Close the current session in the archive only. Never pause the user's timer.
+    func backupSnapshot(at now: Date) throws -> AppData {
+        var copy = self
+        for i in copy.projects.indices { copy.projects[i].clock.pause(at: now) }
+        copy.reconcileTimers(previous: self, at: now)
+        try copy.validate()
+        return copy
+    }
+
     /// Record completed sessions whenever any screen stops, resets or switches a timer.
     mutating func reconcileTimers(previous: AppData, at now: Date = Date()) {
         for old in previous.projects where old.clock.isRunning {

@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import PDFKit
 
 @MainActor
 final class AppStore: ObservableObject {
@@ -67,14 +68,14 @@ final class AppStore: ObservableObject {
         var candidate = candidate
         candidate.schemaVersion = 3
         if candidate.statisticsSince == nil { candidate.migrateWorkspace() }
-        for i in candidate.projects.indices {
+        for i in candidate.projects.indices where !allowRecovery {
             let current = candidate.projects[i]
             let old = project(current.id)
-            if !allowRecovery, let old, old == current { continue }
+            if let old, old == current { continue }
             let moved = old?.pattern?.active?.id != current.pattern?.active?.id
             let changed = moved
                 || old?.guideCounter?.id != current.guideCounter?.id
-                || old?.linkRowsToGuide != current.linkRowsToGuide || allowRecovery
+                || old?.linkRowsToGuide != current.linkRowsToGuide
             candidate.projects[i].alignGuide(select: changed, newSection: moved && old?.pattern != nil)
         }
         if reconcile {
@@ -258,7 +259,9 @@ final class AppStore: ObservableObject {
     }
 
     /// There is something to lose, and it could be read.
-    var worthBackingUp: Bool { !loadFailed && !data.projects.isEmpty }
+    var worthBackingUp: Bool {
+        !loadFailed && (!data.projects.isEmpty || data.patterns?.isEmpty == false || data.yarns?.isEmpty == false)
+    }
 
     func makeBackup() throws -> Data { try backupMaker()() }
 
@@ -267,11 +270,8 @@ final class AppStore: ObservableObject {
         guard !loadFailed else {
             throw PurlError.message("Saved data could not be read. Do not overwrite your previous backup.")
         }
-        var snapshot = data
-        let now = Date()
-        for i in snapshot.projects.indices { snapshot.projects[i].clock.pause(at: now) }
-        snapshot.reconcileTimers(previous: data, at: now)
-        let kept = snapshot, patterns = Self.patternsDirectory, photos = Self.mediaDirectory
+        let kept = try data.backupSnapshot(at: Date())
+        let patterns = Self.patternsDirectory, photos = Self.mediaDirectory
         let largest = Self.largestBackup, largestAutomatic = Self.largestAutomaticBackup
         return {
             let pdfFiles = Set(kept.allPatternFiles), mediaFiles = Set(kept.allMediaFiles)
@@ -291,7 +291,9 @@ final class AppStore: ObservableObject {
             for name in mediaFiles { media[name] = try Data(contentsOf: photos.appendingPathComponent(name)) }
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            let bytes = try encoder.encode(PurlBackup(data: kept, pdfs: pdfs, media: media))
+            let backup = PurlBackup(data: kept, pdfs: pdfs, media: media)
+            try backup.validateFiles()
+            let bytes = try encoder.encode(backup)
             guard bytes.count < largest else {
                 throw PurlError.message(
                     "This backup would be too large to restore. Remove some patterns or photos you no longer need, then export again."
@@ -309,11 +311,7 @@ final class AppStore: ObservableObject {
             throw PurlError.message(
                 "This file isn’t a Maison Faun backup, or part of it is missing. Your projects haven’t been changed.")
         }
-        guard ["PurlBloom-1", "PurlBloom-2", "PurlBloom-3"].contains(archive.format) else {
-            throw PurlError.message("Choose a Maison Faun backup file. If it is one, update the app and try again.")
-        }
-        try archive.data.validate()
-        archive.data.migrateWorkspace()
+        try archive.prepareForRestore()
         try Self.prepareDirectories()
         var created: [URL] = []
         do {
@@ -328,7 +326,8 @@ final class AppStore: ObservableObject {
                 images[oldName] = name
             }
             for oldName in archive.data.allPatternFiles {
-                guard let bytes = archive.pdfs[oldName], bytes.starts(with: Data("%PDF-".utf8)) else {
+                guard let bytes = archive.pdfs[oldName], let pdf = PDFDocument(data: bytes),
+                      !pdf.isLocked, pdf.pageCount > 0, pdf.page(at: 0) != nil else {
                     throw PurlError.message("A PDF is missing or invalid in this backup.")
                 }
                 let name = UUID().uuidString + ".pdf"
@@ -346,8 +345,6 @@ final class AppStore: ObservableObject {
                         archive.data.projects[i].charts?[c].imageFilename = images[name]
                     }
                 }
-                archive.data.projects[i].clock.startedAt = nil
-                archive.data.projects[i].statisticsSessionStart = nil
                 if let name = archive.data.projects[i].pattern?.filename {
                     archive.data.projects[i].pattern?.filename = pdfs[name]!
                 }

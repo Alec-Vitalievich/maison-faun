@@ -1,4 +1,10 @@
-# Maison Faun 2.8.0
+# Maison Faun 2.8.1
+
+- Automatic backups leave files you edited in Files alone. Restoring a project keeps the selected counter.
+- Undoing a row clears its reminder. A backup pauses the copy of your timer while you keep knitting.
+- Chart recognition checks the outer columns and follows local knitting directions in patterns with both flat and circular sections. VoiceOver gives clearer row and timer feedback.
+
+## Maison Faun 2.8.0
 
 Backups that look after themselves. In Projects, open the ••• menu, choose Automatic backups and pick a folder once, such as one in iCloud Drive. Your projects, patterns, photos and stash are saved there when you leave the app, up to twice a day, and the last three copies are kept. The app tells you if it can’t reach the folder.
 

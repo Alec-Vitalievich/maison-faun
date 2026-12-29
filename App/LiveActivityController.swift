@@ -30,7 +30,7 @@ final class LiveActivityController {
             simpleTimer: AppStore.shared.data.preferences?.simpleLockScreenTimer ?? false,
             snapshotElapsed: project.clock.elapsed(), snapshotDate: Date(),
             lastTapDate: counter?.lastTap?.date, lastTapDelta: counter?.lastTap?.delta, instruction: project.liveRow,
-            canAdvance: !project.showingGuideCounter || !project.sectionAtEnd,
+            canAdvance: project.showingGuideCounter ? !project.sectionAtEnd : project.displayCount < 999_999,
             canUndo: !project.showingGuideCounter
                 || ((project.pattern?.active?.rowsWorked ?? 0) > 0 && project.pattern?.active?.isComplete != true)
         )

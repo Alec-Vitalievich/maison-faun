@@ -54,6 +54,73 @@ final class UpgradeTests: XCTestCase {
             crop: ChartCrop(left: 24 / Double(w), top: 30 / Double(h), width: 240 / Double(w), height: 60 / Double(h)))
         XCTAssertTrue(GridFinder.extendsOutside(partial, in: image))
     }
+    func testMissingColumnsOnEitherSideNeedEdgeReview() throws {
+        let w = 201, h = 121
+        var pixels = [UInt8](repeating: 255, count: w * h * 4)
+        for y in 20...100 {
+            for x in 20...180 where x % 20 == 0 || y % 20 == 0 {
+                for k in 0..<3 { pixels[(y * w + x) * 4 + k] = 0 }
+            }
+        }
+        let image = ChartRaster(width: w, height: h, rgba: pixels)
+        let entire = try XCTUnwrap(GridFinder.find(image).first)
+        XCTAssertFalse(GridFinder.extendsOutside(entire, in: image))
+        for left in [20.0, 40.0] {
+            let crop = ChartCrop(left: left / Double(w), top: 20 / Double(h),
+                                 width: 140 / Double(w), height: 80 / Double(h))
+            XCTAssertTrue(GridFinder.extendsOutside(DetectedGrid(rows: 4, columns: 7, crop: crop), in: image))
+        }
+    }
+
+    func testMixedRoundAndFlatPatternsUseLocalDirections() {
+        let grid = DetectedGrid(rows: 8, columns: 8, crop: ChartCrop())
+        var scan = PatternScan(pages: [
+            PatternPage(number: 1, text: "Body\nRnd. 1: Knit", usedOCR: true),
+            PatternPage(number: 2, text: "Sleeves worked flat.\nRow 1: Knit", usedOCR: false),
+            PatternPage(number: 3, text: "Charts", usedOCR: false)
+        ], proposals: [
+            ChartProposal(page: 1, title: "A", grid: grid),
+            ChartProposal(page: 2, title: "B", grid: grid),
+            ChartProposal(page: 3, title: "C in the round", grid: grid),
+            ChartProposal(page: 3, title: "D", grid: grid)
+        ])
+        scan.suggestDirections()
+        XCTAssertEqual(scan.proposals.map(\.direction), [.round, .flatRight, .round, .flatRight])
+        XCTAssertEqual(scan.warnings.count, 1)
+        XCTAssertTrue(scan.warnings[0].contains("D on page 3"))
+    }
+
+    func testUndoClearsOnlyTheReversedRowNoteAndNoOpKeepsLastTap() throws {
+        var project = KnittingProject(name: "Hat")
+        project.counters[0].rowNotes = [RowNote(row: 1, text: "First", repeatEvery: 1)]
+        project.counters[1].rowNotes = [RowNote(row: 1, text: "Other")]
+        var data = AppData(projects: [project])
+        let id = project.counters[0].id
+        try data.countFromControl(projectID: project.id, counterID: project.counters[1].id, delta: 1)
+        try data.countFromControl(projectID: project.id, counterID: id, delta: 1)
+        try data.countFromControl(projectID: project.id, counterID: id, delta: 1)
+        try data.countFromControl(projectID: project.id, counterID: id, delta: -1)
+        XCTAssertEqual(data.pendingReminders?.map(\.text), ["Other", "First"])
+        XCTAssertEqual(data.rowEvents?.count, 1)
+        try data.countFromControl(projectID: project.id, counterID: id, delta: -1)
+        XCTAssertEqual(data.pendingReminders?.map(\.text), ["Other"])
+        let after = data
+        try data.countFromControl(projectID: project.id, counterID: id, delta: -1)
+        XCTAssertEqual(data, after)
+    }
+
+    func testCompletedSectionRejectsAStaleUndo() throws {
+        var step = GuideStep(title: "Rib", instruction: "Knit", pageNumber: 1, rowsWorked: 2)
+        step.isComplete = true
+        var p = KnittingProject(name: "Hat")
+        p.pattern = PatternGuide(filename: "hat.pdf", displayName: "Hat", pages: [], steps: [step], warnings: [])
+        p.openGuide()
+        var data = AppData(projects: [p])
+        XCTAssertThrowsError(try data.countFromControl(projectID: p.id, counterID: p.counters[0].id, delta: -1))
+        XCTAssertEqual(data.projects[0].pattern?.active, step)
+        XCTAssertNil(data.rowEvents)
+    }
+
     func testSameLineChartsAndCaptionPosition() {
         let left = DetectedGrid(rows: 3, columns: 5, crop: ChartCrop(left: 0.1, top: 0.3, width: 0.3, height: 0.18))
         let right = DetectedGrid(rows: 8, columns: 6, crop: ChartCrop(left: 0.58, top: 0.3, width: 0.3, height: 0.4))

@@ -1,4 +1,17 @@
-# Verification for Maison Faun 2.2
+# Maison Faun verification
+
+Run `swift test` and `swift test -c release` for the portable tests. Use the PurlBloom scheme in Xcode for the iOS tests and the steps below for device checks.
+
+## Backup, row and chart regression checks
+
+Use a spare installation and a disposable Files folder. Keep a separate export of anything you need.
+
+1. Choose a folder in Projects → Automatic backups. Tap **Back up now** twice with unchanged data and a paused timer. There should be one copy. Replace that file in Files with a short test file of the same name. Back up again and confirm the test file survives and the new copy restores.
+2. Choose an independent counter on a project with a linked guide. Start the timer, export a backup and check that the timer is still running. Restore the export on the spare installation. Check the selection, row, PDF, pictures and one closed session. A backup with a truncated PDF must leave the current projects and charts intact.
+3. With VoiceOver, undo a row with a note from the Lock Screen. The reversed note should disappear. Complete the section and confirm it needs to be reopened before a further undo. Pause and resume the timer, and compare total time on the desk and project page.
+4. Try the Blossom Sampler below, a chart missing an outer column and a pattern with separate flat and circular sections. Check suggested directions and any edge or direction warnings against the original before accepting them.
+
+## Earlier verification for Maison Faun 2.2
 
 The 77 portable tests include a multi-size scan, reversible filtering, saved selections, linked row changes and Live Activity text. On iPhone, check the home title and long card names with larger text. Verify the size picker in a new import and an existing project. Compare the pattern with its Lock Screen cue, change size without advancing and confirm the original text in Edit section.
 
