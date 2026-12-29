@@ -14,7 +14,22 @@ jobs:
       - uses: actions/checkout@v6
         with:
           fetch-depth: 0
-      - run: bash ci/run.sh
+      - id: built
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            /tmp/faun/old/Build/Products
+            /tmp/faun/new/Build/Products
+          key: built-${{ runner.arch }}-${{ hashFiles('App/**', 'Core/**', 'Tests/**', 'Shared/**', 'Resources/**', 'LiveActivity/**', 'Config.xcconfig', 'PurlBloom.xcodeproj/**') }}
+      - run: bash ci/run.sh build
+      - if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            /tmp/faun/old/Build/Products
+            /tmp/faun/new/Build/Products
+          key: ${{ steps.built.outputs.cache-primary-key }}
+      - run: bash ci/run.sh test
       - name: Save pictures and results
         if: always()
         run: bash ci/save.sh

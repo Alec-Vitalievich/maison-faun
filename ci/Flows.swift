@@ -7,7 +7,13 @@ final class Flows: XCTestCase {
         app.launchArguments = ["-UITest"]
         app.launch()
     }
-    override func tearDown() { shot("end-" + name.filter { $0.isLetter || $0.isNumber }) }
+    override func tearDown() {
+        let test = name.filter { $0.isLetter || $0.isNumber }
+        shot("end-" + test)
+        if (testRun?.failureCount ?? 0) > 0 {
+            try? app.debugDescription.write(toFile: "/tmp/faun/tree-\(test).log", atomically: true, encoding: .utf8)
+        }
+    }
 
     func shot(_ name: String) {
         try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: "/tmp/faun/shots/\(name).png"))
@@ -21,9 +27,13 @@ final class Flows: XCTestCase {
     }
     /// Scrolls along the page margin until the element is well inside the screen.
     @discardableResult func reach(_ e: XCUIElement, up: Bool = false, tries: Int = 14) -> XCUIElement {
+        var last: CGFloat?
         for _ in 0..<tries {
             let h = app.frame.height
             if e.exists, e.isHittable, e.frame.midY > h * 0.13, e.frame.midY < h * 0.86 { return e }
+            // The page can't scroll any further, so this is as good as it gets.
+            if e.exists, e.isHittable, let y = last, abs(y - e.frame.midY) < 1, e.frame.maxY < h * 0.97 { return e }
+            last = e.exists ? e.frame.midY : nil
             let above = e.exists && e.frame.height > 0 ? e.frame.midY < h * 0.13 : up
             above ? drag(from: 0.4, to: 0.7) : drag(from: 0.7, to: 0.4)
         }
