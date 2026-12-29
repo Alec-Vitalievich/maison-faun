@@ -1,4 +1,9 @@
-# Maison Faun 2.9.1
+# Maison Faun 2.9.2
+
+- You can scroll the Progress page again when your swipe starts on the chart. Sliding sideways still moves along the bars.
+- The Chart studio list has the same background as the rest of the app.
+
+## Maison Faun 2.9.1
 
 - Automatic backups never overwrite or delete a file that you or another app changed in your backup folder.
 - Restoring a backup keeps the counter you had selected, and the timer keeps running while a backup is made.
