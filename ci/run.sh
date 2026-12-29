@@ -29,6 +29,11 @@ flow() { # name, then tests
   (bash ci/save.sh) >/dev/null 2>&1 || true
   return $st
 }
+echo "== Xcode tests"
+xcodebuild test-without-building -xctestrun "$(ls $S/new/Build/Products/*.xctestrun | head -1)" -destination "$DEST" -derivedDataPath $S/unit > $S/unit.out 2>&1 || FAILED+=" xcode-tests"
+grep -E "error:|failed|Executed" $S/unit.out || true
+(bash ci/save.sh) >/dev/null 2>&1 || true
+xcrun simctl uninstall $SIM $BID || true
 xcrun simctl install $SIM $S/old/$APP
 flow testSeed || { echo "SEED FAILED"; exit 1; }
 xcrun simctl terminate $SIM $BID || true
@@ -53,8 +58,5 @@ xcrun simctl ui $SIM appearance dark; flow testLooksDark || FAILED+=" testLooksD
 xcrun simctl ui $SIM appearance light; xcrun simctl ui $SIM content_size accessibility-extra-large
 flow testLooksLarge || FAILED+=" testLooksLarge"
 xcrun simctl ui $SIM content_size large
-echo "== Xcode tests"
-xcodebuild test-without-building -xctestrun "$(ls $S/new/Build/Products/*.xctestrun | head -1)" -destination "$DEST" -derivedDataPath $S/unit > $S/unit.out 2>&1 || FAILED+=" xcode-tests"
-grep -E "error:|failed|Executed" $S/unit.out || true
 flow testAddPattern || FAILED+=" testAddPattern"
 [ -z "$FAILED" ] && echo "ALL PASSED" || { echo "FAILED:$FAILED"; exit 1; }
