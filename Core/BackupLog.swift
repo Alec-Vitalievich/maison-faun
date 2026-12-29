@@ -6,6 +6,8 @@ struct BackupLog: Codable, Equatable {
     struct Copy: Codable, Equatable {
         var name: String
         var date: Date
+        // Older logs recorded a digest for the newest copy only.
+        var contents: String?
     }
     /// Remembers the chosen folder, even if it moves. Nil when automatic backups are off.
     var folder: Data?
@@ -33,9 +35,16 @@ struct BackupLog: Codable, Equatable {
         guard problem == nil, let checked, checked <= now else { return true }
         return now.timeIntervalSince(checked) >= seconds
     }
-    /// One file a day. The day’s file is replaced as the day goes on.
-    func fileName(_ title: String, at now: Date, calendar: Calendar = .current, taken: (String) -> Bool) -> String {
-        if let last = copies.last, calendar.isDate(last.date, inSameDayAs: now) { return last.name }
+    enum Action { case unchanged, replace, create }
+
+    /// A name in a shared folder is not proof that the file is still ours.
+    func action(for snapshot: String, onDisk: String?, at now: Date, calendar: Calendar = .current) -> Action {
+        guard let last = copies.last, let contents, contents == onDisk else { return .create }
+        if snapshot == contents { return .unchanged }
+        return calendar.isDate(last.date, inSameDayAs: now) ? .replace : .create
+    }
+
+    func newFileName(_ title: String, at now: Date, calendar: Calendar = .current, taken: (String) -> Bool) -> String {
         var gregorian = Calendar(identifier: .gregorian)
         gregorian.timeZone = calendar.timeZone
         let day = gregorian.dateComponents([.year, .month, .day], from: now)
@@ -49,8 +58,11 @@ struct BackupLog: Codable, Equatable {
         return name
     }
     mutating func saved(_ name: String, contents: String, at now: Date) {
+        if let last = copies.indices.last, copies[last].contents == nil {
+            copies[last].contents = self.contents
+        }
         copies.removeAll { $0.name == name }
-        copies.append(Copy(name: name, date: now))
+        copies.append(Copy(name: name, date: now, contents: contents))
         self.contents = contents
         succeeded(at: now)
     }

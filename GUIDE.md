@@ -62,7 +62,7 @@ Scanned charts keep the original artwork visible. The separate chart editor supp
 
 Open a project and tap **Do I have enough yarn?** under the charts.
 
-1. Weigh all the yarn you have left for the project, unopened balls too. Tap **Weigh my yarn** and enter the grams. If one yarn in your stash is linked to the project, you can fill in its weight. The stash itself never changes.
+1. Weigh all the yarn you have left for the project, unopened balls too. Tap **Weigh my yarn** and enter the grams. If one yarn in your stash is linked to the project, you can fill in its weight. Afterwards, **Update your stash** can set the yarn to what you weighed. Nothing in the stash changes until you tap it.
 2. Knit a few rows and weigh again. You see how much each row uses. A change of less than 3 g is too small to judge.
 3. Set a goal on the counter, or row targets in your guide. The answer covers the rows left to your counter’s goal. Without a goal it covers the whole guide if every section has a target, or else the current section.
 
@@ -71,6 +71,18 @@ Open a project and tap **Do I have enough yarn?** under the charts.
 - Bought another ball? Weigh everything together and turn on **I’ve added yarn since the last weighing**. A higher weight is treated as added yarn too.
 - Setting a counter back, such as for a second sleeve, asks for a fresh weighing. Weigh again too if you knitted part of the project on another counter.
 - Tap a weighing to correct it. Swipe it to delete it.
+
+## Hear your row
+
+Tap **Read aloud** above the row buttons to hear the current row. Turn on **Every row** to hear the next one each time you tap plus in the app. Written rows and charts with a checked legend are read stitch by stitch. For other charts you hear the row number and which way to read. Taps on the Lock Screen aren’t read aloud.
+
+## Knitting calculator
+
+Open **Calculator** on Home, or **Knitting calculator** in a project.
+
+- **Gauge**: enter the stitches and rows in 10 cm (4 in) of your swatch. Type a width or length to see how many stitches or rows it takes, with an optional stitch repeat such as a multiple of 8 plus 2. **Save** keeps the gauge with the project, and sections such as “until 20 cm” then show about how many rows that is.
+- **Compare with a pattern**: enter the pattern’s gauge and stitch count to see how many stitches give you the same width.
+- **Shape evenly**: enter the stitches you have and the stitches you need for a line to follow across one row.
 
 ## Project files
 

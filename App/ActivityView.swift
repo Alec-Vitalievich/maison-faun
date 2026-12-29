@@ -132,10 +132,6 @@ struct ActivityView: View {
     }
     /// Stands out from the other bars by being darker, or lighter on a dark background.
     private var chosenBar: Color { PurlTheme.adaptive(Look.palette.deep, dark: Look.palette.inkDark) }
-    /// Charts clears its selection when the finger lifts. Keep the last bar, so its totals stay on screen.
-    private var keptSelection: Binding<Double?> {
-        Binding(get: { selected }, set: { if let bar = $0 { selected = bar } })
-    }
     private func bars(_ summary: ActivityReport) -> some View {
         let tick = period == .week ? 1 : period == .month ? 5 : 4
         let ticks = Array(stride(from: 0, to: summary.buckets.count, by: tick)).map(Double.init)
@@ -168,14 +164,20 @@ struct ActivityView: View {
                     }
                 }
                 .chartYAxis { AxisMarks(position: .leading, values: .automatic(desiredCount: 4)) }
-                .chartXSelection(value: keptSelection)
                 .chartOverlay { chart in
-                    // The built-in selection answers a hold or a drag, but not a quick tap.
                     GeometryReader { area in
-                        Color.clear.contentShape(Rectangle()).onTapGesture { point in
-                            guard let plot = chart.plotFrame else { return }
-                            if let bar = chart.value(atX: point.x - area[plot].minX, as: Double.self) { selected = bar }
+                        let choose = { (x: CGFloat) in
+                            guard let plot = chart.plotFrame,
+                                let bar = chart.value(atX: x - area[plot].minX, as: Double.self)
+                            else { return }
+                            selected = min(Double(summary.buckets.count - 1), max(0, bar))
                         }
+                        Color.clear.contentShape(Rectangle()).onTapGesture { choose($0.x) }
+                            // A sideways drag moves along the bars. An up or down one still scrolls the page.
+                            .simultaneousGesture(
+                                DragGesture(minimumDistance: 12).onChanged { drag in
+                                    if abs(drag.translation.width) > abs(drag.translation.height) { choose(drag.location.x) }
+                                })
                     }.accessibilityHidden(true)
                 }
                 .frame(height: 170)
@@ -185,7 +187,7 @@ struct ActivityView: View {
                         "\(stamp(bin.start))  ·  \(ActivityReport.duration(bin.seconds))  ·  \(counted(bin.rows, "row"))  ·  \(counted(bin.projects.count, "project"))"
                     ).font(.faunBold(15, relativeTo: .caption))
                 } else {
-                    Text(period == .day ? "Tap an hour to see its totals." : "Tap a day to see its totals.").font(
+                    Text(period == .day ? "Tap or drag to an hour to see its totals." : "Tap or drag to a day to see its totals.").font(
                         .caption
                     ).foregroundStyle(.secondary)
                 }

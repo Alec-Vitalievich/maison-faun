@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import PDFKit
 
 @MainActor
 final class AppStore: ObservableObject {
@@ -25,6 +26,9 @@ final class AppStore: ObservableObject {
     }
     static var patternsDirectory: URL { directory.appendingPathComponent("Patterns", isDirectory: true) }
     static var mediaDirectory: URL { directory.appendingPathComponent("Media", isDirectory: true) }
+    static var homePhotoURL: URL { URL.applicationSupportDirectory.appendingPathComponent("home-banner.jpg") }
+    static let homePhotoKey = "homeBannerRevision"
+    static let storyLayoutKeys = ["story.project.style.v1", "story.progress.style.v1"]
     private static var stateURL: URL { directory.appendingPathComponent("projects.json") }
 
     private init() {
@@ -67,14 +71,14 @@ final class AppStore: ObservableObject {
         var candidate = candidate
         candidate.schemaVersion = 3
         if candidate.statisticsSince == nil { candidate.migrateWorkspace() }
-        for i in candidate.projects.indices {
+        for i in candidate.projects.indices where !allowRecovery {
             let current = candidate.projects[i]
             let old = project(current.id)
-            if !allowRecovery, let old, old == current { continue }
+            if let old, old == current { continue }
             let moved = old?.pattern?.active?.id != current.pattern?.active?.id
             let changed = moved
                 || old?.guideCounter?.id != current.guideCounter?.id
-                || old?.linkRowsToGuide != current.linkRowsToGuide || allowRecovery
+                || old?.linkRowsToGuide != current.linkRowsToGuide
             candidate.projects[i].alignGuide(select: changed, newSection: moved && old?.pattern != nil)
         }
         if reconcile {
@@ -207,8 +211,24 @@ final class AppStore: ObservableObject {
         try commit(candidate)
     }
 
-    func saveImage(_ bytes: Data) throws -> String {
-        let jpeg = try MediaFiles.normalizedJPEG(bytes)
+    /// Backups made before 2.9 have no Home photo or story layouts, so yours stay as they are.
+    private func restoreLooks(_ archive: PurlBackup) {
+        let settings = UserDefaults.standard
+        if let photo = archive.homePhoto, let jpeg = try? MediaFiles.savedJPEG(photo),
+            (try? jpeg.write(to: Self.homePhotoURL, options: .atomic)) != nil
+        {
+            settings.set(UUID().uuidString, forKey: Self.homePhotoKey)
+        }
+        for key in Self.storyLayoutKeys {
+            if let layout = archive.storyLayouts?[key], (try? JSONDecoder().decode(StoryDesign.self, from: layout)) != nil {
+                settings.set(layout, forKey: key)
+            }
+        }
+    }
+
+    /// A picture from a backup is already in the app's own format, so it is kept exactly as it was.
+    func saveImage(_ bytes: Data, asSaved: Bool = false) throws -> String {
+        let jpeg = try asSaved ? MediaFiles.savedJPEG(bytes) : MediaFiles.normalizedJPEG(bytes)
         try Self.prepareDirectories()
         let name = UUID().uuidString + ".jpg"
         try jpeg.write(
@@ -258,20 +278,49 @@ final class AppStore: ObservableObject {
     }
 
     /// There is something to lose, and it could be read.
-    var worthBackingUp: Bool { !loadFailed && !data.projects.isEmpty }
+    var worthBackingUp: Bool {
+        !loadFailed && (!data.projects.isEmpty || data.patterns?.isEmpty == false || data.yarns?.isEmpty == false)
+    }
 
     func makeBackup() throws -> Data { try backupMaker()() }
+
+    /// Automatic backups keep only the last few copies, so an older one that still has the lost file is soon replaced.
+    /// Says so once for each new loss.
+    func warnAboutMissingFiles() {
+        let key = "missingFilesSeen", settings = UserDefaults.standard
+        let missing = missingFiles, seen = settings.integer(forKey: key)
+        settings.set(missing, forKey: key)
+        guard missing > seen, AutoBackup.shared.log.isOn, errorMessage == nil else { return }
+        errorMessage =
+            "\(counted(missing, "photo or PDF", many: "photos or PDFs")) couldn’t be found on this phone, so new backups are saved without \(missing == 1 ? "it" : "them"). If you need \(missing == 1 ? "it" : "them"), copy your oldest backup somewhere safe before it is replaced."
+    }
+
+    /// Photos and PDFs the app still lists but that are no longer on the phone.
+    var missingFiles: Int {
+        let files = Set(data.allPatternFiles).map { Self.patternsDirectory.appendingPathComponent($0) }
+            + Set(data.allMediaFiles).map { Self.mediaDirectory.appendingPathComponent($0) }
+        return files.filter(Self.isLost).count
+    }
+
+    /// Gone, empty, or a PDF that no longer starts like one. A file that can’t be opened just now isn’t called lost.
+    private nonisolated static func isLost(_ url: URL) -> Bool {
+        guard FileManager.default.fileExists(atPath: url.path) else { return true }
+        guard let file = try? FileHandle(forReadingFrom: url) else { return false }
+        defer { try? file.close() }
+        guard let start = try? file.read(upToCount: 5) else { return ((try? file.seekToEnd()) ?? 1) == 0 }
+        return start.isEmpty || url.pathExtension.lowercased() == "pdf" && start != Data("%PDF-".utf8)
+    }
 
     /// Takes a snapshot straight away. The returned work reads the PDFs and photos, so it can run in the background.
     func backupMaker(automatic: Bool = false) throws -> @Sendable () throws -> Data {
         guard !loadFailed else {
             throw PurlError.message("Saved data could not be read. Do not overwrite your previous backup.")
         }
-        var snapshot = data
-        let now = Date()
-        for i in snapshot.projects.indices { snapshot.projects[i].clock.pause(at: now) }
-        snapshot.reconcileTimers(previous: data, at: now)
-        let kept = snapshot, patterns = Self.patternsDirectory, photos = Self.mediaDirectory
+        let kept = try data.backupSnapshot(at: Date())
+        let patterns = Self.patternsDirectory, photos = Self.mediaDirectory
+        let settings = UserDefaults.standard
+        let homePhoto = (settings.string(forKey: Self.homePhotoKey) ?? "").isEmpty ? nil : Self.homePhotoURL
+        let layouts = Dictionary(uniqueKeysWithValues: Self.storyLayoutKeys.compactMap { key in settings.data(forKey: key).map { (key, $0) } })
         let largest = Self.largestBackup, largestAutomatic = Self.largestAutomaticBackup
         return {
             let pdfFiles = Set(kept.allPatternFiles), mediaFiles = Set(kept.allMediaFiles)
@@ -287,11 +336,23 @@ final class AppStore: ObservableObject {
             }
             var pdfs: [String: Data] = [:]
             var media: [String: Data] = [:]
-            for name in pdfFiles { pdfs[name] = try Data(contentsOf: patterns.appendingPathComponent(name)) }
-            for name in mediaFiles { media[name] = try Data(contentsOf: photos.appendingPathComponent(name)) }
+            var missing: [String] = []
+            // One lost photo must not stop everything else from being saved. A file that is there has to be readable.
+            func read(_ url: URL) throws -> Data? {
+                if !Self.isLost(url) { return try Data(contentsOf: url) }
+                missing.append(url.lastPathComponent)
+                return nil
+            }
+            for name in pdfFiles { pdfs[name] = try read(patterns.appendingPathComponent(name)) }
+            for name in mediaFiles { media[name] = try read(photos.appendingPathComponent(name)) }
+            var backup = PurlBackup(data: kept, pdfs: pdfs, media: media)
+            backup.missing = missing.isEmpty ? nil : missing.sorted()
+            backup.homePhoto = homePhoto.flatMap { try? Data(contentsOf: $0) }
+            backup.storyLayouts = layouts.isEmpty ? nil : layouts
+            try backup.validateFiles()
             let encoder = JSONEncoder()
             encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-            let bytes = try encoder.encode(PurlBackup(data: kept, pdfs: pdfs, media: media))
+            let bytes = try encoder.encode(backup)
             guard bytes.count < largest else {
                 throw PurlError.message(
                     "This backup would be too large to restore. Remove some patterns or photos you no longer need, then export again."
@@ -309,25 +370,31 @@ final class AppStore: ObservableObject {
             throw PurlError.message(
                 "This file isn’t a Maison Faun backup, or part of it is missing. Your projects haven’t been changed.")
         }
-        guard ["PurlBloom-1", "PurlBloom-2", "PurlBloom-3"].contains(archive.format) else {
-            throw PurlError.message("Choose a Maison Faun backup file. If it is one, update the app and try again.")
-        }
-        try archive.data.validate()
-        archive.data.migrateWorkspace()
+        try archive.prepareForRestore()
         try Self.prepareDirectories()
         var created: [URL] = []
         do {
             var images: [String: String] = [:]
             var pdfs: [String: String] = [:]
+            // Already gone when the backup was made, so there is nothing to bring back.
+            let missing = Set(archive.missing ?? [])
             for oldName in Set(archive.data.allMediaFiles) {
                 guard let bytes = archive.media?[oldName] else {
+                    if missing.contains(oldName) {
+                        images[oldName] = UUID().uuidString + ".jpg"
+                        continue
+                    }
                     throw PurlError.message("An image is missing from this backup.")
                 }
-                let name = try saveImage(bytes)
+                let name = try saveImage(bytes, asSaved: true)
                 created.append(Self.mediaDirectory.appendingPathComponent(name))
                 images[oldName] = name
             }
             for oldName in archive.data.allPatternFiles {
+                if archive.pdfs[oldName] == nil, missing.contains(oldName) {
+                    pdfs[oldName] = UUID().uuidString + ".pdf"
+                    continue
+                }
                 guard let bytes = archive.pdfs[oldName], bytes.starts(with: Data("%PDF-".utf8)) else {
                     throw PurlError.message("A PDF is missing or invalid in this backup.")
                 }
@@ -346,8 +413,6 @@ final class AppStore: ObservableObject {
                         archive.data.projects[i].charts?[c].imageFilename = images[name]
                     }
                 }
-                archive.data.projects[i].clock.startedAt = nil
-                archive.data.projects[i].statisticsSessionStart = nil
                 if let name = archive.data.projects[i].pattern?.filename {
                     archive.data.projects[i].pattern?.filename = pdfs[name]!
                 }
@@ -378,6 +443,7 @@ final class AppStore: ObservableObject {
             try commit(archive.data, allowRecovery: true, reconcile: false)
             removeUnusedMedia(oldMedia)
             removeUnusedPatterns(oldFiles)
+            restoreLooks(archive)
         } catch {
             for url in created { try? FileManager.default.removeItem(at: url) }
             throw error

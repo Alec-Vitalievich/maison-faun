@@ -45,6 +45,7 @@ struct PurlBloomApp: App {
             .tint(PurlTheme.rose)
             .preferredColorScheme(colourScheme)
             .task { await store.repairCharts() }
+            .task { store.warnAboutMissingFiles() }
             .task { await WeeklyReminder.reconcile(enabled: store.data.preferences?.sundayReminder ?? false) }
             .onChange(of: store.data.preferences?.sundayReminder) { _, enabled in
                 Task { await WeeklyReminder.reconcile(enabled: enabled ?? false) }
@@ -131,7 +132,7 @@ private struct AppNotice {
 }
 
 /// "1 project" or "3 projects".
-func counted(_ count: Int, _ noun: String) -> String { "\(count) \(noun)\(count == 1 ? "" : "s")" }
+func counted(_ count: Int, _ noun: String, many: String? = nil) -> String { "\(count) \(count == 1 ? noun : many ?? noun + "s")" }
 
 /// The colours and lettering in use. Set before the screens are drawn again.
 enum Look {

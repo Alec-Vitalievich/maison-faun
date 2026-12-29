@@ -72,7 +72,7 @@ struct StoryStudio: View {
     @State private var clean = false
     @State private var reset = false
     @State private var saved = false
-    private var templateKey: String { report == nil ? "story.project.style.v1" : "story.progress.style.v1" }
+    private var templateKey: String { AppStore.storyLayoutKeys[report == nil ? 0 : 1] }
     private var item: Binding<StoryItem> {
         let part = selected
         return Binding(
@@ -556,7 +556,7 @@ private struct StoryLayer: View {
     }
 }
 
-private enum StoryPart: String, CaseIterable, Codable {
+enum StoryPart: String, CaseIterable, Codable {
     case ribbon = "Bow"
     case title = "Title"
     case period = "Period"
@@ -587,7 +587,7 @@ private enum StoryPart: String, CaseIterable, Codable {
         }
     }
 }
-private struct StoryItem: Codable {
+struct StoryItem: Codable {
     var x: CGFloat = 180
     var y: CGFloat
     var size: CGFloat
@@ -598,7 +598,7 @@ private struct StoryItem: Codable {
     var wording = ""
     var subtitle = ""
 }
-private struct StoryDesign: Codable {
+struct StoryDesign: Codable {
     var items = Dictionary(uniqueKeysWithValues: StoryPart.allCases.map { ($0, $0.initial) })
     var shade = 0.55
     var shadow = true

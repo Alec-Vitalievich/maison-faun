@@ -14,6 +14,7 @@ struct YarnCheckView: View {
         List {
             if let project {
                 answerSection(project)
+                stashSection
                 if project.review?.completedAt == nil { goalSection(project) }
                 historySection(project)
                 notesSection
@@ -57,6 +58,33 @@ struct YarnCheckView: View {
                 }
             }
         }.listRowBackground(PurlTheme.blush)
+    }
+
+    /// Offers the last weight to the stash. Nothing there changes without a tap.
+    @ViewBuilder
+    private var stashSection: some View {
+        if let update = store.data.stashUpdates(for: projectID) {
+            let grams = YarnWeighing.number(update.grams, places: 1)
+            Section("Update your stash") {
+                ForEach(update.yarns) { yarn in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text([yarn.name, yarn.colourway].filter { !$0.isEmpty }.joined(separator: " · "))
+                            .font(.faunBold(20, relativeTo: .headline))
+                        Text("Your stash says \(YarnWeighing.number(yarn.gramsRemaining, places: 1)) g. You last weighed \(grams) g.")
+                            .font(.faun(17, relativeTo: .subheadline)).foregroundStyle(.secondary)
+                        Button("Change to \(grams) g", systemImage: "shippingbox") {
+                            store.report { try store.changeData { try $0.setStash(yarn.id, grams: update.grams) } }
+                        }.buttonStyle(.borderless).frame(minHeight: 44)
+                    }.padding(.vertical, 2)
+                }
+                if update.yarns.count > 1 {
+                    note("Change only the yarn that was on the scale.")
+                }
+            }.listRowBackground(PurlTheme.blush)
+        }
+    }
+    private func note(_ text: String) -> some View {
+        Text(text).font(.faun(16, relativeTo: .footnote)).foregroundStyle(.secondary)
     }
 
     /// The counter last weighed on, unless the guide has since moved on to another.
@@ -229,7 +257,7 @@ private struct YarnWeighingEditor: View {
                     grams = YarnWeighing.number(stashGrams, grouping: false)
                 }
             }
-            note("Weigh all the yarn left for this project. Saving a weighing doesn’t change your stash.")
+            note("Weigh all the yarn left for this project. Your stash stays as it is until you choose to update it.")
         }
     }
 

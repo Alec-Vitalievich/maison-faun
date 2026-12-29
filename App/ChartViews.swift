@@ -333,7 +333,8 @@ struct ChartCanvas: View {
                                         showImage && photo != nil ? 0.8 : 1)))
                             context.draw(
                                 Text(symbol?.mark ?? "?").font(.system(size: min(cellSize, rowHeight) * 0.43))
-                                    .foregroundColor(.black), at: CGPoint(x: rect.midX, y: rect.midY))
+                                    .foregroundColor(symbol?.lightMark == true ? .white : .black),
+                                at: CGPoint(x: rect.midX, y: rect.midY))
                         }
                         context.stroke(Path(rect), with: .color(.black.opacity(0.2)), lineWidth: 0.6)
                     }
@@ -420,7 +421,7 @@ private struct ChartEditor: View {
                                 Button {
                                     selected = symbol.id
                                 } label: {
-                                    Text(symbol.mark).frame(width: 44, height: 44).foregroundStyle(.black).background(
+                                    Text(symbol.mark).frame(width: 44, height: 44).foregroundStyle(symbol.lightMark ? .white : .black).background(
                                         Color(chartHex: symbol.colour), in: RoundedRectangle(cornerRadius: 8)
                                     ).overlay(
                                         RoundedRectangle(cornerRadius: 8).stroke(
@@ -449,7 +450,7 @@ private struct ChartEditor: View {
                             editingSymbol = symbol
                         } label: {
                             HStack {
-                                Text(symbol.mark).frame(width: 32, height: 32).foregroundStyle(.black).background(
+                                Text(symbol.mark).frame(width: 32, height: 32).foregroundStyle(symbol.lightMark ? .white : .black).background(
                                     Color(chartHex: symbol.colour), in: RoundedRectangle(cornerRadius: 6))
                                 VStack(alignment: .leading) {
                                     Text(symbol.instruction)

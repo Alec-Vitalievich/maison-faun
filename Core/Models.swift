@@ -117,6 +117,7 @@ struct KnittingProject: Identifiable, Codable, Equatable {
     var recentUse: Date? = nil
     var linkRowsToGuide: Bool? = nil
     var weighings: [YarnWeighing]? = nil
+    var gauge: KnittingGauge? = nil
 
     var mediaFiles: [String] {
         ([coverFilename] + (charts ?? []).map(\.imageFilename)).compactMap { $0 }
@@ -167,7 +168,13 @@ struct AppData: Codable, Equatable {
         try projects[p].requireActive()
         let previous = projects[p].counters[c].value
         projects[p].counters[c].increment(by: delta)
+        guard projects[p].counters[c].value != previous else { return }
         projects[p].counters[c].lastTap = CounterTap(date: now, delta: delta)
+        if delta < 0 {
+            pendingReminders?.removeAll {
+                $0.projectID == projectID && $0.counterID == counterID && $0.row == previous
+            }
+        }
         let counter = projects[p].counters[c]
         if counter.countsTowardStatistics ?? (c == 0) {
             logRows(projectID: projectID, sourceID: counterID, delta: counter.value - previous, at: now)
@@ -254,6 +261,7 @@ struct AppData: Codable, Equatable {
             }
             try project.castOn?.validate()
             try project.validateWeighings()
+            guard project.gauge?.isValid ?? true else { throw PurlError.message("Check the project’s gauge.") }
             if let guide = project.pattern {
                 for step in guide.steps { try step.validateProgress() }
                 guard guide.filename == URL(fileURLWithPath: guide.filename).lastPathComponent,
@@ -282,6 +290,43 @@ struct PurlBackup: Codable {
     var data: AppData
     var pdfs: [String: Data]
     var media: [String: Data]? = nil
+    /// Photos and PDFs that were already gone when the backup was made.
+    var missing: [String]? = nil
+    var homePhoto: Data? = nil
+    /// Saved story layouts, by the name each is kept under.
+    var storyLayouts: [String: Data]? = nil
+
+    /// Catch an incomplete file before replacing a working backup or writing any restored media.
+    /// Files the backup itself lists as missing are fine: everything else still comes back.
+    func validateFiles() throws {
+        let gone = Set(missing ?? [])
+        for name in data.allPatternFiles where !(pdfs[name] == nil && gone.contains(name)) {
+            guard let bytes = pdfs[name], bytes.starts(with: Data("%PDF-".utf8)) else {
+                throw PurlError.message("A pattern PDF is missing or damaged in this backup.")
+            }
+        }
+        for name in Set(data.allMediaFiles) where !(media?[name] == nil && gone.contains(name)) {
+            guard media?[name]?.isEmpty == false else {
+                throw PurlError.message("An image is missing from this backup.")
+            }
+        }
+    }
+
+    mutating func prepareForRestore() throws {
+        guard ["PurlBloom-1", "PurlBloom-2", "PurlBloom-3"].contains(format) else {
+            throw PurlError.message("Choose a Maison Faun backup file. If it is one, update the app and try again.")
+        }
+        try data.validate()
+        data.migrateWorkspace()
+        try validateFiles()
+        for i in data.projects.indices {
+            data.projects[i].clock.startedAt = nil
+            data.projects[i].statisticsSessionStart = nil
+            // Reopen as on launch. Counter selection belongs to the saved project.
+            data.projects[i].openGuide()
+        }
+        try data.validate()
+    }
 }
 
 enum PurlError: LocalizedError {

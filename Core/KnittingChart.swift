@@ -8,6 +8,16 @@ struct ChartSymbol: Identifiable, Codable, Equatable {
     var colour: String
     var noStitch = false
 
+    /// Black marks can't be read on dark yarn colours, so those get white ones.
+    var lightMark: Bool {
+        guard let value = UInt64(colour.replacingOccurrences(of: "#", with: ""), radix: 16) else { return false }
+        func linear(_ shift: UInt64) -> Double {
+            let part = Double((value >> shift) & 255) / 255
+            return part <= 0.04045 ? part / 12.92 : pow((part + 0.055) / 1.055, 2.4)
+        }
+        return 0.2126 * linear(16) + 0.7152 * linear(8) + 0.0722 * linear(0) < 0.18
+    }
+
     static var starterLegend: [ChartSymbol] {
         [
             ChartSymbol(id: "knit", mark: "K", instruction: "Knit 1", wrongSideInstruction: "Purl 1", colour: "FFF7FA"),

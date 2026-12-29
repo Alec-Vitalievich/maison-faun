@@ -34,6 +34,35 @@ struct PatternScan {
     var proposals: [ChartProposal] = []
     var title = ""
     var warnings: [String] = []
+
+    /// A pattern can have a circular body and flat sleeves. Prefer the chart's
+    /// own caption, then its page. Only use an unambiguous document-wide hint.
+    mutating func suggestDirections() {
+        guard !proposals.isEmpty else { return }
+        func hints(_ text: String) -> Set<ChartDirection> {
+            var result = Set<ChartDirection>()
+            if text.range(of: #"(?i)\b(in the round|(?:round|rnd)\.?\s*1)\b"#, options: .regularExpression) != nil {
+                result.insert(.round)
+            }
+            if text.range(of: #"(?i)\b(flat|back and forth|row\s*1)\b"#, options: .regularExpression) != nil {
+                result.insert(.flatRight)
+            }
+            return result
+        }
+        let pageHints = pages.map { ($0.number, hints($0.text)) }
+        let whole = pageHints.reduce(into: Set<ChartDirection>()) { $0.formUnion($1.1) }
+        for i in proposals.indices {
+            let item = proposals[i]
+            var local = hints(item.title)
+            if local.isEmpty { local = pageHints.first { $0.0 == item.page }?.1 ?? [] }
+            if local.isEmpty { local = whole }
+            if local.count == 1, let direction = local.first {
+                proposals[i].direction = direction
+            } else if local.count > 1 {
+                warnings.append("Check the direction of \(item.title) on page \(item.page). The pattern mentions both rows and rounds.")
+            }
+        }
+    }
 }
 
 enum PatternPlan {

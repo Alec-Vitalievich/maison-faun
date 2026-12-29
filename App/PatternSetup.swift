@@ -60,6 +60,7 @@ struct PatternSetup: View {
                         Text("Reading text and looking for charts on this iPhone.").font(.faun(18, relativeTo: .subheadline))
                         Button("Stop scan", role: .cancel) { reading?.cancel() }
                     }.multilineTextAlignment(.center).padding()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity).background(PurlTheme.background)
                 } else {
                     chooseSource
                 }
@@ -232,6 +233,11 @@ struct PatternSetup: View {
                     isOn: $countChecked
                 )
                 .disabled(!candidates.allSatisfy(\.confirmed))
+                let open = candidates.filter { !$0.confirmed }.count
+                if open > 0 {
+                    Text("First open and confirm \(open == candidates.count ? (open == 1 ? "the chart" : "each chart") : "the \(counted(open, "chart")) left").")
+                        .font(.faun(17, relativeTo: .footnote)).foregroundStyle(PurlTheme.ink)
+                }
             }
             Section {
                 Button {
@@ -285,7 +291,7 @@ struct PatternSetup: View {
                                     .caption.bold())
                             }
                             if !step.instruction.isEmpty {
-                                Text(sizing.render(step.instruction)).lineLimit(4).font(.faun(18, relativeTo: .subheadline)).foregroundStyle(.secondary)
+                                Text(sizing.render(step.instruction)).lineLimit(4).font(.faun(18, relativeTo: .subheadline)).foregroundStyle(PurlTheme.ink)
                             }
                         }
                     }

@@ -1,4 +1,24 @@
-# Maison Faun 2.8.0
+# Maison Faun 2.9.1
+
+- Automatic backups never overwrite or delete a file that you or another app changed in your backup folder.
+- Restoring a backup keeps the counter you had selected, and the timer keeps running while a backup is made.
+- Undoing a row also clears its reminder, and a finished section has to be reopened before its rows can change.
+- Chart recognition checks all four edges for missing columns, and suggests flat or in the round for each chart separately.
+- The knitting timer now shows the total time on the project, and says Resume timer when paused. VoiceOver describes rows and the timer more clearly.
+
+## Maison Faun 2.9.0
+
+- Hear your row. Tap Read aloud on the knitting desk, or turn on Every row to hear the next one each time you tap plus. Shorthand such as k2tog and ssk is read in words.
+- Knitting calculator. Turn your gauge into a cast-on count or a number of rows, compare it with the pattern’s, and get a line to follow for increasing or decreasing evenly across a row. Find it on Home or in a project.
+- Save your gauge with a project and sections measured by length, such as 20 cm of ribbing, show about how many rows that is.
+- After weighing your yarn, update your stash to match with one tap.
+- One missing photo or PDF no longer stops the whole backup. You’re told if something couldn’t be found.
+- Backups now include your Home photo and saved story layouts, and restoring keeps chart pictures exactly as they were.
+- Drag across the bars in Progress to see each day’s totals.
+- Chart marks on dark yarn colours are now white, so you can read them.
+- Adding a pattern is clearer. The size fields stay out of the way when a pattern has no sizes, charts with coloured dots are no longer taken for colourwork, and the page says which charts still need checking.
+
+## Maison Faun 2.8.0
 
 Backups that look after themselves. In Projects, open the ••• menu, choose Automatic backups and pick a folder once, such as one in iCloud Drive. Your projects, patterns, photos and stash are saved there when you leave the app, up to twice a day, and the last three copies are kept. The app tells you if it can’t reach the folder.
 

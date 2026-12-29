@@ -361,3 +361,26 @@ extension AppData {
         }
     }
 }
+
+extension AppData {
+    /// Yarns kept for a project whose weight can be set. Without grams per skein there is nothing to divide by.
+    func stashYarns(for projectID: UUID) -> [YarnEntry] {
+        (yarns ?? []).filter { $0.projectID == projectID && $0.gramsPerSkein > 0 }
+    }
+
+    /// The last weighing and the linked yarns that say something else.
+    func stashUpdates(for projectID: UUID) -> (grams: Double, yarns: [YarnEntry])? {
+        guard let last = projects.first(where: { $0.id == projectID })?.weighings?.last else { return nil }
+        let linked = stashYarns(for: projectID)
+        // One of several yarns already matching means the weighing was of that one.
+        guard !linked.contains(where: { abs($0.gramsRemaining - last.grams) < 0.05 }), !linked.isEmpty else { return nil }
+        return (last.grams, linked)
+    }
+
+    mutating func setStash(_ yarnID: UUID, grams: Double) throws {
+        guard let i = yarns?.firstIndex(where: { $0.id == yarnID }), grams.isFinite, grams >= 0,
+            let perSkein = yarns?[i].gramsPerSkein, perSkein > 0
+        else { throw PurlError.message("Add grams per skein to this yarn in your stash first.") }
+        yarns?[i].stockGrams = grams
+    }
+}

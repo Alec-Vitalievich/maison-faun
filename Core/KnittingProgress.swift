@@ -232,10 +232,13 @@ extension AppData {
         else { throw PurlError.message("Choose a knitting section first.") }
         try projects[p].requireActive()
         var step = guide.steps[i]
+        guard !step.isComplete else {
+            throw PurlError.message("Reopen this section in the guide before changing its rows.")
+        }
         let next = (step.rowsWorked ?? 0) + delta
         guard
             next >= 0
-                && (delta < 0 || (!step.isComplete && next <= (step.target(in: projects[p].charts ?? []) ?? 999_999)))
+                && (delta < 0 || next <= (step.target(in: projects[p].charts ?? []) ?? 999_999))
         else { return }
         if projects[p].linkRowsToGuide != false, let counter = projects[p].guideCounter {
             let dedicated = step.sectionCounterID == counter.id

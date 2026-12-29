@@ -352,7 +352,7 @@ private struct YarnEditor: View {
                         ForEach(store.data.projects) { Text($0.name).tag(Optional($0.id)) }
                     }
                     Text(
-                        "Update the quantity after using yarn. Linking a project does not subtract yarn automatically."
+                        "Linking a project doesn’t subtract yarn by itself. After you weigh your yarn in the project, you can update the amount here with a tap."
                     ).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                 }
                 Section("Photo") {

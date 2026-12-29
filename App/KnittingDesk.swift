@@ -16,6 +16,8 @@ struct KnittingDesk: View {
     @State private var settingRepeats = false
     @State private var repeats = ""
     @State private var betterSections = false
+    @AppStorage("readEveryRow") private var readEveryRow = false
+    private var reader: RowReader { .shared }
 
     private var project: KnittingProject? { store.project(projectID) }
     private var charts: [KnittingChart] { project?.charts ?? [] }
@@ -82,6 +84,7 @@ struct KnittingDesk: View {
             }
         }
         .task(id: project?.pattern?.isDated) { await checkSections() }
+        .onDisappear { if !full { reader.stop() } }
         .sheet(isPresented: Binding(get: { pdfPage != nil }, set: { if !$0 { pdfPage = nil } })) {
             if let guide = project?.pattern {
                 PDFSheet(url: AppStore.patternsDirectory.appendingPathComponent(guide.filename), page: pdfPage ?? 1)
@@ -298,6 +301,7 @@ struct KnittingDesk: View {
                     .font(.faunBold(18)).lineLimit(1)
                 }.disabled(p.review?.completedAt != nil)
             }
+            readingControls(p)
             HStack {
                 Button {
                     row(-1, step)
@@ -305,7 +309,7 @@ struct KnittingDesk: View {
                     Image(systemName: "minus").frame(width: 60, height: 54)
                         .foregroundStyle(PurlTheme.onSoft)
                         .background(PurlTheme.faint, in: Capsule())
-                }.disabled((step.rowsWorked ?? 0) == 0).accessibilityLabel("Previous row")
+                }.disabled((step.rowsWorked ?? 0) == 0).accessibilityLabel("Undo one row")
                 Spacer()
                 rowAndRepeat(p, step)
                 Spacer()
@@ -315,7 +319,8 @@ struct KnittingDesk: View {
                     Image(systemName: "plus").frame(width: 60, height: 54)
                         .foregroundStyle(PurlTheme.onSoft)
                         .background(PurlTheme.medium, in: Capsule())
-                }.disabled(p.sectionAtEnd).accessibilityLabel("Next row")
+                }.disabled(p.sectionAtEnd).accessibilityLabel("Complete current row")
+                    .accessibilityValue("Row \(step.repeatProgress(in: charts)?.row ?? p.guideRow ?? 1) in \(step.title)")
             }.font(.title2.bold()).buttonStyle(.plain).disabled(p.review?.completedAt != nil || step.isComplete)
             if let progress = step.repeatProgress(in: charts), progress.total != 1, !p.sectionAtEnd {
                 VStack(spacing: 3) {
@@ -336,6 +341,9 @@ struct KnittingDesk: View {
                 if let length = WorkWording.lengthGoal(text) {
                     Label("Knit until it measures \(length), then tap Finish section", systemImage: "ruler")
                         .font(.faunBold(18, relativeTo: .subheadline)).multilineTextAlignment(.center)
+                    if let rows = p.rowsForLength {
+                        Text("About \(counted(rows, "row")) at your gauge").font(.faunBold(18, relativeTo: .subheadline))
+                    }
                 } else if let sized = WorkWording.sizedRepeats(text) {
                     Button("Choose your size to count \(sized)", systemImage: "ruler") { choosingSize = true }
                         .font(.faunBold(18, relativeTo: .subheadline))
@@ -421,6 +429,22 @@ struct KnittingDesk: View {
             .accessibilityElement(children: .combine)
     }
 
+    private func readingControls(_ p: KnittingProject) -> some View {
+        HStack {
+            Button(reader.speaking ? "Stop" : "Read aloud", systemImage: reader.speaking ? "stop.fill" : "speaker.wave.2") {
+                if reader.speaking { reader.stop() } else { reader.say(p.spokenRow()) }
+            }
+            Spacer()
+            Button {
+                readEveryRow.toggle()
+                if !readEveryRow { reader.stop() }
+            } label: {
+                Label("Every row", systemImage: readEveryRow ? "checkmark.circle.fill" : "circle")
+            }.accessibilityHint("Reads the next row each time you tap plus")
+                .accessibilityAddTraits(readEveryRow ? .isSelected : [])
+        }.font(.faunBold(18, relativeTo: .subheadline)).buttonStyle(.borderless).frame(minHeight: 44)
+    }
+
     private func deskTools(_ p: KnittingProject, _ step: GuideStep) -> some View {
         HStack {
             if p.guideCounter != nil {
@@ -472,7 +496,7 @@ struct KnittingDesk: View {
                     } label: {
                         Image(systemName: "minus").frame(width: 48, height: 48).background(
                             PurlTheme.background, in: Circle())
-                    }.disabled(n == 0 || project?.review?.completedAt != nil).accessibilityLabel("Undo one row")
+                    }.disabled(n == 0 || step.isComplete || project?.review?.completedAt != nil).accessibilityLabel("Undo one row")
                 }
                 if expanded && (step.isComplete || complete) {
                     Button("Back to guide") { full = false }.frame(maxWidth: .infinity).buttonStyle(
@@ -545,6 +569,7 @@ struct KnittingDesk: View {
     }
     private func row(_ delta: Int, _ step: GuideStep) {
         store.report { try store.changeData { try $0.workRow(projectID: projectID, stepID: step.id, delta: delta) } }
+        if delta > 0, readEveryRow, store.errorMessage == nil { reader.say(project?.spokenRow(afterTap: true)) }
         let before = step.repeatProgress(in: charts)?.completed ?? 0
         let after = active?.repeatProgress(in: charts)?.completed ?? 0
         if delta > 0 && (after > before || project?.sectionAtEnd == true) {
@@ -581,15 +606,17 @@ struct TimerPill: View {
             store.report { try store.setTimer(projectID: project.id, running: !project.clock.isRunning) }
         } label: {
             TimelineView(.periodic(from: .now, by: 1)) { context in
-                let time = project.clock.startedAt.map { context.date.timeIntervalSince($0) } ?? 0
+                let time = project.clock.elapsed(at: context.date)
                 Label(
-                    project.clock.isRunning ? KnittingClock.formatted(time) : "Start timer",
+                    project.clock.isRunning ? KnittingClock.formatted(time) : (time > 0 ? "Resume timer" : "Start timer"),
                     systemImage: project.clock.isRunning ? "pause.fill" : "play.fill"
                 )
                 .font(.faunBold(18, relativeTo: .subheadline)).monospacedDigit().lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .padding(.horizontal, 14).padding(.vertical, 12).foregroundStyle(PurlTheme.onSoft)
                 .background(PurlTheme.babyPink, in: Capsule())
+                .accessibilityLabel(project.clock.isRunning ? "Pause timer" : (time > 0 ? "Resume timer" : "Start timer"))
+                .accessibilityValue("Total knitting time \(KnittingClock.formatted(time))")
             }
         }
     }
