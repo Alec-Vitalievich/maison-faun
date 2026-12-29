@@ -71,7 +71,8 @@ struct SectionEditor: View {
                     Text("Keep each size in the printed order, for example 80 (84, 88) sts. The guide filters the wording after you save.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
-            }.navigationTitle("Edit section").navigationBarTitleDisplayMode(.inline)
+            }.scrollContentBackground(.hidden).background(PurlTheme.background)
+                .navigationTitle("Edit section").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {

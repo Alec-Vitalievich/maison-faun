@@ -13,7 +13,7 @@ r=max((k for k in d if 'iOS' in k and any('iPhone' in x['name'] for x in d[k])),
 x=[x for x in d[r] if 'iPhone' in x['name'] and 'Pro' in x['name']] or [x for x in d[r] if 'iPhone' in x['name']]
 print(x[0]['udid'],r,x[0]['name'])")
 echo "$LINE"; SIM=${LINE%% *}; DEST="platform=iOS Simulator,id=$SIM"
-[ -d /tmp/faun-old ] || git worktree add -q /tmp/faun-old 34ad17d
+[ -d /tmp/faun-old ] || git worktree add -q /tmp/faun-old d64a90b
 [ -d $S/old/$APP ] || (cd /tmp/faun-old && xcodebuild -quiet -project PurlBloom.xcodeproj -scheme PurlBloom -configuration Debug -destination "$DEST" -derivedDataPath $S/old CODE_SIGNING_ALLOWED=NO build) 
 [ -d $S/new/$APP ] || xcodebuild -quiet -project PurlBloom.xcodeproj -scheme PurlBloom -destination "$DEST" -derivedDataPath $S/new CODE_SIGNING_ALLOWED=NO build-for-testing
 [ "$STEP" = build ] && exit 0
@@ -50,11 +50,11 @@ flow testOpensAfterUpdate || FAILED+=" opens"
 xcrun simctl terminate $SIM $BID || true; sleep 2
 BOX=$(xcrun simctl get_app_container $SIM $BID data)
 python3 ci/state.py compare "$BOX" $S/before.json || FAILED+=" saved-data"
-for t in testReadAloud testCalculator testStashUpdate testProgressChart; do flow $t || FAILED+=" $t"; done
+for t in testReadAloud testCalculator testStashUpdate testProgressChart testForms; do flow $t || FAILED+=" $t"; done
 xcrun simctl terminate $SIM $BID || true; sleep 2
 python3 ci/state.py dark "$BOX"
 flow testDarkMarks || FAILED+=" testDarkMarks"
-xcrun simctl ui $SIM appearance dark; flow testLooksDark || FAILED+=" testLooksDark"
+xcrun simctl ui $SIM appearance dark; flow testLooksDark || FAILED+=" testLooksDark"; flow testFormsDark || FAILED+=" testFormsDark"
 xcrun simctl ui $SIM appearance light; xcrun simctl ui $SIM content_size accessibility-extra-large
 flow testLooksLarge || FAILED+=" testLooksLarge"
 xcrun simctl ui $SIM content_size large

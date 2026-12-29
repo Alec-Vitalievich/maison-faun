@@ -185,7 +185,7 @@ struct PatternView: View {
                     }
                 }
             }
-        }
+        }.scrollContentBackground(.hidden).background(PurlTheme.background)
         .navigationTitle("Pattern & guide").navigationBarTitleDisplayMode(.inline)
         .toolbar { if guide != nil { EditButton() } }
         .confirmationDialog(
@@ -276,7 +276,7 @@ struct PatternReviewView: View {
                 } footer: {
                     Text("You can use the counters while your guide is still a draft.")
                 }
-            }
+            }.scrollContentBackground(.hidden).background(PurlTheme.background)
             .navigationTitle("Review your guide").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

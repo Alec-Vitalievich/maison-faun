@@ -530,7 +530,8 @@ private struct RavelrySearch: View {
                         }
                     }
                 }
-            }.disabled(working)
+            }.scrollContentBackground(.hidden).background(PurlTheme.background)
+                .disabled(working)
                 .navigationTitle("Ravelry").navigationBarTitleDisplayMode(.inline)
                 .onAppear { term = (draft.brand + " " + draft.name).trimmingCharacters(in: .whitespaces) }
                 .toolbar { Button("Close") { dismiss() }.disabled(working) }

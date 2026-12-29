@@ -88,15 +88,15 @@ final class Flows: XCTestCase {
         find("+10").tap()
         for _ in 0..<4 { find("+1").tap() }
         tap("Next section")
-        for _ in 0..<4 { tap("Next row") }
+        for _ in 0..<4 { tap("Complete current row") }
         tap("Next section")
-        for _ in 0..<6 { tap("Next row") }
+        for _ in 0..<6 { tap("Complete current row") }
         shot("280-desk")
     }
     func testKnitMore() {
         shot("280-home")
         openProject()
-        tap("Next row")
+        tap("Complete current row")
         shot("280-desk-2")
     }
 
@@ -201,6 +201,48 @@ final class Flows: XCTestCase {
         let before = totals.frame.minY
         at(w * 0.5, y).press(forDuration: 0.05, thenDragTo: at(w * 0.5, y - 200), withVelocity: .default, thenHoldForDuration: 0.1)
         XCTAssertNotEqual(totals.frame.minY, before, "The page doesn't scroll from the chart")
+    }
+    func close() { app.navigationBars.buttons.matching(NSPredicate(format: "label IN {'Cancel', 'Done'}")).firstMatch.tap(); sleep(1) }
+    func back() { app.navigationBars.buttons.firstMatch.tap(); sleep(1) }
+    func testForms() { forms("293") }
+    func testFormsDark() { forms("293-dark") }
+    func forms(_ p: String) {
+        openProject()
+        find("Section 3 of 5").tap()
+        XCTAssertTrue(app.navigationBars["Sections"].waitForExistence(timeout: 20))
+        shot(p + "-sections")
+        close()
+        app.navigationBars.buttons.element(boundBy: app.navigationBars.buttons.count - 1).tap()
+        tap("Project details & timer")
+        XCTAssertTrue(app.navigationBars["Project details"].waitForExistence(timeout: 20))
+        shot(p + "-details")
+        close()
+        tap("Pattern & step guide", contains: true)
+        XCTAssertTrue(app.navigationBars["Pattern & guide"].waitForExistence(timeout: 20))
+        sleep(1)
+        shot(p + "-guide")
+        back()
+        tap("Chart studio", contains: true)
+        tap("Add chart")
+        XCTAssertTrue(app.navigationBars["New chart"].waitForExistence(timeout: 20))
+        shot(p + "-new-chart")
+        close()
+        tap("Chart A", contains: true)
+        tap("Edit grid & legend")
+        XCTAssertTrue(app.navigationBars["Edit chart"].waitForExistence(timeout: 20))
+        shot(p + "-edit-chart")
+        let menu = find("Direction")
+        reach(menu)
+        XCTAssertEqual(menu.value as? String, "Flat: row 1 right to left")
+        shot(p + "-direction")
+        menu.tap()
+        let round = find("Every row right to left")
+        XCTAssertTrue(round.waitForExistence(timeout: 10))
+        shot(p + "-direction-open")
+        round.tap()
+        sleep(1)
+        XCTAssertEqual(menu.value as? String, "Every row right to left")
+        close()
     }
     func testAddPattern() { addSampler("290") }
     func testDarkMarks() {

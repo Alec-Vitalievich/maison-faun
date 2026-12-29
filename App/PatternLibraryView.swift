@@ -238,7 +238,8 @@ private struct PatternLibraryDetail: View {
                             }.disabled(store.data.projects.isEmpty)
                         }
                     }
-                }.sheet(isPresented: $preview) {
+                }.scrollContentBackground(.hidden).background(PurlTheme.background)
+                    .sheet(isPresented: $preview) {
                     if pattern.isPDF {
                         PDFSheet(url: AppStore.patternsDirectory.appendingPathComponent(pattern.filename), page: 1)
                     } else {

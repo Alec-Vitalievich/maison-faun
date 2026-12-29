@@ -67,9 +67,7 @@ struct ChartAlignment: View {
                     }
                     if let fault { Text(fault).foregroundStyle(.red).font(.faun(16, relativeTo: .footnote)) }
                     Toggle("Colourwork", isOn: $item.colourwork)
-                    Picker("Direction", selection: $item.direction) {
-                        ForEach(ChartDirection.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                    }.pickerStyle(.menu)
+                    DirectionMenu(title: "Direction", direction: $item.direction)
                     Button {
                         item.confirmed = true
                         save(item)
@@ -165,5 +163,30 @@ struct ChartAlignment: View {
                 )
                 .onTapGesture { corner = lower ? 1 : 0 }
         }.frame(height: 105)
+    }
+}
+
+/// A menu picker always shows its choice in the iPhone’s own font, so this one draws its own label.
+struct DirectionMenu: View {
+    let title: String
+    var showsTitle = false
+    @Binding var direction: ChartDirection
+    var body: some View {
+        HStack {
+            if showsTitle {
+                Text(title).accessibilityHidden(true)
+                Spacer()
+            }
+            Menu {
+                Picker(title, selection: $direction) {
+                    ForEach(ChartDirection.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }.pickerStyle(.inline)
+            } label: {
+                HStack(spacing: 6) {
+                    Text(direction.rawValue).multilineTextAlignment(showsTitle ? .trailing : .leading)
+                    Image(systemName: "chevron.up.chevron.down").imageScale(.small)
+                }.font(.faun(18, relativeTo: .body)).frame(minHeight: 44).contentShape(Rectangle())
+            }.accessibilityLabel(title).accessibilityValue(direction.rawValue)
+        }
     }
 }
