@@ -481,7 +481,7 @@ struct CounterEditor: View {
                 if exists {
                     Section { Button("Delete counter", role: .destructive) { confirmDelete = true } }
                 }
-            }
+            }.scrollContentBackground(.hidden).background(PurlTheme.background)
             .navigationTitle(exists ? "Edit counter" : "Add counter").navigationBarTitleDisplayMode(.inline)
             .onAppear {
                 includeRows =
@@ -547,7 +547,7 @@ private struct CounterOrderView: View {
                             }
                         }
                     }
-            }
+            }.scrollContentBackground(.hidden).background(PurlTheme.background)
             .environment(\.editMode, .constant(.active))
             .navigationTitle("Reorder counters").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
@@ -597,7 +597,7 @@ private struct ProjectEditor: View {
                             Int(hours).map { (0...87_659).contains($0) } != true
                                 || Int(minutes).map { (0...59).contains($0) } != true)
                 }
-            }
+            }.scrollContentBackground(.hidden).background(PurlTheme.background)
             .navigationTitle("Project details").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

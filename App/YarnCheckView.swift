@@ -227,7 +227,7 @@ private struct YarnWeighingEditor: View {
                 if !isNew {
                     Section { Button("Delete weighing", role: .destructive) { confirmDelete = true } }
                 }
-            }
+            }.scrollContentBackground(.hidden).background(PurlTheme.background)
             .navigationTitle(isNew ? "Weigh my yarn" : "Edit weighing").navigationBarTitleDisplayMode(.inline)
             .onChange(of: counterID) { _, id in
                 if isNew { rows = String(project?.rowsFinished(on: id) ?? 0) }

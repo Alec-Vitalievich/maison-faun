@@ -233,7 +233,7 @@ struct NewProjectView: View {
                         "You can add, rename or remove counters at any time. The first two start as Rows and Pattern repeats."
                     )
                 }
-            }
+            }.scrollContentBackground(.hidden).background(PurlTheme.background)
             .navigationTitle("New project").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

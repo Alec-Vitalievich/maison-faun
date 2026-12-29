@@ -335,7 +335,8 @@ struct SessionHistoryView: View {
                     }
                 }
             }
-        }.navigationTitle("Sessions").sheet(item: $editing) { SessionEditor(original: $0) }
+        }.scrollContentBackground(.hidden).background(PurlTheme.background)
+            .navigationTitle("Sessions").sheet(item: $editing) { SessionEditor(original: $0) }
     }
 }
 
@@ -366,7 +367,8 @@ struct SessionEditor: View {
                     )
                 }
                 Button("Delete session", role: .destructive) { removing = true }
-            }.navigationTitle("Edit session").navigationBarTitleDisplayMode(.inline)
+            }.scrollContentBackground(.hidden).background(PurlTheme.background)
+                .navigationTitle("Edit session").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {

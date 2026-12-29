@@ -102,7 +102,8 @@ struct ChartScanView: View {
                 } else {
                     Text("Add a chart image before scanning.")
                 }
-            }.navigationTitle("Scan chart").navigationBarTitleDisplayMode(.inline)
+            }.scrollContentBackground(.hidden).background(PurlTheme.background)
+                .navigationTitle("Scan chart").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) {
                         Button("Cancel") {
