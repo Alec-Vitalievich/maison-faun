@@ -78,13 +78,12 @@ private struct NewChartView: View {
                 TextField("Name", text: $name)
                 Stepper("Rows in repeat: \(rows)", value: $rows, in: 1...100)
                 Stepper("Columns: \(columns)", value: $columns, in: 1...100)
-                Picker("Reading direction", selection: $direction) {
-                    ForEach(ChartDirection.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }
+                DirectionMenu(title: "Reading direction", showsTitle: true, direction: $direction)
                 Text(
                     "Row 1 is at the bottom. After creating the chart, add a photo or a PDF page and align the grid to the chart cells. Blank cells are unknown until you map them."
                 ).font(.faun(16, relativeTo: .footnote)).foregroundStyle(.secondary)
-            }.navigationTitle("New chart").navigationBarTitleDisplayMode(.inline)
+            }.scrollContentBackground(.hidden).background(PurlTheme.background)
+                .navigationTitle("New chart").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
@@ -470,9 +469,7 @@ private struct ChartEditor: View {
                 }
                 Section("Reading & repeats") {
                     TextField("Chart name", text: $draft.name)
-                    Picker("Direction", selection: $draft.direction) {
-                        ForEach(ChartDirection.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                    }
+                    DirectionMenu(title: "Direction", showsTitle: true, direction: $draft.direction)
                     Toggle("First row is a right-side row", isOn: $draft.rowOneIsRightSide).disabled(
                         draft.direction == .round)
                     Toggle("Repeat after the last row", isOn: $draft.repeats)
@@ -509,7 +506,8 @@ private struct ChartEditor: View {
                         ).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                     }
                 }
-            }.navigationTitle("Edit chart").navigationBarTitleDisplayMode(.inline)
+            }.scrollContentBackground(.hidden).background(PurlTheme.background)
+                .navigationTitle("Edit chart").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
@@ -602,7 +600,8 @@ struct ChartSymbolEditor: View {
                 Text(
                     "Enter exactly what this symbol means in your pattern. Cable symbols and decreases can involve several stitches."
                 ).font(.faun(16, relativeTo: .footnote)).foregroundStyle(.secondary)
-            }.navigationTitle(Look.title("Chart legend")).navigationBarTitleDisplayMode(.inline)
+            }.scrollContentBackground(.hidden).background(PurlTheme.background)
+                .navigationTitle(Look.title("Chart legend")).navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {
@@ -649,7 +648,8 @@ private struct ChartPDFPicker: View {
                 }.buttonStyle(PurlPrimaryButtonStyle()).disabled(preview == nil)
                 Text("Next, open Edit grid & legend and crop to the chart cells.").font(.faun(15, relativeTo: .caption)).foregroundStyle(
                     .secondary)
-            }.navigationTitle("Chart from PDF").navigationBarTitleDisplayMode(.inline)
+            }.scrollContentBackground(.hidden).background(PurlTheme.background)
+                .navigationTitle("Chart from PDF").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } } }
                 .task(id: page) {
                     if let pdf = PDFDocument(url: AppStore.patternsDirectory.appendingPathComponent(guide.filename)),

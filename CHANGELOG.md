@@ -1,4 +1,9 @@
-# Maison Faun 2.9.2
+# Maison Faun 2.9.3
+
+- Edit chart, New chart, Sections, Project details and the other plain grey pages now have the same background as the rest of the app, in your own colours.
+- The knitting direction you’ve chosen for a chart is shown in the app’s handwriting.
+
+## Maison Faun 2.9.2
 
 - You can scroll the Progress page again when your swipe starts on the chart. Sliding sideways still moves along the bars.
 - The Chart studio list has the same background as the rest of the app.

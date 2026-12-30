@@ -45,7 +45,8 @@ struct RowNotesView: View {
                     editing = RowNote(row: (counter?.value ?? 0) + 1, text: "")
                 }
             }
-        }.navigationTitle("Row reminders").navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).background(PurlTheme.background)
+            .navigationTitle("Row reminders").navigationBarTitleDisplayMode(.inline)
             .sheet(item: $editing) { RowNoteEditor(projectID: projectID, counterID: counterID, original: $0) }
     }
 }
@@ -84,7 +85,8 @@ private struct RowNoteEditor: View {
                     ).font(.faun(15, relativeTo: .caption)).foregroundStyle(.secondary)
                 }
                 Section("Your note") { TextEditor(text: $message).frame(minHeight: 150) }
-            }.navigationTitle("Row note").navigationBarTitleDisplayMode(.inline)
+            }.scrollContentBackground(.hidden).background(PurlTheme.background)
+                .navigationTitle("Row note").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                     ToolbarItem(placement: .confirmationAction) {

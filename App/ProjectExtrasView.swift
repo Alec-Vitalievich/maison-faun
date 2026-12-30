@@ -171,7 +171,8 @@ struct ProjectAppearanceView: View {
                         }
                     }
                 }
-            }.navigationTitle("Make it yours").navigationBarTitleDisplayMode(.inline)
+            }.scrollContentBackground(.hidden).background(PurlTheme.background)
+                .navigationTitle("Make it yours").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
     }
@@ -254,6 +255,7 @@ struct ProjectReviewView: View {
                     dismiss()
                 }
             }.buttonStyle(PurlPrimaryButtonStyle())
-        }.navigationTitle("Project reflections").navigationBarTitleDisplayMode(.inline)
+        }.scrollContentBackground(.hidden).background(PurlTheme.background)
+            .navigationTitle("Project reflections").navigationBarTitleDisplayMode(.inline)
     }
 }

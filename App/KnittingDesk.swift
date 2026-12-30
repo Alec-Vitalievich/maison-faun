@@ -553,7 +553,8 @@ struct KnittingDesk: View {
                         if step.chartID != nil { Image(systemName: "square.grid.3x3") }
                     }
                 }
-            }.navigationTitle("Sections").navigationBarTitleDisplayMode(.inline)
+            }.scrollContentBackground(.hidden).background(PurlTheme.background)
+                .navigationTitle("Sections").navigationBarTitleDisplayMode(.inline)
                 .toolbar { Button("Done") { sections = false } }
         }
     }
