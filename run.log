@@ -84,3 +84,9 @@ Test Case '-[Flows.Flows testCalculator]' passed (103.901 seconds).
 	 Executed 1 test, with 0 failures (0 unexpected) in 103.901 (103.903) seconds
 	 Executed 1 test, with 0 failures (0 unexpected) in 103.901 (103.904) seconds
 	 Executed 1 test, with 0 failures (0 unexpected) in 103.901 (103.905) seconds
+== testStashUpdate
+Test Case '-[Flows.Flows testStashUpdate]' started.
+Test Case '-[Flows.Flows testStashUpdate]' passed (39.867 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 39.867 (39.869) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 39.867 (39.871) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 39.867 (39.875) seconds
