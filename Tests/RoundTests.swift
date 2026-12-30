@@ -792,3 +792,62 @@ final class DeepTestFixes: XCTestCase {
         XCTAssertEqual(SavedPattern(title: " Betty ", filename: "k.pdf").shownTitle, "Betty")
     }
 }
+
+#if canImport(UIKit)
+    import UIKit
+
+    /// The phone's own PDF drawing and text reading, on a made-up pattern.
+    final class PhotoPatternTests: XCTestCase {
+        private var seed: UInt64 = 11
+        private func random(_ n: Int) -> Int {
+            seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return Int(seed >> 33) % n
+        }
+        private func picture(_ w: Int, _ h: Int, _ shade: (Int, Int) -> Int) throws -> UIImage {
+            var bytes = [UInt8](repeating: 255, count: w * h * 4)
+            for y in 0..<h { for x in 0..<w { let v = UInt8(shade(x, y)); for k in 0..<3 { bytes[4 * (y * w + x) + k] = v } } }
+            let provider = try XCTUnwrap(CGDataProvider(data: Data(bytes) as CFData))
+            return UIImage(cgImage: try XCTUnwrap(CGImage(
+                width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4,
+                space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)))
+        }
+        func testPhotosShortRowsAndUnevenChart() throws {
+            let rules = [0, 31, 65, 96, 131, 162, 194, 224, 255]
+            let chart = try picture(298, 256) { x, y in x % 33 == 0 || rules.contains(y) ? 100 : 255 }
+            var photos: [UIImage] = []
+            for n in 0..<8 {
+                let across = 9 + n, down = 8 + 2 * n
+                photos.append(try picture(across * 14 + 1, down * 4 + 1) { x, y in
+                    x % across < 2 || y % down < 2 ? 15 + self.random(90) : 130 + self.random(125)
+                })
+            }
+            let font = UIFont(name: "TimesNewRomanPSMT", size: 13)!
+            func write(_ text: String, _ y: CGFloat) {
+                (text as NSString).draw(in: CGRect(x: 72, y: y, width: 480, height: 640), withAttributes: [.font: font])
+            }
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("photo-pattern.pdf")
+            try UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 612, height: 792)).writePDF(to: url) { context in
+                context.beginPage()
+                write("Example Top", 40)
+                for (n, photo) in photos.enumerated() {
+                    photo.draw(in: CGRect(x: 72 + 230 * (n % 2), y: 90 + 160 * (n / 2), width: Int(photo.size.width * 0.8), height: Int(photo.size.height * 0.8)))
+                }
+                context.beginPage()
+                write("UPPER BACK\nCast on 60 (64) 70 sts.\nPurl one row.\nKnit to 4 sts beyond the second marker, German short row turn, purl back.\nKnit back and forth with no shaping until 12 (13) 14 cm.\nPuff Sleeve Instructions:\nPick up and knit every other stitch around the armhole.\nNow knit to 8 (9) 10 sts past the top marker, German short row turn, and purl to 8 (9) 10 sts", 72)
+                context.beginPage()
+                write("past the top marker, German short row turn. Work in this manner until you reach the markers. Now knit in the round with no shaping for 5 cm.\nRow 1: k2, yo, k2tog.\nRow 2: purl", 72)
+                chart.draw(in: CGRect(x: 72, y: 200, width: 119, height: 102))
+            }
+            let scan = try PDFScanner.scan(url: url, title: "Top", forceOCR: false) { _, _ in }
+            XCTAssertEqual(scan.proposals.map(\.page), [3])
+            XCTAssertEqual(scan.proposals.map(\.grid.rows), [8])
+            XCTAssertEqual(scan.proposals.map(\.grid.columns), [9])
+            let steps = PatternPlan.make(pages: scan.pages, charts: scan.proposals.map { $0.chart(filename: nil) }).steps
+            print("PHOTO TEST", steps.map(\.title), GridFinder.find(try PDFScanner.raster(photos[0].cgImage!)).count)
+            XCTAssertEqual(Array(steps.map(\.title).prefix(5)), ["Cast on", "Upper Back · Short rows", "Upper Back", "Puff Sleeve · Short rows", "Puff Sleeve"])
+            let sleeve = try XCTUnwrap(steps.first { $0.title == "Puff Sleeve · Short rows" }).instruction
+            XCTAssertTrue(sleeve.contains("10 sts past the top marker"), sleeve)
+        }
+    }
+#endif
