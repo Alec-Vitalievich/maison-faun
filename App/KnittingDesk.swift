@@ -4,6 +4,7 @@ import SwiftUI
 struct KnittingDesk: View {
     @EnvironmentObject private var store: AppStore
     let projectID: UUID
+    @State private var frogging: GuideStep?
     @State private var pdfPage: Int?
     @State private var edit: GuideStep?
     @State private var full = false
@@ -87,8 +88,11 @@ struct KnittingDesk: View {
         .onDisappear { if !full { reader.stop() } }
         .sheet(isPresented: Binding(get: { pdfPage != nil }, set: { if !$0 { pdfPage = nil } })) {
             if let guide = project?.pattern {
-                PDFSheet(url: AppStore.patternsDirectory.appendingPathComponent(guide.filename), page: pdfPage ?? 1)
+                PDFSheet(url: AppStore.patternsDirectory.appendingPathComponent(guide.filename), page: pdfPage ?? 1, projectID: projectID)
             }
+        }
+        .sheet(item: $frogging) { step in
+            FrogSheet(projectID: projectID, step: step)
         }
         .sheet(isPresented: $choosingSize) {
             if let guide = project?.pattern {
@@ -288,7 +292,7 @@ struct KnittingDesk: View {
                             }
                         } label: {
                             Label(
-                                "\(counter.name) · \(counter.value)",
+                                counterTitle(counter, in: p, step: step),
                                 systemImage: p.linkRowsToGuide != false && p.guideCounter?.id == counter.id
                                     ? "checkmark" : "number")
                         }
@@ -445,6 +449,11 @@ struct KnittingDesk: View {
         }.font(.faunBold(18, relativeTo: .subheadline)).buttonStyle(.borderless).frame(minHeight: 44)
     }
 
+    private func counterTitle(_ counter: RowCounter, in p: KnittingProject, step: GuideStep) -> String {
+        let shared = p.pattern?.steps.contains { $0.id != step.id && p.dedicatedCounter(for: $0)?.id == counter.id } == true
+        return "\(counter.name) · \(counter.value)" + (shared ? " · Shared, separate section rows" : "")
+    }
+
     private func deskTools(_ p: KnittingProject, _ step: GuideStep) -> some View {
         HStack {
             if p.guideCounter != nil {
@@ -454,10 +463,18 @@ struct KnittingDesk: View {
             Button("PDF", systemImage: "doc.text") {
                 pdfPage = step.displayChart(in: charts)?.sourcePage ?? step.pageNumber
             }
-            if !step.isComplete && !p.sectionAtEnd && step.castOn == nil {
+            if !step.isComplete && step.castOn == nil {
                 Spacer()
-                Button("Finish section", systemImage: "checkmark") { tryFinish(step) }
-                    .disabled(p.review?.completedAt != nil)
+                Menu("Tools", systemImage: "ellipsis.circle") {
+                    Button(step.checkpoint == nil ? "Save checkpoint" : "Replace checkpoint (\(step.checkpoint ?? 0) rows done)") {
+                        change(step.id) { $0.checkpoint = $0.rowsWorked ?? 0 }
+                    }
+                    Button("Frog rows or return to checkpoint", systemImage: "arrow.uturn.backward") { frogging = step }
+                        .disabled((step.rowsWorked ?? 0) < 1)
+                    if !p.sectionAtEnd {
+                        Button("Finish section", systemImage: "checkmark") { tryFinish(step) }
+                    }
+                }.disabled(p.review?.completedAt != nil)
             }
         }.font(.faunBold(17)).buttonStyle(.borderless)
     }
@@ -633,6 +650,37 @@ private struct ThreadSketch: View {
                 p.addCurve(to: CGPoint(x: 61, y: 24), control1: CGPoint(x: 28, y: 8), control2: CGPoint(x: 58, y: 27))
             }.stroke(PurlTheme.thread.opacity(0.75), style: StrokeStyle(lineWidth: 1.1, lineCap: .round))
             FaunPortrait().frame(width: 42, height: 42)
+        }
+    }
+}
+
+private struct FrogSheet: View {
+    @EnvironmentObject var store: AppStore
+    @Environment(\.dismiss) var dismiss
+    let projectID: UUID
+    let step: GuideStep
+    @State private var count = 1
+    @State private var problem: String?
+    var body: some View {
+        let worked = step.rowsWorked ?? 0
+        NavigationStack {
+            Form {
+                Section(step.title) {
+                    Stepper("Undo \(count) rows", value: $count, in: 1...max(1, worked))
+                    if let saved = step.checkpoint, saved >= 0, saved < worked {
+                        Button("Use checkpoint · \(saved) rows done") { count = worked - saved }
+                    }
+                    Text("\(worked - count) completed rows will remain. The chart, linked counter, row history and pending reminders will follow.")
+                    Button("Undo \(count) rows", role: .destructive) {
+                        do {
+                            try store.changeData { try $0.rewind(projectID: projectID, section: step.id, from: worked, to: worked - count) }
+                            dismiss()
+                        } catch { problem = error.localizedDescription }
+                    }
+                    if let problem { Text(problem) }
+                }
+            }.navigationTitle("Frog rows")
+                .toolbar { Button("Cancel") { dismiss() } }
         }
     }
 }

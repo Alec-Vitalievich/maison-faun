@@ -87,3 +87,11 @@ Open **Calculator** on Home, or **Knitting calculator** in a project.
 ## Project files
 
 The app uses local storage and Apple frameworks. No account or API key is needed inside Maison Faun. Turn on **Projects → ••• → Automatic backups** to save copies to a folder you pick, such as one in iCloud Drive. [Testing notes](TESTING.md) distinguish portable checks from device checks. [Development notes](DEVELOPMENT.md) describe the source layout. The History folder preserves earlier release notes and setup material for reference only.
+
+## Recover work and mark a pattern
+
+On a knitting section, open Tools to save a checkpoint. Frog rows lets you select a number of completed rows or use that checkpoint. Check the remaining row count before confirming. A shared section counter shows the current section’s row.
+
+Open a project PDF, scroll to the page and choose Mark up. Highlight, strike or write with a finger, then save. Marks belong to this project and its backup. The source PDF stays unchanged.
+
+Projects → ••• groups backup controls and recently deleted projects. Deleted projects keep their media until erased permanently. A backup preview lists the file counts before replacement.

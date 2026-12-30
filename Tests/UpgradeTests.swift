@@ -443,3 +443,65 @@ extension UpgradeTests {
         XCTAssertNil(d.projects[0].liveRow)
     }
 }
+
+final class RecoveryTests: XCTestCase {
+    func testDeletedBackupAndLibraryPrivacy() throws {
+        let step = GuideStep(title: "Body", instruction: "Knit", pageNumber: 1, rowsWorked: 4, checkpoint: 3)
+        let point = CGPoint(x: 0.25, y: 0.75)
+        let ink = try JSONEncoder().encode([PatternStroke(tool: 1, points: [.zero, point, CGPoint(x: 1, y: 1)])])
+        let guide = PatternGuide(filename: "test.pdf", displayName: "Test", pages: [], steps: [step], warnings: [], pageInk: [1: ink])
+        var shelf = SavedPattern(title: "Test", filename: guide.filename)
+        shelf.keep(guide, charts: [])
+        let fresh = try XCTUnwrap(shelf.copyForProject())
+        XCTAssertNil(fresh.guide.pageInk)
+        XCTAssertNil(fresh.guide.steps.first?.checkpoint)
+        let p = KnittingProject(name: "Test", pattern: guide, coverFilename: "front.jpg")
+        var state = AppData(projects: [p])
+        state.putAside(p.id)
+        var backup = PurlBackup(data: try state.backupSnapshot(at: Date()), pdfs: ["test.pdf": Data("%PDF-".utf8)])
+        XCTAssertThrowsError(try backup.prepareForRestore())
+        backup.media = ["front.jpg": Data([1])]
+        var copy = try JSONDecoder().decode(PurlBackup.self, from: JSONEncoder().encode(backup))
+        try copy.prepareForRestore()
+        let saved = try XCTUnwrap(copy.data.deletedProjects?.first?.pattern?.pageInk?[1])
+        XCTAssertEqual(try JSONDecoder().decode([PatternStroke].self, from: saved).first?.line.count, 2)
+        let size = CGSize(width: 400, height: 600)
+        XCTAssertEqual(PatternStroke.pagePoint(point, rotation: 90, size: size), CGPoint(x: 300, y: 150))
+        XCTAssertEqual(PatternStroke.pagePoint(point, rotation: 0, size: size), CGPoint(x: 100, y: 150))
+    }
+    func testSharedCounterAndRewind() throws {
+        let a = RowCounter(name: "Left sleeve"), b = RowCounter(name: "Right sleeve")
+        let left = GuideStep(title: a.name, instruction: "Knit", pageNumber: 1, rowGoal: 30)
+        let right = GuideStep(title: b.name, instruction: "Knit", pageNumber: 1, rowGoal: 30)
+        let guide = PatternGuide(filename: "sample.pdf", displayName: "Sample", pages: [], steps: [left,right], warnings: [], activeStepID: left.id)
+        let p = KnittingProject(name: "Sweater", counters: [a,b], selectedCounterID: a.id, pattern: guide)
+        var state = AppData(projects: [p])
+        for _ in 0..<5 {
+            try state.countFromControl(projectID: p.id, counterID: a.id, delta: 1)
+            state.projects[0].alignGuide(select: false)
+        }
+        state.projects[0].pattern!.activeStepID = right.id
+        state.projects[0].alignGuide(select: true, newSection: true)
+        state.projects[0].linkGuide(to: a.id)
+        state.projects[0].pattern!.activeStepID = left.id
+        state.projects[0].alignGuide(select: true, newSection: true)
+        XCTAssertEqual(state.projects[0].guideRow, 6)
+        let chart = KnittingChart(name: "Lace", rows: 3, columns: 4)
+        state.projects[0].charts = [chart]
+        state.projects[0].pattern!.steps[0].chartID = chart.id
+        state.projects[0].pattern!.steps[0].chartPasses = 3
+        state.pendingReminders = [3,5].map { RowReminder(projectID: p.id, counterID: a.id, counterName: a.name, row: $0, text: "Check") }
+        state.projects[0].pattern!.steps[0].checkpoint = 2
+        try state.rewind(projectID: p.id, section: left.id, from: 5, to: 2)
+        XCTAssertEqual(state.projects[0].guideRow, 3)
+        XCTAssertEqual(state.projects[0].pattern?.active?.displayChart(in: [chart])?.currentRow, 3)
+        XCTAssertEqual(state.pendingReminders?.map(\.row), [3])
+        XCTAssertEqual(state.rowEvents?.count, 2)
+        XCTAssertThrowsError(try state.rewind(projectID: p.id, section: left.id, from: 5, to: 0))
+        state.putAside(p.id)
+        let recovered = try JSONDecoder().decode(AppData.self, from: JSONEncoder().encode(state))
+        XCTAssertTrue(recovered.projects.isEmpty)
+        XCTAssertEqual(recovered.deletedProjects?.first?.pattern?.steps.first?.checkpoint, 2)
+        XCTAssertTrue(recovered.allPatternFiles.contains("sample.pdf"))
+    }
+}

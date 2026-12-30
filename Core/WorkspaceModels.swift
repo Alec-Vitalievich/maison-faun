@@ -62,6 +62,7 @@ struct KnittingSession: Identifiable, Codable, Equatable {
 }
 
 struct RowEvent: Identifiable, Codable, Equatable {
+    var sectionID: UUID? = nil
     var id = UUID()
     var projectID: UUID
     var sourceID: UUID
@@ -117,7 +118,7 @@ enum KnittingStatistics {
 
 extension AppData {
     var allMediaFiles: [String] {
-        var names = projects.flatMap(\.mediaFiles)
+        var names = allProjects.flatMap(\.mediaFiles)
         for pattern in patterns ?? [] {
             if let image = pattern.imageFilename { names.append(image) }
             if !pattern.isPDF { names.append(pattern.filename) }
@@ -126,7 +127,7 @@ extension AppData {
         return names + (yarns ?? []).compactMap(\.photoFilename)
     }
     var allPatternFiles: [String] {
-        Array(Set(projects.compactMap { $0.pattern?.filename } + (patterns ?? []).filter(\.isPDF).map(\.filename)))
+        Array(Set(allProjects.compactMap { $0.pattern?.filename } + (patterns ?? []).filter(\.isPDF).map(\.filename)))
     }
 
     /// Called on the first load of v1/v2 data. Do not invent historical activity.
@@ -190,19 +191,19 @@ extension AppData {
         }
     }
 
-    mutating func logRows(projectID: UUID, sourceID: UUID, delta: Int, at date: Date = Date()) {
+    mutating func logRows(projectID: UUID, sourceID: UUID, delta: Int, at date: Date = Date(), sectionID: UUID? = nil) {
         guard delta != 0 else { return }
         // Attribute an undo to the original row, even after local midnight.
         if delta == -1,
             let last = rowEvents?.lastIndex(where: {
-                $0.projectID == projectID && $0.sourceID == sourceID && $0.date <= date
+                $0.projectID == projectID && $0.sourceID == sourceID && $0.date <= date && ($0.sectionID == nil || $0.sectionID == sectionID)
             }), rowEvents?[last].delta == 1
         {
             rowEvents?.remove(at: last)
             return
         }
         if rowEvents == nil { rowEvents = [] }
-        rowEvents?.append(RowEvent(projectID: projectID, sourceID: sourceID, date: date, delta: delta))
+        rowEvents?.append(RowEvent(sectionID: sectionID, projectID: projectID, sourceID: sourceID, date: date, delta: delta))
     }
 }
 

@@ -74,6 +74,7 @@ struct GuideStep: Identifiable, Codable, Equatable {
     var chartPasses: Int? = nil
     var rowsWorked: Int? = nil
     var sectionCounterID: UUID? = nil
+    var checkpoint: Int? = nil
     var rowGoal: Int? = nil
     var castOn: CastOn? = nil
     var lastWorkedAt: Date? = nil
@@ -93,6 +94,7 @@ struct PatternGuide: Codable, Equatable {
     var reviewed = false
     var referenceText: String? = nil
     var builderVersion: Int? = nil
+    var pageInk: [Int: Data]? = nil
     var previousSteps: [GuideStep]? = nil
     var activeStepID: UUID? = nil
 }
@@ -140,6 +142,8 @@ struct KnittingProject: Identifiable, Codable, Equatable {
 struct AppData: Codable, Equatable {
     var schemaVersion = 3
     var projects: [KnittingProject] = []
+    var deletedProjects: [KnittingProject]? = nil
+    var allProjects: [KnittingProject] { projects + (deletedProjects ?? []) }
     var knittingDays: [String]? = nil
     var pendingReminders: [RowReminder]? = nil
     var patterns: [SavedPattern]? = nil
@@ -157,7 +161,7 @@ struct AppData: Codable, Equatable {
     }
 
     mutating func applyCounterChange(
-        projectID: UUID, counterID: UUID, delta: Int, now: Date = Date(), calendar: Calendar = .current
+        projectID: UUID, counterID: UUID, delta: Int, now: Date = Date(), sectionID: UUID? = nil, calendar: Calendar = .current
     ) throws {
         guard [-1, 1].contains(delta),
             let p = projects.firstIndex(where: { $0.id == projectID }),
@@ -177,7 +181,7 @@ struct AppData: Codable, Equatable {
         }
         let counter = projects[p].counters[c]
         if counter.countsTowardStatistics ?? (c == 0) {
-            logRows(projectID: projectID, sourceID: counterID, delta: counter.value - previous, at: now)
+            logRows(projectID: projectID, sourceID: counterID, delta: counter.value - previous, at: now, sectionID: sectionID)
         }
         if counter.value > previous {
             recordKnitting(at: now, calendar: calendar)
@@ -195,7 +199,7 @@ struct AppData: Codable, Equatable {
         guard [1, 2, 3].contains(schemaVersion) else {
             throw PurlError.message("This was saved by a different version of Maison Faun. Update the app, then try again.")
         }
-        guard Set(projects.map(\.id)).count == projects.count else {
+        guard Set(allProjects.map(\.id)).count == allProjects.count else {
             throw PurlError.message("Duplicate project IDs in backup.")
         }
         guard Set((sessions ?? []).map(\.id)).count == (sessions ?? []).count,
@@ -220,7 +224,7 @@ struct AppData: Codable, Equatable {
             for step in pattern.guide?.steps ?? [] { try step.validateProgress() }
         }
         try preferences?.appearance?.validate()
-        for project in projects {
+        for project in allProjects {
             for filename in project.mediaFiles {
                 guard Self.safeMediaName(filename) else {
                     throw PurlError.message("Invalid image filename in saved data.")
@@ -319,6 +323,10 @@ struct PurlBackup: Codable {
         try data.validate()
         data.migrateWorkspace()
         try validateFiles()
+        for i in data.deletedProjects?.indices ?? 0..<0 {
+            data.deletedProjects?[i].clock.startedAt = nil
+            data.deletedProjects?[i].statisticsSessionStart = nil
+        }
         for i in data.projects.indices {
             data.projects[i].clock.startedAt = nil
             data.projects[i].statisticsSessionStart = nil

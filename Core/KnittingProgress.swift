@@ -17,7 +17,7 @@ struct CastOn: Codable, Equatable {
 extension GuideStep {
     func validateProgress() throws {
         try castOn?.validate()
-        guard (0...999_999).contains(rowsWorked ?? 0), (1...999_999).contains(rowGoal ?? 1),
+        guard (0...999_999).contains(checkpoint ?? 0), (0...999_999).contains(rowsWorked ?? 0), (1...999_999).contains(rowGoal ?? 1),
             (1...999).contains(chartPasses ?? 1),
             rowRepeat.map({ $0.first >= 1 && $0.first <= $0.last && $0.last <= 9_999 }) ?? true
         else { throw PurlError.message("Check the section progress.") }
@@ -106,7 +106,7 @@ extension KnittingProject {
     /// Moving to the other section shows that section's own row, not where the last one ended.
     private func isBorrowed(_ counter: RowCounter, by step: GuideStep) -> Bool {
         (pattern?.steps ?? []).contains {
-            $0.id != step.id && ($0.rowsWorked ?? 0) > 0 && dedicatedCounter(for: $0)?.id == counter.id
+            $0.id != step.id && dedicatedCounter(for: $0)?.id == counter.id
         }
     }
 
@@ -249,24 +249,25 @@ extension AppData {
                 let new = min(limit, next + 1)
                 projects[p].counters[c].value = old
                 if old != new {
-                    try applyCounterChange(projectID: projectID, counterID: counter.id, delta: delta, now: now)
+                    try applyCounterChange(projectID: projectID, counterID: counter.id, delta: delta, now: now, sectionID: stepID)
                 } else {
                     projects[p].counters[c].lastTap = CounterTap(date: now, delta: delta)
                     if delta > 0 { recordKnitting(at: now) }
                 }
                 if old == new || !(counter.countsTowardStatistics ?? (c == 0)) {
-                    logRows(projectID: projectID, sourceID: counter.id, delta: delta, at: now)
+                    logRows(projectID: projectID, sourceID: counter.id, delta: delta, at: now, sectionID: stepID)
                 }
             } else {
                 if delta > 0 && counter.value == 999_999 {
                     throw PurlError.message("The row counter has reached its limit.")
                 }
-                try applyCounterChange(projectID: projectID, counterID: counter.id, delta: delta, now: now)
+                try applyCounterChange(projectID: projectID, counterID: counter.id, delta: delta, now: now, sectionID: stepID)
             }
         } else {
-            logRows(projectID: projectID, sourceID: stepID, delta: delta, at: now)
+            logRows(projectID: projectID, sourceID: stepID, delta: delta, at: now, sectionID: stepID)
             if delta > 0 { recordKnitting(at: now) }
         }
+        if delta < 0 && (step.checkpoint ?? 0) > next { step.checkpoint = nil }
         step.rowsWorked = next
         step.lastWorkedAt = now
         step.isComplete = false
@@ -376,5 +377,55 @@ extension KnittingChart {
             }
             return count == 1 ? word : "\(word) ×\(count)"
         }.joined(separator: ", ")
+    }
+}
+
+extension AppData {
+    /// A checkpoint is a number of finished rows within this section, never a project-wide total.
+    mutating func rewind(projectID: UUID, section: UUID, from expected: Int, to target: Int, now: Date = Date()) throws {
+        guard let p = projects.firstIndex(where: { $0.id == projectID }),
+              let step = projects[p].pattern?.active, step.id == section, !step.isComplete,
+              step.castOn == nil, step.rowsWorked == expected, target >= 0, target < expected,
+              let i = projects[p].pattern?.steps.firstIndex(where: { $0.id == section }) else {
+            throw PurlError.message("This section changed. Check the current row and try again.")
+        }
+        try projects[p].requireActive()
+        let count = expected - target
+        var source = section
+        if projects[p].linkRowsToGuide != false, let counter = projects[p].guideCounter,
+           let c = projects[p].counters.firstIndex(where: { $0.id == counter.id }) {
+            source = counter.id
+            let dedicated = projects[p].dedicatedCounter(for: step)?.id == source
+            let limit = step.target(in: projects[p].charts ?? []) ?? 999_999
+            let next = dedicated ? min(limit, target + 1) : max(0, counter.value - count)
+            projects[p].counters[c].value = next
+            projects[p].counters[c].lastTap = CounterTap(date: now, delta: -1)
+            pendingReminders?.removeAll { $0.projectID == projectID && $0.counterID == source && $0.row > next }
+        }
+        // Remove the original events in one pass, including rows worked before midnight.
+        var remaining = count
+        if let events = rowEvents {
+            var keep = [RowEvent]()
+            for event in events.reversed() {
+                if remaining > 0, event.projectID == projectID, event.delta == 1,
+                   event.sectionID.map({ $0 == section }) ?? (event.sourceID == source) {
+                    remaining -= 1
+                } else { keep.append(event) }
+            }
+            rowEvents = Array(keep.reversed())
+        }
+        projects[p].recentUse = now
+        projects[p].pattern?.steps[i].rowsWorked = target
+        projects[p].pattern?.steps[i].lastWorkedAt = now
+        if (step.checkpoint ?? 0) > target { projects[p].pattern?.steps[i].checkpoint = nil }
+    }
+
+    mutating func putAside(_ id: UUID, at now: Date = Date()) {
+        guard let i = projects.firstIndex(where: { $0.id == id }) else { return }
+        var project = projects.remove(at: i)
+        project.clock.pause(at: now)
+        project.statisticsSessionStart = nil
+        deletedProjects = [project] + (deletedProjects ?? [])
+        pendingReminders?.removeAll { $0.projectID == id }
     }
 }
