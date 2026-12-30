@@ -1,7 +1,9 @@
 name: Check changes
-# Runs only when started by hand from the Actions tab.
+# Branch-only preflight
 on:
   workflow_dispatch:
+  push:
+    branches: ['check/recovery-22e430756']
 permissions:
   contents: read
 concurrency:
