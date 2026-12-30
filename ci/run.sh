@@ -29,11 +29,13 @@ flow() { # name, then tests
   (bash ci/save.sh) >/dev/null 2>&1 || true
   return $st
 }
+if [ -z "$ONLY" ]; then
 echo "== Xcode tests"
 xcodebuild test-without-building -xctestrun "$(ls $S/new/Build/Products/*.xctestrun | head -1)" -destination "$DEST" -derivedDataPath $S/unit > $S/unit.out 2>&1 || FAILED+=" xcode-tests"
 grep -E "error:|failed|Executed" $S/unit.out || true
 (bash ci/save.sh) >/dev/null 2>&1 || true
 xcrun simctl uninstall $SIM $BID || true
+fi
 xcrun simctl install $SIM $S/old/$APP
 flow testSeed || { echo "SEED FAILED"; exit 1; }
 xcrun simctl terminate $SIM $BID || true
@@ -50,13 +52,17 @@ flow testOpensAfterUpdate || FAILED+=" opens"
 xcrun simctl terminate $SIM $BID || true; sleep 2
 BOX=$(xcrun simctl get_app_container $SIM $BID data)
 python3 ci/state.py compare "$BOX" $S/before.json || FAILED+=" saved-data"
-for t in testReadAloud testCalculator testStashUpdate testProgressChart testForms; do flow $t || FAILED+=" $t"; done
+for t in ${ONLY:-testReadAloud testCalculator testStashUpdate testProgressChart testForms}; do flow $t || FAILED+=" $t"; done
 xcrun simctl terminate $SIM $BID || true; sleep 2
 python3 ci/state.py dark "$BOX"
+if [ -n "$ONLY" ]; then
+xcrun simctl ui $SIM appearance dark; for t in $ONLY; do case $t in testForms) flow testFormsDark || FAILED+=" testFormsDark";; esac; done
+else
 flow testDarkMarks || FAILED+=" testDarkMarks"
 xcrun simctl ui $SIM appearance dark; flow testLooksDark || FAILED+=" testLooksDark"; flow testFormsDark || FAILED+=" testFormsDark"
 xcrun simctl ui $SIM appearance light; xcrun simctl ui $SIM content_size accessibility-extra-large
 flow testLooksLarge || FAILED+=" testLooksLarge"
 xcrun simctl ui $SIM content_size large
 flow testAddPattern || FAILED+=" testAddPattern"
+fi
 [ -z "$FAILED" ] && echo "ALL PASSED" || { echo "FAILED:$FAILED"; exit 1; }

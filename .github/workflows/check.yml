@@ -1,6 +1,10 @@
 name: Check changes
 on:
   workflow_dispatch:
+    inputs:
+      only:
+        description: Screen tests to run, leave empty for all
+        default: ""
 permissions:
   contents: write
 concurrency:
@@ -30,6 +34,8 @@ jobs:
             /tmp/faun/new/Build/Products
           key: ${{ steps.built.outputs.cache-primary-key }}
       - run: bash ci/run.sh test
+        env:
+          ONLY: ${{ inputs.only }}
       - name: Save pictures and results
         if: always()
         run: bash ci/save.sh
