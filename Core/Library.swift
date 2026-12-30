@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 extension SavedPattern {
     /// The checked sections and charts are ready, so a new project can start without another scan.
@@ -8,6 +11,7 @@ extension SavedPattern {
     mutating func keep(_ source: PatternGuide, charts used: [KnittingChart]) {
         guard isPDF, source.filename == filename else { return }
         var guide = source
+        guide.pageInk = nil
         guide.previousSteps = nil
         guide.activeStepID = nil
         guide.sizeNote = ""
@@ -27,6 +31,7 @@ extension SavedPattern {
     /// A fresh guide and charts. New IDs let one project hold the same pattern twice.
     func copyForProject(sizing: PatternSizing? = nil) -> (guide: PatternGuide, charts: [KnittingChart])? {
         guard var guide, isReady else { return nil }
+        guide.pageInk = nil
         var ids: [UUID: UUID] = [:]
         let copies = (charts ?? []).map { original -> KnittingChart in
             var chart = original
@@ -62,6 +67,7 @@ extension GuideStep {
     fileprivate mutating func clearProgress() {
         isComplete = false
         rowsWorked = nil
+        checkpoint = nil
         sectionCounterID = nil
         lastWorkedAt = nil
         castOn?.count = 0
@@ -110,6 +116,7 @@ extension PatternGuide {
             if parts.contains(where: { $0.id == self.active?.id }) { active = earlier[i].id }
             earlier[i].isComplete = earlier[i].isComplete || parts.allSatisfy(\.isComplete)
             earlier[i].rowsWorked = steps[now].rowsWorked
+            earlier[i].checkpoint = steps[now].checkpoint
             earlier[i].sectionCounterID = steps[now].sectionCounterID
             earlier[i].lastWorkedAt = parts.compactMap(\.lastWorkedAt).max()
             if let count = steps[now].castOn?.count { earlier[i].castOn?.count = count }
@@ -172,6 +179,7 @@ extension PatternGuide {
             steps[i].id = match.id
             steps[i].isComplete = match.isComplete
             steps[i].rowsWorked = match.rowsWorked
+            steps[i].checkpoint = match.checkpoint
             steps[i].sectionCounterID = match.sectionCounterID
             steps[i].lastWorkedAt = match.lastWorkedAt
             if let cast = match.castOn { steps[i].castOn = CastOn(count: cast.count, target: cast.target ?? steps[i].castOn?.target) }
@@ -269,5 +277,53 @@ extension YarnEntry {
                 let label = "\(yarn.brand) \(yarn.name)".lowercased()
                 return !yarn.sameYarn(as: draft) && typed.allSatisfy { label.contains($0) }
             }.prefix(4))
+    }
+}
+
+/// Points are fractions of the visible crop box. The source PDF is never modified.
+struct PatternStroke: Codable {
+    var tool: Int
+    var points: [CGPoint]
+
+    // Avoid relying on platform-specific CGPoint Codable conformances.
+    private struct Coordinate: Codable {
+        let x: Double
+        let y: Double
+    }
+    private enum CodingKeys: String, CodingKey { case tool, points }
+
+    init(tool: Int, points: [CGPoint]) {
+        self.tool = tool
+        self.points = points
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        tool = try container.decode(Int.self, forKey: .tool)
+        let coordinates = try container.decode([Coordinate].self, forKey: .points)
+        guard (0...2).contains(tool), coordinates.allSatisfy({ (0...1).contains($0.x) && (0...1).contains($0.y) }) else {
+            throw DecodingError.dataCorruptedError(forKey: .points, in: container, debugDescription: "Invalid page marks")
+        }
+        points = coordinates.map { CGPoint(x: CGFloat($0.x), y: CGFloat($0.y)) }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(tool, forKey: .tool)
+        try container.encode(points.map { Coordinate(x: Double($0.x), y: Double($0.y)) }, forKey: .points)
+    }
+    var line: [CGPoint] {
+        if tool == 1, let first = points.first, let last = points.last { return [first, last] }
+        return points
+    }
+    static func pagePoint(_ p: CGPoint, rotation: Int, size: CGSize) -> CGPoint {
+        let xy: (CGFloat, CGFloat)
+        switch rotation {
+        case 90: xy = (p.y, p.x)
+        case 180: xy = (1 - p.x, p.y)
+        case 270: xy = (1 - p.y, 1 - p.x)
+        default: xy = (p.x, 1 - p.y)
+        }
+        return CGPoint(x: xy.0 * size.width, y: xy.1 * size.height)
     }
 }

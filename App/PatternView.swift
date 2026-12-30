@@ -228,7 +228,7 @@ struct PatternView: View {
             if let guide { PatternReviewView(projectID: projectID, guide: guide) }
         }
         .sheet(item: $pdfLocation) { location in
-            PDFSheet(url: location.url, page: location.page)
+            PDFSheet(url: location.url, page: location.page, projectID: projectID)
         }
     }
 
@@ -304,11 +304,118 @@ struct PDFSheet: View {
     @Environment(\.dismiss) private var dismiss
     let url: URL
     let page: Int
+    var projectID: UUID?
+    @EnvironmentObject var store: AppStore
+    @State private var reader = PDFView()
+    @State private var editing = false
+    @State private var selected: Int?
+    @State private var revision = 0
     var body: some View {
         NavigationStack {
-            PDFReader(url: url, page: page)
+            PDFReader(url: url, page: selected ?? page, view: reader,
+                      ink: projectID.flatMap { store.project($0)?.pattern?.pageInk } ?? [:])
+                .id(revision)
                 .navigationTitle("Original pattern").navigationBarTitleDisplayMode(.inline)
-                .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) {
+                        if projectID != nil {
+                            Button("Mark up") {
+                                if let doc = reader.document, let current = reader.currentPage {
+                                    selected = doc.index(for: current) + 1
+                                    editing = true
+                                }
+                            }
+                        }
+                    }
+                    ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                }
+        }.sheet(isPresented: $editing) {
+            if let projectID, let selected {
+                PageMarkup(projectID: projectID, url: url, number: selected) { revision += 1 }
+            }
+        }
+    }
+}
+
+private extension PatternStroke {
+    var color: UIColor { tool == 0 ? UIColor.yellow.withAlphaComponent(0.38) : tool == 1 ? .systemRed : .black }
+    var width: CGFloat { tool == 0 ? 0.026 : 0.004 }
+
+}
+
+private struct PageMarkup: View {
+    let projectID: UUID
+    let url: URL
+    let number: Int
+    let saved: () -> Void
+    @EnvironmentObject var store: AppStore
+    @Environment(\.dismiss) var dismiss
+    @State private var strokes = [PatternStroke]()
+    @State private var drawing = false
+    @State private var tool = 0
+    @State private var image: UIImage?
+    @State private var problem: String?
+    var body: some View {
+        NavigationStack {
+            VStack {
+                Picker("Tool", selection: $tool) {
+                    Text("Highlight").tag(0)
+                    Text("Strike").tag(1)
+                    Text("Write").tag(2)
+                }.pickerStyle(.segmented)
+                if let image {
+                    Image(uiImage: image).resizable().scaledToFit().overlay {
+                        GeometryReader { geo in
+                            Canvas { context, size in
+                                for stroke in strokes {
+                                    var path = Path()
+                                    path.addLines(stroke.line.map { CGPoint(x: $0.x * size.width, y: $0.y * size.height) })
+                                    context.stroke(path, with: .color(Color(uiColor: stroke.color)), style: StrokeStyle(lineWidth: size.width * stroke.width, lineCap: .round))
+                                }
+                            }.contentShape(Rectangle()).gesture(DragGesture(minimumDistance: 0).onChanged { event in
+                                guard geo.size.width > 0, geo.size.height > 0 else { return }
+                                if !drawing { strokes.append(PatternStroke(tool: tool, points: [])); drawing = true }
+                                let point = CGPoint(x: min(1, max(0, event.location.x / geo.size.width)), y: min(1, max(0, event.location.y / geo.size.height)))
+                                strokes[strokes.count - 1].points.append(point)
+                            }.onEnded { _ in drawing = false })
+                        }
+                    }.clipped()
+                }
+                if let problem { Text(problem) }
+                Button("Undo last mark") { _ = strokes.popLast() }.disabled(strokes.isEmpty || drawing)
+            }.padding().navigationTitle("Page \(number)").navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                    ToolbarItem(placement: .confirmationAction) { Button("Save") {
+                        do {
+                            let bytes = try JSONEncoder().encode(strokes)
+                            guard store.project(projectID)?.pattern?.filename == url.lastPathComponent else {
+                                problem = "The project pattern changed. Reopen it before marking this page."
+                                return
+                            }
+                            try store.changeProject(projectID) { project in
+                                var ink = project.pattern?.pageInk ?? [:]
+                                ink[number] = strokes.isEmpty ? nil : bytes
+                                project.pattern?.pageInk = ink
+                            }
+                            saved()
+                            dismiss()
+                        } catch { problem = error.localizedDescription }
+                    }.disabled(image == nil || drawing) }
+                }
+        }.task {
+            guard let doc = PDFDocument(url: url), let page = doc.page(at: number - 1) else { problem = "Page unavailable"; return }
+            if let data = store.project(projectID)?.pattern?.pageInk?[number] {
+                guard let marks = try? JSONDecoder().decode([PatternStroke].self, from: data) else { problem = "Unable to read marks"; return }
+                strokes = marks
+            }
+            let bounds = page.bounds(for: .cropBox)
+            let rotated = page.rotation % 180 != 0
+            let width = rotated ? bounds.height : bounds.width
+            let height = rotated ? bounds.width : bounds.height
+            guard width > 0, height > 0 else { problem = "Page unavailable"; return }
+            let scale = min(1200 / width, 1600 / height)
+            image = page.thumbnail(of: CGSize(width: width * scale, height: height * scale), for: .cropBox)
         }
     }
 }
@@ -317,14 +424,36 @@ struct PDFSheet: View {
 private struct PDFReader: UIViewRepresentable {
     let url: URL
     let page: Int
+    let view: PDFView
+    let ink: [Int: Data]
     func makeUIView(context: Context) -> PDFView {
-        let view = PDFView()
         view.displayMode = .singlePageContinuous
         view.displayDirection = .vertical
         view.autoScales = true
         view.backgroundColor = .systemBackground
-        view.document = PDFDocument(url: url)
-        if let destination = view.document?.page(at: max(1, page) - 1) { view.go(to: destination) }
+        let doc = PDFDocument(url: url)
+        for (number, data) in ink where number > 0 {
+            guard let sheet = doc?.page(at: number - 1),
+                  let strokes = try? JSONDecoder().decode([PatternStroke].self, from: data) else { continue }
+            let bounds = sheet.bounds(for: .cropBox)
+            let rotation = (sheet.rotation % 360 + 360) % 360
+            for stroke in strokes {
+                let mark = PDFAnnotation(bounds: bounds, forType: .ink, withProperties: nil)
+                let path = UIBezierPath()
+                for (i, p) in stroke.line.enumerated() {
+                    let point = PatternStroke.pagePoint(p, rotation: rotation, size: bounds.size)
+                    if i == 0 { path.move(to: point) } else { path.addLine(to: point) }
+                }
+                let border = PDFBorder()
+                border.lineWidth = stroke.width * (rotation % 180 == 0 ? bounds.width : bounds.height)
+                mark.border = border
+                mark.color = stroke.color
+                mark.add(path)
+                sheet.addAnnotation(mark)
+            }
+        }
+        view.document = doc
+        if let destination = doc?.page(at: max(1, page) - 1) { view.go(to: destination) }
         return view
     }
     func updateUIView(_ uiView: PDFView, context: Context) {}

@@ -20,6 +20,8 @@ struct ProjectListView: View {
     @State private var backup = BackupDocument(bytes: Data())
     @State private var pendingBackup: Data?
     @State private var confirmRestore = false
+    @State private var erasing: KnittingProject?
+    @State private var preview = ""
     @State private var automatic = false
     @State private var deleting: KnittingProject?
 
@@ -114,6 +116,17 @@ struct ProjectListView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Menu {
+                        if let deleted = store.data.deletedProjects, !deleted.isEmpty {
+                            Menu("Recently deleted (\(deleted.count))", systemImage: "trash") {
+                                ForEach(deleted) { item in
+                                    Menu(item.name) {
+                                        Button("Restore") { store.report { try store.resolveDeleted(item.id, restore: true) } }
+                                        Button("Erase permanently", role: .destructive) { erasing = item }
+                                    }
+                                }
+                            }
+                        }
+                        Section("Backups") {
                         Button("Export backup", systemImage: "square.and.arrow.up") {
                             store.report {
                                 backup = BackupDocument(bytes: try store.makeBackup())
@@ -122,16 +135,21 @@ struct ProjectListView: View {
                         }
                         Button("Restore backup", systemImage: "square.and.arrow.down") { importing = true }
                         Button("Automatic backups", systemImage: "folder.badge.plus") { automatic = true }
+                        }
                     } label: {
                         Image(systemName: "ellipsis.circle")
                     }
-                    .accessibilityLabel("Backup options")
+                    .accessibilityLabel("Backups and recently deleted projects")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("New project", systemImage: "plus") { addingProject = true }
                 }
             }
             .sheet(isPresented: $addingProject) { NewProjectView() }
+            .alert("Permanently erase \(erasing?.name ?? "project")?", isPresented: Binding(get: { erasing != nil }, set: { if !$0 { erasing = nil } }), presenting: erasing) { item in
+                Button("Erase", role: .destructive) { store.report { try store.resolveDeleted(item.id, restore: false) } }
+                Button("Cancel", role: .cancel) {}
+            }
             .sheet(isPresented: $automatic) { AutomaticBackupsView() }
             .fileExporter(
                 isPresented: $exporting, document: backup, contentType: .json, defaultFilename: "Maison-Faun-backup"
@@ -153,12 +171,17 @@ struct ProjectListView: View {
                     defer { if access { url.stopAccessingSecurityScopedResource() } }
                     let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
                     guard size < 300_000_000 else { throw PurlError.message("This backup is too large.") }
-                    pendingBackup = try Data(contentsOf: url)
+                    let bytes = try Data(contentsOf: url)
+                    var archive = try JSONDecoder().decode(PurlBackup.self, from: bytes)
+                    try archive.prepareForRestore()
+                    let names = archive.data.projects.prefix(3).map(\.name).joined(separator: ", ")
+                    preview = "\(archive.data.projects.count) projects (\(names)), \(archive.data.deletedProjects?.count ?? 0) deleted, \(archive.pdfs.count) PDFs, \(archive.media?.count ?? 0) media files, \(archive.missing?.count ?? 0) missing."
+                    pendingBackup = bytes
                     confirmRestore = true
                 }
             }
             .confirmationDialog(
-                "Replace all projects with this backup? Export your current projects first if you want to keep them.",
+                "\(preview) Replace all projects with this backup? Export your current projects first if you want to keep them.",
                 isPresented: $confirmRestore, titleVisibility: .visible
             ) {
                 Button("Replace all projects", role: .destructive) {
@@ -172,7 +195,7 @@ struct ProjectListView: View {
                 Button("Cancel", role: .cancel) { pendingBackup = nil }
             }
             .confirmationDialog(
-                "Delete \(deleting?.name ?? "project") and its saved progress?",
+                "Move \(deleting?.name ?? "project") to Recently Deleted?",
                 isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                 titleVisibility: .visible
             ) {

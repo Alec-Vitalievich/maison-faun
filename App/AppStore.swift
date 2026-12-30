@@ -124,17 +124,24 @@ final class AppStore: ObservableObject {
     }
 
     func deleteProject(_ id: UUID) throws {
-        let filename = project(id)?.pattern?.filename
-        let oldMedia = project(id)?.mediaFiles ?? []
-        var candidate = data
-        candidate.projects.removeAll { $0.id == id }
-        candidate.pendingReminders?.removeAll { $0.projectID == id }
-        for i in candidate.yarns?.indices ?? 0..<0 where candidate.yarns?[i].projectID == id {
-            candidate.yarns?[i].projectID = nil
+        try changeData { $0.putAside(id) }
+    }
+
+    func resolveDeleted(_ id: UUID, restore: Bool) throws {
+        guard let item = data.deletedProjects?.first(where: { $0.id == id }) else { return }
+        try changeData { candidate in
+            candidate.deletedProjects?.removeAll { $0.id == id }
+            if restore { candidate.projects.append(item) }
+            else {
+                for i in candidate.yarns?.indices ?? 0..<0 where candidate.yarns?[i].projectID == id {
+                    candidate.yarns?[i].projectID = nil
+                }
+            }
         }
-        try commit(candidate)
-        removeUnusedMedia(oldMedia)
-        if let filename { removeUnusedPatterns([filename]) }
+        if !restore {
+            removeUnusedMedia(item.mediaFiles)
+            if let filename = item.pattern?.filename { removeUnusedPatterns([filename]) }
+        }
     }
 
     func count(projectID: UUID, counterID: UUID, delta: Int) throws {
@@ -279,7 +286,7 @@ final class AppStore: ObservableObject {
 
     /// There is something to lose, and it could be read.
     var worthBackingUp: Bool {
-        !loadFailed && (!data.projects.isEmpty || data.patterns?.isEmpty == false || data.yarns?.isEmpty == false)
+        !loadFailed && (!data.allProjects.isEmpty || data.patterns?.isEmpty == false || data.yarns?.isEmpty == false)
     }
 
     func makeBackup() throws -> Data { try backupMaker()() }
@@ -404,6 +411,8 @@ final class AppStore: ObservableObject {
                 created.append(url)
                 pdfs[oldName] = name
             }
+            let liveCount = archive.data.projects.count
+            archive.data.projects = archive.data.allProjects
             for i in archive.data.projects.indices {
                 if let name = archive.data.projects[i].coverFilename {
                     archive.data.projects[i].coverFilename = images[name]
@@ -417,6 +426,8 @@ final class AppStore: ObservableObject {
                     archive.data.projects[i].pattern?.filename = pdfs[name]!
                 }
             }
+            archive.data.deletedProjects = Array(archive.data.projects.dropFirst(liveCount))
+            archive.data.projects.removeLast(archive.data.projects.count - liveCount)
             for i in archive.data.patterns?.indices ?? 0..<0 {
                 let old = archive.data.patterns![i]
                 archive.data.patterns?[i].filename = (old.isPDF ? pdfs[old.filename] : images[old.filename])!

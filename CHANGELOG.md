@@ -1,3 +1,9 @@
+# Maison Faun 2.10.0
+
+- Save a checkpoint before shaping and rewind rows with chart position, reminders and history. Shared counters keep each section’s place.
+- Highlight, strike through and write on a project PDF while keeping the original untouched.
+- Preview a backup and recover deleted projects with their photos.
+
 # Maison Faun 2.9.3
 
 - Edit chart, New chart, Sections, Project details and the other plain grey pages now have the same background as the rest of the app, in your own colours.
