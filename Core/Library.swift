@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreGraphics)
+import CoreGraphics
+#endif
 
 extension SavedPattern {
     /// The checked sections and charts are ready, so a new project can start without another scan.
@@ -281,6 +284,34 @@ extension YarnEntry {
 struct PatternStroke: Codable {
     var tool: Int
     var points: [CGPoint]
+
+    // Avoid relying on platform-specific CGPoint Codable conformances.
+    private struct Coordinate: Codable {
+        let x: Double
+        let y: Double
+    }
+    private enum CodingKeys: String, CodingKey { case tool, points }
+
+    init(tool: Int, points: [CGPoint]) {
+        self.tool = tool
+        self.points = points
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        tool = try container.decode(Int.self, forKey: .tool)
+        let coordinates = try container.decode([Coordinate].self, forKey: .points)
+        guard (0...2).contains(tool), coordinates.allSatisfy({ (0...1).contains($0.x) && (0...1).contains($0.y) }) else {
+            throw DecodingError.dataCorruptedError(forKey: .points, in: container, debugDescription: "Invalid page marks")
+        }
+        points = coordinates.map { CGPoint(x: CGFloat($0.x), y: CGFloat($0.y)) }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(tool, forKey: .tool)
+        try container.encode(points.map { Coordinate(x: Double($0.x), y: Double($0.y)) }, forKey: .points)
+    }
     var line: [CGPoint] {
         if tool == 1, let first = points.first, let last = points.last { return [first, last] }
         return points
