@@ -1,0 +1,51 @@
+Xcode 26.6
+Build version 17F113
+8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F com.apple.CoreSimulator.SimRuntime.iOS-26-5 iPhone 17 Pro
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F, OS:26.5, name:iPhone 17 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F, OS:26.5, name:iPhone 17 Pro }
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F, OS:26.5, name:iPhone 17 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F, OS:26.5, name:iPhone 17 Pro }
+warning: not stripping binary because it is signed: /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestSwiftSupport.dylib (in target 'PurlBloom' from project 'PurlBloom')
+warning: not stripping binary because it is signed: /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/usr/lib/libXCTestBundleInject.dylib (in target 'PurlBloom' from project 'PurlBloom')
+warning: not stripping binary because it is signed: /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCUnit.framework/XCUnit (in target 'PurlBloom' from project 'PurlBloom')
+warning: not stripping binary because it is signed: /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCUIAutomation.framework/XCUIAutomation (in target 'PurlBloom' from project 'PurlBloom')
+warning: not stripping binary because it is signed: /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestSupport.framework/XCTestSupport (in target 'PurlBloom' from project 'PurlBloom')
+warning: not stripping binary because it is signed: /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTestCore.framework/XCTestCore (in target 'PurlBloom' from project 'PurlBloom')
+warning: not stripping binary because it is signed: /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/XCTest.framework/XCTest (in target 'PurlBloom' from project 'PurlBloom')
+warning: not stripping binary because it is signed: /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/PrivateFrameworks/XCTAutomationSupport.framework/XCTAutomationSupport (in target 'PurlBloom' from project 'PurlBloom')
+warning: not stripping binary because it is signed: /Applications/Xcode_26.6.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/Library/Frameworks/Testing.framework/Testing (in target 'PurlBloom' from project 'PurlBloom')
+Xcode 26.6
+Build version 17F113
+8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F com.apple.CoreSimulator.SimRuntime.iOS-26-5 iPhone 17 Pro
+--- xcodebuild: WARNING: Using the first of multiple matching destinations:
+{ platform:iOS Simulator, arch:arm64, id:8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F, OS:26.5, name:iPhone 17 Pro }
+{ platform:iOS Simulator, arch:x86_64, id:8060E8D6-ADAF-40E7-B4A5-AB3667C76B6F, OS:26.5, name:iPhone 17 Pro }
+
+== Xcode tests
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.073 (0.078) seconds
+	 Executed 2 tests, with 0 failures (0 unexpected) in 43.515 (43.620) seconds
+	 Executed 3 tests, with 0 failures (0 unexpected) in 0.026 (0.046) seconds
+	 Executed 6 tests, with 0 failures (0 unexpected) in 0.518 (0.523) seconds
+	 Executed 22 tests, with 0 failures (0 unexpected) in 0.277 (0.359) seconds
+	 Executed 9 tests, with 0 failures (0 unexpected) in 0.136 (0.140) seconds
+	 Executed 5 tests, with 0 failures (0 unexpected) in 0.049 (0.053) seconds
+	 Executed 17 tests, with 0 failures (0 unexpected) in 0.248 (0.255) seconds
+	 Executed 19 tests, with 0 failures (0 unexpected) in 1.817 (1.826) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 0.169 (0.170) seconds
+2026-12-30 09:37:26.603129+0000 PurlBloom[12924:45744] fopen failed for data file: errno = 2 (No such file or directory)
+2026-12-30 09:37:27.066090+0000 PurlBloom[12924:45744] fopen failed for data file: errno = 2 (No such file or directory)
+IOSurfaceClientSetSurfaceNotify failed e00002c7
+	 Executed 2 tests, with 0 failures (0 unexpected) in 18.697 (18.698) seconds
+PHOTO TEST ["Cast on", "Upper Back · Short rows", "Upper Back", "Puff Sleeve · Short rows", "Puff Sleeve", "Chart 1"] 0
+	 Executed 1 test, with 0 failures (0 unexpected) in 21.999 (22.001) seconds
+	 Executed 10 tests, with 0 failures (0 unexpected) in 0.033 (0.041) seconds
+	 Executed 2 tests, with 0 failures (0 unexpected) in 0.033 (0.034) seconds
+	 Executed 2 tests, with 0 failures (0 unexpected) in 47.526 (47.528) seconds
+	 Executed 7 tests, with 0 failures (0 unexpected) in 0.078 (0.084) seconds
+	 Executed 23 tests, with 0 failures (0 unexpected) in 2.315 (13.706) seconds
+	 Executed 29 tests, with 0 failures (0 unexpected) in 1.123 (2.160) seconds
+	 Executed 17 tests, with 0 failures (0 unexpected) in 0.648 (0.976) seconds
+	 Executed 180 tests, with 0 failures (0 unexpected) in 139.281 (152.806) seconds
+	 Executed 180 tests, with 0 failures (0 unexpected) in 139.281 (152.810) seconds
