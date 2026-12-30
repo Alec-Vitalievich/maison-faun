@@ -68,20 +68,21 @@ enum GridFinder {
                         cursor += 1
                         continue
                     }
-                    let y0 = run[0]
-                    let y1 = run.last!
+                    var y0 = run[0]
+                    var y1 = run.last!
                     let height = y1 - y0
                     let pad = max(5, (x1 - x0) / 60)
                     var columns: [Int] = []
-                    for x in max(0, x0 - pad)...min(w - 1, x1 + pad) {
+                    func ruled(_ x: Int, _ rows: ClosedRange<Int>) -> Bool {
                         var dark = 0
-                        for y in y0...y1 {
+                        for y in rows {
                             let v = Int(lum[y * w + x])
                             let side = Int(max(lum[y * w + max(0, x - 3)], lum[y * w + min(w - 1, x + 3)]))
                             if threshold == 0 ? (v < 110 || v + 17 < side) : (v < threshold) { dark += 1 }
                         }
-                        if dark * 100 >= (height + 1) * 76 { columns.append(x) }
+                        return dark * 100 >= rows.count * 76
                     }
+                    for x in max(0, x0 - pad)...min(w - 1, x1 + pad) where ruled(x, y0...y1) { columns.append(x) }
                     let vs = centres(columns)
                     var vertical: [Int] = []
                     for start in vs.indices where vs[start] <= x0 + pad {
@@ -94,11 +95,34 @@ enum GridFinder {
                     {
                         let dx = Double(r - l) / Double(vertical.count - 1)
                         let dy = Double(height) / Double(run.count - 1)
+                        // Rows drawn a little unevenly can end the run one short. Take in the next line on either
+                        // side when it is a row away and the columns carry on to it.
+                        var rows = run.count - 1
+                        func joins(_ range: ClosedRange<Int>) -> Bool {
+                            let reached = vertical.filter { x in
+                                (max(0, x - 1)...min(w - 1, x + 1)).contains { ruled($0, range) }
+                            }
+                            return reached.count * 10 >= vertical.count * 9
+                        }
+                        let slack = max(2, dy * 0.14)
+                        while rows < 100, let y = horizontal.last(where: { $0 < y0 && abs(Double(y0 - $0) - dy) <= slack }),
+                            joins(y...y0)
+                        {
+                            y0 = y
+                            rows += 1
+                        }
+                        while rows < 100, let y = horizontal.first(where: { $0 > y1 && abs(Double($0 - y1) - dy) <= slack }),
+                            joins(y1...y)
+                        {
+                            y1 = y
+                            rows += 1
+                        }
                         if (0.35...2.8).contains(dx / dy) {
                             let box = ChartCrop(
                                 left: Double(l) / Double(w), top: Double(y0) / Double(h),
-                                width: Double(r - l) / Double(w), height: Double(height) / Double(h))
-                            found.append(DetectedGrid(rows: run.count - 1, columns: vertical.count - 1, crop: box))
+                                width: Double(r - l) / Double(w), height: Double(y1 - y0) / Double(h))
+                            let grid = DetectedGrid(rows: rows, columns: vertical.count - 1, crop: box)
+                            if isDrawn(grid, lum: lum, width: w, height: h) { found.append(grid) }
                         }
                     }
                     // An accidental pitch can bridge the gap between two
@@ -114,6 +138,60 @@ enum GridFinder {
         return unique.sorted { a, b in
             a.crop.top == b.crop.top ? a.crop.left < b.crop.left : a.crop.top < b.crop.top
         }
+    }
+
+    /// Knitted fabric, paving and windows in a photo can line up like a few rows of a chart. A real chart has squares of
+    /// one flat colour, or at least rules of one even ink. Photos have neither. A larger grid never lines up by chance.
+    private static func isDrawn(_ grid: DetectedGrid, lum: [UInt8], width w: Int, height h: Int) -> Bool {
+        let left = grid.crop.left * Double(w)
+        let top = grid.crop.top * Double(h)
+        let dx = grid.crop.width * Double(w) / Double(grid.columns)
+        let dy = grid.crop.height * Double(h) / Double(grid.rows)
+        // Squares this small could not be read on the page.
+        guard min(dx, dy) >= 6 else { return false }
+        if grid.rows >= 4 && grid.columns >= 4 && grid.rows * grid.columns >= 60 { return true }
+        func light(_ x: Double, _ y: Double) -> Int {
+            Int(lum[min(h - 1, max(0, Int(y.rounded()))) * w + min(w - 1, max(0, Int(x.rounded())))])
+        }
+        // The share of each square that is close to one shade.
+        var flat = 0.0
+        for row in 0..<grid.rows {
+            for column in 0..<grid.columns {
+                var shades: [Int] = []
+                for i in 0..<36 {
+                    let x = left + (Double(column) + 0.25 + 0.1 * Double(i % 6)) * dx
+                    shades.append(light(x, top + (Double(row) + 0.25 + 0.1 * Double(i / 6)) * dy))
+                }
+                shades.sort()
+                var first = 0
+                var most = 0
+                for last in shades.indices {
+                    while shades[last] - shades[first] > 16 { first += 1 }
+                    most = max(most, last - first + 1)
+                }
+                flat += Double(most) / 36
+            }
+        }
+        if flat >= 0.6 * Double(grid.rows * grid.columns) { return true }
+        // How much the ink varies along each rule.
+        func variation(_ count: Int, _ shade: (Int) -> Int) -> Int {
+            let shades = (0..<count).map(shade).sorted()
+            return shades[count * 9 / 10] - shades[count / 10]
+        }
+        var rules: [Int] = []
+        for row in 0...grid.rows {
+            rules.append(variation(grid.columns * 6) { i in
+                let x = left + (Double(i) + 0.5) * dx / 6
+                return (-2...2).map { light(x, top + Double(row) * dy + Double($0)) }.min() ?? 0
+            })
+        }
+        for column in 0...grid.columns {
+            rules.append(variation(grid.rows * 6) { i in
+                let y = top + (Double(i) + 0.5) * dy / 6
+                return (-2...2).map { light(left + Double(column) * dx + Double($0), y) }.min() ?? 0
+            })
+        }
+        return rules.sorted()[rules.count / 2] <= 20
     }
 
     /// Check all four sides. Several rules still running outside a proposed edge

@@ -193,6 +193,17 @@ enum PatternPlan {
     private static func repeatsRows(_ line: String) -> Bool {
         groups(#"^(?:then\s+)?(?:repeat|rep)\b.{0,24}\b(?:rows?|rounds?|rnds?)\b"#, line) != nil
     }
+    /// "Knit to 5 sts beyond the marker, German short row turn", and the lines that carry the short rows on.
+    private static func shortRows(_ line: String) -> Bool {
+        groups(#"\bshort[ -]rows?\b"#, line) != nil && groups(#"\b(?:turn(?:s|ed|ing)?|wrap|w\s?&\s?t)\b"#, line) != nil
+    }
+    /// "Now knit in the round with no shaping for 4 cm" is worked over all the stitches again.
+    private static func afterShortRows(_ line: String) -> Bool {
+        groups(#"\bshort[ -]rows?\b|\bturn\b|\bw\s?&\s?t\b|\b(?:in this (?:manner|way)|as (?:set|established))\b"#, line) == nil
+            && groups(#"^(?:(?:then|now)\s+)?(?:knit|purl|work|continue)\b"#, line) != nil
+            && (groups(#"\b(?:in the round|back and forth|even|straight|(?:no|without)(?: \w+)? shaping)\b"#, line) != nil
+                || WorkWording.isFabricWork(line) || plainRows(line))
+    }
     private static func preparing(_ line: String) -> Bool {
         groups(#"^(?:then\s+)?(?:change|switch) (?:back )?to\b[^.]*\.?$"#, line) != nil && !WorkWording.isFabricWork(line)
     }
@@ -231,6 +242,8 @@ enum PatternPlan {
             var measured = false
             var fabric: String?
             var splitCount = 0
+            var turning = false
+            var turned = false
             func flush(last: Bool = false) {
                 // "Change to 4 mm needles" gets ready for whatever comes next.
                 var ahead = [String]()
@@ -250,6 +263,14 @@ enum PatternPlan {
                 } else if title.lowercased() == "cast on" {
                     title = "First rows"
                 }
+                if !casting, linked == nil {
+                    let named = groups(#"\bshort[ -]rows?\b"#, base.title) != nil
+                    if turning && !named {
+                        title = generic ? "Short rows" : base.title + " · Short rows"
+                    } else if turned && !turning && named && title == base.title {
+                        title = "After the short rows"
+                    }
+                }
                 var step = GuideStep(
                     title: title, instruction: instruction, pageNumber: base.pageNumber, sourcePages: base.sourcePages)
                 if casting {
@@ -265,11 +286,13 @@ enum PatternPlan {
                 casting = false
                 measured = false
                 fabric = nil
+                turned = turned || turning
+                turning = false
                 splitCount += 1
             }
             let text = base.instruction.replacingOccurrences(
                 of:
-                    #"(?i)(?<=[.!?])\s+(?=(?:work|follow|begin|start|read|continue|knit|purl|cast on|bind off|cast off|change to|switch to|then|\d+\s*[x×]\s*\d+\s+rib|rib(?:bing)?\b|next (?:row|round)|(?:from|on|starting (?:on|with)) (?:the )?(?:next )?(?:row|round)|rows?\s+\d+|rounds?\s+\d+|(?:chart|diagram)\s+[a-z0-9]{1,2}\b|(?:the|with|using)\b[^.!?\n]{0,90}\brib|the\b[^.!?\n]{0,60}\b(?:chart|diagram)\s+[a-z0-9]{1,2})\b)"#,
+                    #"(?i)(?<=[.!?])\s+(?=(?:work|follow|begin|start|read|continue|knit|purl|cast on|bind off|cast off|change to|switch to|then|now (?:knit|purl|work|continue)|\d+\s*[x×]\s*\d+\s+rib|rib(?:bing)?\b|next (?:row|round)|(?:from|on|starting (?:on|with)) (?:the )?(?:next )?(?:row|round)|rows?\s+\d+|rounds?\s+\d+|(?:chart|diagram)\s+[a-z0-9]{1,2}\b|(?:the|with|using)\b[^.!?\n]{0,90}\brib|the\b[^.!?\n]{0,60}\b(?:chart|diagram)\s+[a-z0-9]{1,2})\b)"#,
                 with: "\n", options: .regularExpression)
             for line in text.components(separatedBy: .newlines).flatMap({ stages($0, charts: charts) }) {
                 let isCast = groups(#"^(?:(?:using|with)\b.{0,90}?\b)?(?:cast[ -]+on|co)\s+(?:\d|\()"#, line) != nil
@@ -301,7 +324,7 @@ enum PatternPlan {
                 // An introduction such as "The poncho is worked in the round" belongs with the cast-on.
                 let introduces = isCast && splitCount == 0 && !casting && linked == nil && !measured && !rowsWritten && !chunk.contains(where: works)
                 if !chunk.allSatisfy(preparing) && !introduces
-                    && (isCast || (casting && change) || chartChange
+                    && (isCast || (casting && change) || chartChange || (turning && !together && afterShortRows(line))
                         || (linked != nil && chart == nil && !together && (ends || fabricWork))
                         || (linked == nil && measured && !together && (movesOn || (ends && !carriesOn)))
                         || (fabricWork && (measured || rowsWritten && !carriesOn)))
@@ -312,6 +335,7 @@ enum PatternPlan {
                 if !casting && linked == nil && !fabricWork {
                     linked = chart ?? (splitCount == 0 && chunk.isEmpty && !ends ? matchingChart(base.title, charts: charts) : nil)
                 }
+                if !casting && linked == nil && shortRows(line) { turning = true }
                 if fabricWork && !casting {
                     measured = true
                     fabric = WorkWording.fabric(line)
