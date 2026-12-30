@@ -61,3 +61,10 @@ Test Case '-[Flows.Flows testKnitMore]' passed (20.746 seconds).
 	 Executed 1 test, with 0 failures (0 unexpected) in 20.746 (20.765) seconds
 	 Executed 1 test, with 0 failures (0 unexpected) in 20.746 (20.766) seconds
 	 Executed 1 test, with 0 failures (0 unexpected) in 20.746 (20.768) seconds
+2.10.1
+== testOpensAfterUpdate
+Test Case '-[Flows.Flows testOpensAfterUpdate]' started.
+Test Case '-[Flows.Flows testOpensAfterUpdate]' passed (21.083 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 21.083 (21.084) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 21.083 (21.085) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 21.083 (21.088) seconds
