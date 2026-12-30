@@ -2,7 +2,7 @@ import Foundation
 
 /// Keeps pattern stages together across pages. Headings are labels, never tasks.
 enum GuideBuilder {
-    static let version = 5
+    static let version = 6
     struct Draft {
         var steps: [GuideStep]
         var warnings: [String]
@@ -96,6 +96,12 @@ enum GuideBuilder {
                 warnings.append("Page \(page.number) has no readable text. Open the PDF to check for a chart.")
             }
             for line in linesByPage[index] {
+                // A sentence often runs on over the page. The gap at the foot of the page is not a new paragraph.
+                if sourcePages.last == page.number - 1, buffer.last == "", line.first?.isLowercase == true,
+                    let before = buffer.last(where: { !$0.isEmpty }), !matches(before, #"[.!?:;*^]$"#)
+                {
+                    while buffer.last == "" { buffer.removeLast() }
+                }
                 if line.isEmpty {
                     if !buffer.isEmpty && buffer.last != "" { buffer.append("") }
                     continue
@@ -133,11 +139,13 @@ enum GuideBuilder {
                     }
                     continue
                 }
-                if sectionHeading(line) || otherHeading(line) {
+                if sectionHeading(line) || otherHeading(line) || stageHeading(line) {
                     flush()
                     section =
                         matches(line, #"(?i)^(?:instructions|pattern|directions)\s*:?$"#)
-                        ? "" : line.trimmingCharacters(in: CharacterSet(charactersIn: ":"))
+                        ? ""
+                        : line.trimmingCharacters(in: CharacterSet(charactersIn: ": "))
+                            .replacingOccurrences(of: #"(?i)(?<=\S)\s+instructions$"#, with: "", options: .regularExpression)
                     referenceMode = .none
                     continue
                 }
@@ -238,11 +246,24 @@ enum GuideBuilder {
         text.count <= 64 && text.split(separator: " ").count >= 2 && text == text.uppercased()
             && text.rangeOfCharacter(from: .letters) != nil && text.rangeOfCharacter(from: .decimalDigits) == nil
             && !instruction(text) && !text.hasSuffix(".")
+            // "ALL INCREASES ARE ON THE LEFT" is a note about the rows below it.
+            && !matches(text, #"(?i)\b(?:is|are|will|must|should|you|do not|don['’]t)\b"#)
+    }
+    /// "Cap Sleeve Instructions:" or "Joining in the Round:". Every main word has a capital, and one names a stage.
+    private static func stageHeading(_ text: String) -> Bool {
+        guard text.count <= 64, text.hasSuffix(":"),
+            matches(text, #"^[A-Z][A-Za-z'’-]*(?:\s+(?:(?:&|/)|[A-Z][A-Za-z'’-]*|and|or|the|a|an|in|on|of|for|to|with|at|from|into))+\s*:$"#),
+            !matches(text, #"(?i)\b(?:abbreviations?|guide|key|notes?|materials|gauge|tension|sizes?|sizing|measurements?|needles?|yarns?|charts?|diagrams?|legend|video|techniques?|tips?|glossary|(?:right|wrong)\s+side|rows?|rnds?)\b"#)
+        else { return false }
+        return matches(
+            text,
+            #"(?i)\b(?:instructions|sleeves?|cuffs?|body|back|front|panels?|collar|neck\w*|yoke|raglan|shoulders?|armholes?|underarms?|waist|hips?|bust|hem|edges?|edging|borders?|button\s*bands?|button\s*holes?|pockets?|hood|thumbs?|heel|toe|gusset|foot|leg|crown|brim|straps?|shaping|joining|(?:in )?the round|short\s+rows?|ribbing|lace|crochet|finishing|blocking|assembly)\b"#
+        )
     }
     private static func instruction(_ text: String) -> Bool {
         matches(
             text,
-            #"(?i)^(?:\d+[.)]\s*)?(?:then\b|(?:from|on|starting (?:on|with)) (?:the )?(?:next )?(?:row|round)\b|follow\b|read\b|start\b|shape\b|make\b|cut\b|finish\b|use\b|rows?\s+\d|rounds?\s+\d|rnds?\.?\s+\d|cast\s+on\b|co\s+\d|bind\s+off\b|cast\s+off\b|repeat\b|rep\b|next\s+(?:row|round)\b|work\b|continue\b|cont\b|increase\b|decrease\b|inc\b|dec\b|join\b|pick\s+up\b|sew\b|weave\b|block\b|fasten\b|knit\b|purl\b|k\d|p\d|using\b|with\b|begin\b|place\b|slip\b|divide\b|separate\b|transfer\b|change\b|switch\b|turn\b|at the same time\b)"#
+            #"(?i)^(?:\d+[.)]\s*)?(?:(?:now|gently|lightly|loosely|carefully)\s+(?=(?:knit|purl|work|continue|repeat|block|sew|weave|place|join|cast|bind|pick|turn|begin|start)\b))?(?:then\b|(?:from|on|starting (?:on|with)) (?:the )?(?:next )?(?:row|round)\b|follow\b|read\b|start\b|shape\b|make\b|cut\b|finish\b|use\b|rows?\s+\d|rounds?\s+\d|rnds?\.?\s+\d|cast\s+on\b|co\s+\d|bind\s+off\b|cast\s+off\b|repeat\b|rep\b|next\s+(?:row|round)\b|work\b|continue\b|cont\b|increase\b|decrease\b|inc\b|dec\b|join\b|pick\s+up\b|sew\b|weave\b|block\b|fasten\b|knit\b|purl\b|k\d|p\d|using\b|with\b|begin\b|place\b|slip\b|divide\b|separate\b|transfer\b|change\b|switch\b|turn\b|at the same time\b)"#
         )
     }
     private static func actionTitle(_ line: String) -> String {

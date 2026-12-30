@@ -1,3 +1,10 @@
+# Maison Faun 2.10.1
+
+- Knitted fabric, paving and buildings in a pattern's photos are no longer taken for charts.
+- Charts with slightly uneven rows keep their top and bottom rows.
+- Short rows have a section of their own. Headings such as "Cap Sleeve Instructions:" start a new section, and sentences that run over the page stay together.
+- For a pattern you've already added, tap Update instructions. If a photo was added as a chart, or a chart is missing a row, add the pattern again.
+
 # Maison Faun 2.10.0
 
 - Save a checkpoint before shaping and rewind rows with chart position, reminders and history. Shared counters keep each section’s place.

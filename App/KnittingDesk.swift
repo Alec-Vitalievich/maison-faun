@@ -172,7 +172,7 @@ struct KnittingDesk: View {
             VStack(alignment: .leading, spacing: 10) {
                 Label("Better instructions are ready", systemImage: "sparkles").font(.faunBold(23, relativeTo: .headline))
                 Text(
-                    "An earlier version of the app read this pattern, and some sections may be missing or wrong. Update them from your saved pattern. There’s no need to add it again."
+                    "An earlier version of the app read this pattern, and some sections may be missing or wrong. Update them from your saved pattern. If a photo was added as a chart, or a chart is missing a row, add the pattern again instead."
                 ).fixedSize(horizontal: false, vertical: true)
                 Text(
                     "You keep your place. Changes you made to the sections are replaced, and you can go back in Pattern & guide."

@@ -194,6 +194,101 @@ final class PatternWordingTests: XCTestCase {
         XCTAssertTrue(draft.skipped.isEmpty, "\(draft.skipped)")
     }
 
+    /// Fabric or paving in a photo has dark lines at regular gaps, but uneven ink and mottled squares.
+    func testPhotoTextureIsNotAChart() throws {
+        let w = 400, h = 300
+        var seed: UInt64 = 7
+        func random(_ n: Int) -> Int {
+            seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return Int(seed >> 33) % n
+        }
+        func page(photo: Bool) -> ChartRaster {
+            var rgba = [UInt8](repeating: 255, count: w * h * 4)
+            for y in 60...90 {
+                for x in 80...200 {
+                    let rule = (x - 80) % 12 == 0 || (y - 60) % 15 == 0
+                    let shade = photo ? (rule ? 20 + random(80) : 150 + random(100)) : rule ? 90 : 255
+                    for k in 0..<3 { rgba[4 * (y * w + x) + k] = UInt8(shade) }
+                }
+            }
+            return ChartRaster(width: w, height: h, rgba: rgba)
+        }
+        XCTAssertEqual(GridFinder.find(page(photo: true)), [])
+        let drawn = GridFinder.find(page(photo: false))
+        XCTAssertEqual(drawn.map(\.rows), [2])
+        XCTAssertEqual(drawn.map(\.columns), [10])
+    }
+
+    /// Pasted pictures of charts are often resized, so one row can be a few pixels shorter than the next.
+    func testUnevenRowsAreAllCounted() throws {
+        let w = 420, h = 340
+        let rules = [30, 61, 95, 126, 161, 192, 224, 254, 285]
+        for flipped in [false, true] {
+            var rgba = [UInt8](repeating: 255, count: w * h * 4)
+            for y in 30...285 {
+                for x in 40...337 where (x - 40) % 33 == 0 || rules.contains(y) {
+                    let row = flipped ? 315 - y : y
+                    for k in 0..<3 { rgba[4 * (row * w + x) + k] = 100 }
+                }
+            }
+            let grid = try XCTUnwrap(GridFinder.find(ChartRaster(width: w, height: h, rgba: rgba)).first)
+            XCTAssertEqual(grid.rows, 8)
+            XCTAssertEqual(grid.columns, 9)
+            XCTAssertEqual(grid.crop.top, 30 / Double(h), accuracy: 0.004)
+            XCTAssertEqual(grid.crop.height, 255 / Double(h), accuracy: 0.004)
+        }
+    }
+
+    /// Sleeves under their own heading, a sentence that runs over the page, and short rows apart from the knitting after them.
+    func testShortRowsHaveTheirOwnSection() throws {
+        let pages = [
+            """
+            UPPER BACK
+            Cast on 60 (64) 70 sts.
+            Purl one row.
+            Knit to 4 sts beyond the second marker, German short row turn, purl to 4 sts beyond the first marker, German short row turn.
+            Repeat the German short rows, working 4 sts past the last turn each time, until all sts are worked.
+            Knit back and forth with no shaping until the back measures 12 (13) 14 cm.
+            ALL INCREASES ARE ON THE SAME SIDE (LEFT)
+            Knit to 1 st before the end, m1r, k1.
+            NECK EDGE
+            Cast on 3 sts on the left needle.
+            Sew the ends together.
+            Puff Sleeve Instructions:
+            Pick up and knit every other stitch around the armhole. Place a marker at the top.
+            Now knit to 8 (9) 10 sts past the top marker, German short row turn, and purl to 8 (9) 10 sts
+
+            """,
+            """
+            past the top marker, German short row turn. Work in this manner until you reach the markers. Now knit in the round with no shaping for 5 cm.
+            Bind off loosely.
+            BLOCKING AND FINISHING
+            Gently block the top and weave in all ends.
+            """,
+        ].enumerated().map { PatternPage(number: $0.offset + 1, text: $0.element, usedOCR: false) }
+        let steps = PatternPlan.make(pages: pages, charts: []).steps
+        XCTAssertEqual(steps.map(\.title), [
+            "Cast on", "Upper Back · Short rows", "Upper Back", "Cast on", "Puff Sleeve · Short rows", "Puff Sleeve",
+            "Blocking And Finishing",
+        ])
+        let sleeve = try XCTUnwrap(steps.first { $0.title == "Puff Sleeve · Short rows" })
+        XCTAssertTrue(sleeve.instruction.contains("purl to 8 (9) 10 sts past the top marker"), sleeve.instruction)
+        XCTAssertTrue(sleeve.instruction.hasSuffix("until you reach the markers."), sleeve.instruction)
+        XCTAssertNil(sleeve.stopText(in: [], sizing: nil))
+        XCTAssertEqual(steps[2].stopText(in: [], sizing: nil), "Until 12 (13) 14 cm")
+        XCTAssertEqual(steps[5].stopText(in: [], sizing: nil), "Until 5 cm")
+
+        // A pattern saved by the version before is offered the new sections and keeps its place.
+        var old = PatternGuide(filename: "k.pdf", displayName: "K", pages: pages, steps: [
+            GuideStep(title: "Cast on", instruction: "Cast on 60 (64) 70 sts.", pageNumber: 1, isComplete: true, castOn: CastOn(count: 60)),
+            GuideStep(title: "Upper Back", instruction: steps[1].instruction + "\n" + steps[2].instruction, pageNumber: 1, rowsWorked: 6),
+        ], warnings: [], builderVersion: 5)
+        old.activeStepID = old.steps[1].id
+        let better = try XCTUnwrap(old.improved(charts: []))
+        XCTAssertEqual(better.active?.title, "Upper Back · Short rows")
+        XCTAssertEqual(better.active?.rowsWorked, 6)
+    }
+
     func testChartOnItsOwnStopsWithTheGuide() {
         var p = KnittingProject(name: "Lace")
         p.charts = [a]
