@@ -14,6 +14,16 @@
       "localizedDescription": "Knitting patterns, project notes and a linked row counter.",
       "versions": [
         {
+          "version": "2.9.3",
+          "buildVersion": "25",
+          "size": 11004964,
+          "sha256": "752808900b40bad625a5aa9cb99660287bac2b51665d483d0e246e5d106401df",
+          "minOSVersion": "17.0",
+          "downloadURL": "https://github.com/Alec-Vitalievich/maison-faun/releases/download/v2.9.3/MaisonFaun.ipa",
+          "date": "2026-12-30T00:59:10Z",
+          "localizedDescription": "A matching background on every page, and the app's handwriting for knitting direction (#11)"
+        },
+        {
           "version": "2.9.2",
           "buildVersion": "24",
           "size": 10982801,
