@@ -126,3 +126,9 @@ Test Case '-[Flows.Flows testLooksLarge]' passed (48.873 seconds).
 	 Executed 1 test, with 0 failures (0 unexpected) in 48.873 (48.875) seconds
 	 Executed 1 test, with 0 failures (0 unexpected) in 48.873 (48.876) seconds
 	 Executed 1 test, with 0 failures (0 unexpected) in 48.873 (48.878) seconds
+== testAddPattern
+Test Case '-[Flows.Flows testAddPattern]' started.
+Test Case '-[Flows.Flows testAddPattern]' passed (140.223 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 140.223 (140.225) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 140.223 (140.225) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 140.223 (140.226) seconds
