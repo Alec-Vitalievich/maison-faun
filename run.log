@@ -55,3 +55,9 @@ Test Case '-[Flows.Flows testSeed]' passed (217.702 seconds).
 	 Executed 1 test, with 0 failures (0 unexpected) in 217.702 (217.716) seconds
 	 Executed 1 test, with 0 failures (0 unexpected) in 217.702 (217.723) seconds
 	 Executed 1 test, with 0 failures (0 unexpected) in 217.702 (217.726) seconds
+== testKnitMore
+Test Case '-[Flows.Flows testKnitMore]' started.
+Test Case '-[Flows.Flows testKnitMore]' passed (20.746 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 20.746 (20.765) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 20.746 (20.766) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 20.746 (20.768) seconds
