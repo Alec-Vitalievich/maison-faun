@@ -120,3 +120,9 @@ Test Case '-[Flows.Flows testFormsDark]' passed (91.070 seconds).
 	 Executed 1 test, with 0 failures (0 unexpected) in 91.070 (91.072) seconds
 	 Executed 1 test, with 0 failures (0 unexpected) in 91.070 (91.072) seconds
 	 Executed 1 test, with 0 failures (0 unexpected) in 91.070 (91.073) seconds
+== testLooksLarge
+Test Case '-[Flows.Flows testLooksLarge]' started.
+Test Case '-[Flows.Flows testLooksLarge]' passed (48.873 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 48.873 (48.875) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 48.873 (48.876) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 48.873 (48.878) seconds
