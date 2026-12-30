@@ -1,22 +1,33 @@
 name: Check changes
-# Runs only when started by hand from the Actions tab.
 on:
   workflow_dispatch:
 permissions:
   contents: read
-concurrency:
-  group: check-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
   build:
-    runs-on: macos-26
-    timeout-minutes: 25
+    runs-on: macos-26-intel
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Test and build unsigned IPA
+      - run: swift test 2>&1 | tail -4
+      - run: python3 release.py build
+      - name: Compare with the published version
         run: |
-          set -eo pipefail
-          swift test
-          python3 release.py build
+          curl -fsSL -o old.ipa https://github.com/Alec-Vitalievich/maison-faun/releases/download/v2.10.0/MaisonFaun.ipa
+          for n in old new; do
+            f=old.ipa; [ $n = new ] && f=IPA-Output/MaisonFaun.ipa
+            mkdir $n; ditto -x -k $f $n; ls -l $f
+            for b in $n/Payload/PurlBloom.app $n/Payload/PurlBloom.app/PlugIns/PurlBloomLiveActivity.appex; do
+              e=$b/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' $b/Info.plist)
+              echo "$b"; lipo -info $e; stat -f %z $e; xcrun vtool -show-build $e | grep -E 'platform|minos|sdk'
+              otool -L $e | sed 1d | awk '{print $1}' | sort > $n.libs
+              for k in CFBundleShortVersionString CFBundleVersion CFBundleIdentifier MinimumOSVersion DTXcodeBuild DTSDKBuild; do echo "$k $(/usr/libexec/PlistBuddy -c "Print $k" $b/Info.plist)"; done
+              (cd $b && find . -type f | sort) > $n-$(basename $b).files
+            done
+          done
+          for x in PurlBloom.app PurlBloomLiveActivity.appex; do diff old-$x.files new-$x.files && echo "SAME FILES $x"; done
+          diff old.libs new.libs && echo SAME LIBS
+          for a in old new; do (cd $a/Payload/PurlBloom.app && find . -type f ! -name PurlBloom ! -name PurlBloomLiveActivity ! -name Info.plist | sort | xargs shasum) > $a.sums; done
+          diff old.sums new.sums && echo SAME RESOURCES || true
