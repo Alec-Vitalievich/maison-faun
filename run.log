@@ -90,3 +90,9 @@ Test Case '-[Flows.Flows testStashUpdate]' passed (39.867 seconds).
 	 Executed 1 test, with 0 failures (0 unexpected) in 39.867 (39.869) seconds
 	 Executed 1 test, with 0 failures (0 unexpected) in 39.867 (39.871) seconds
 	 Executed 1 test, with 0 failures (0 unexpected) in 39.867 (39.875) seconds
+== testProgressChart
+Test Case '-[Flows.Flows testProgressChart]' started.
+Test Case '-[Flows.Flows testProgressChart]' passed (22.760 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 22.760 (22.761) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 22.760 (22.762) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 22.760 (22.763) seconds
