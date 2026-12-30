@@ -78,3 +78,9 @@ Test Case '-[Flows.Flows testReadAloud]' passed (44.436 seconds).
 	 Executed 1 test, with 0 failures (0 unexpected) in 44.436 (44.438) seconds
 	 Executed 1 test, with 0 failures (0 unexpected) in 44.436 (44.439) seconds
 	 Executed 1 test, with 0 failures (0 unexpected) in 44.436 (44.440) seconds
+== testCalculator
+Test Case '-[Flows.Flows testCalculator]' started.
+Test Case '-[Flows.Flows testCalculator]' passed (103.901 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 103.901 (103.903) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 103.901 (103.904) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 103.901 (103.905) seconds
