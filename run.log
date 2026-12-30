@@ -68,3 +68,13 @@ Test Case '-[Flows.Flows testOpensAfterUpdate]' passed (21.083 seconds).
 	 Executed 1 test, with 0 failures (0 unexpected) in 21.083 (21.084) seconds
 	 Executed 1 test, with 0 failures (0 unexpected) in 21.083 (21.085) seconds
 	 Executed 1 test, with 0 failures (0 unexpected) in 21.083 (21.088) seconds
+sections [('Cast on', None, True, 24), ('Ribbing', 4, True, None), ('Body', 7, False, None), ('Colourwork', None, False, None), ('Finishing', None, False, None)] charts [('Chart A - Petal texture', 4, 12, {'width': 0.5046001415428167, 'top': 0.2155, 'left': 0.07643312101910828, 'height': 0.119}), ('Chart B - Heart colourwork', 8, 12, {'width': 0.5046001415428167, 'top': 0.516, 'left': 0.07643312101910828, 'height': 0.2375})] files 5
+SAME AFTER UPDATE
+
+== testReadAloud
+Test Case '-[Flows.Flows testReadAloud]' started.
+SPOKE true
+Test Case '-[Flows.Flows testReadAloud]' passed (44.436 seconds).
+	 Executed 1 test, with 0 failures (0 unexpected) in 44.436 (44.438) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 44.436 (44.439) seconds
+	 Executed 1 test, with 0 failures (0 unexpected) in 44.436 (44.440) seconds
