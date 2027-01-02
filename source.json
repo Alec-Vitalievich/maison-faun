@@ -14,6 +14,16 @@
       "localizedDescription": "Knitting patterns, project notes and a linked row counter.",
       "versions": [
         {
+          "version": "2.10.2",
+          "buildVersion": "28",
+          "size": 11101389,
+          "sha256": "4239425b9e0d1991bcc128848af9a070377eebdd92832bbd94333e0ce0c54a07",
+          "minOSVersion": "17.0",
+          "downloadURL": "https://github.com/Alec-Vitalievich/maison-faun/releases/download/v2.10.2/MaisonFaun.ipa",
+          "date": "2027-01-02T00:12:53Z",
+          "localizedDescription": "Fix written row instructions, size choices, repeats and section changes (#14)"
+        },
+        {
           "version": "2.10.1",
           "buildVersion": "27",
           "size": 11096062,
