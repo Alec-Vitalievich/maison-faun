@@ -2,7 +2,7 @@ import Foundation
 
 /// Keeps pattern stages together across pages. Headings are labels, never tasks.
 enum GuideBuilder {
-    static let version = 7
+    static let version = 8
     struct Draft {
         var steps: [GuideStep]
         var warnings: [String]

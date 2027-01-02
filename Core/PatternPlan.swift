@@ -383,7 +383,7 @@ enum PatternPlan {
                     || ((writtenEnd > 0 || paired) && followsRows) || firstAfterWork) {
                     flush()
                 }
-                let isCast = groups(#"^(?:\d+[.)]\s*)?(?:(?:using|with)\b.{0,120}?\b)?(?:loosely\s+)?(?:cast[ -]+on|co)\s+(?:\d|\()"#, line) != nil
+                let isCast = groups(#"^(?:\d+[.)]\s*|\d+\s+(?=using\b|with\b))?(?:(?:using|with)\b.{0,120}?\b)?(?:loosely\s+)?(?:cast[ -]+on|co)\s+(?:\d|\()"#, line) != nil
                 let together = groups(#"^(?:at the same time|simultaneously|while)\b"#, line) != nil
                 let chart = leavesChart(line) ? nil : matchingChart(line, charts: charts)
                 let fabricWork =
@@ -604,7 +604,7 @@ struct PatternSizing: Codable, Equatable {
         }
         // A comma series is only eligible as a complete cast-on list followed by a stitch unit.
         let countList = #"\b(?:cast[ -]+on|co)[ \t]+([0-9]{1,5}(?:[ \t]*,[ \t]*[0-9]{1,5}){2,})[ \t]+(?:stitches|sts)\b"#
-        if names.count >= 3, let re = try? NSRegularExpression(pattern: countList, options: .caseInsensitive) {
+        if names.count >= 3, text.contains(","), let re = try? NSRegularExpression(pattern: countList, options: .caseInsensitive) {
             let before = output as String
             for hit in re.matches(in: before, range: NSRange(before.startIndex..., in: before)).reversed() {
                 let digits = Self.digits.matches(in: before, range: hit.range(at: 1))
@@ -681,7 +681,7 @@ extension PatternScan {
 
 enum ReadingAudit {
     static let suspicious = #"\b(?:[kp][al]|m[il][lr]|[kp]s[0-9]+)\b|\b[a-z]l(?=\s*\(\s*=\s*[0-9])"#
-    static let cast = #"\b(?:cast[ -]+on|co)\s*[\[({]?\s*[0-9o]\b|\b(?:cast[ -]+on|co)\s*[\[({]?\s*\d+"#
+    static let cast = #"\b(?:cast[ -]+on|co)\s*[\[({]?\s*(?:o\b|\d+)"#
     static let uncertainCount = #"\b(?:cast[ -]+on|co)\s+(?:[oO]\b|\d{1,5}(?:\s+|\s*[^\w\s,;:/(){}\[\]–—-]{1,3}\s*)\d|\d{1,5}[a-z]\s+\d)"#
     static let instruction = #"\b(?:rows?|rounds?|rnds?)\.?\s*\d|\b(?:[kp]\d+|ssk|k2tog|p2tog|m1[lr]|yo|sl\d+|[ct]\d+[fb])\b"#
     static let sizes = #"^\s*sizes?\s*[:–-]"#
@@ -709,6 +709,24 @@ enum ReadingAudit {
         return found
     }
 
+    // Compare the cast-on clause separately from the row number and needle size.
+    // A different row number still merits a stitch review.
+    private static func castDigits(_ line: String) -> [String]? {
+        guard let fields = WorkWording.groups(#"\b(?:cast[ -]+on|co)\s+(.{1,180}?)\s+(?:stitches|stitch|sts?)\b"#, line) else { return nil }
+        return fields[1].split { !$0.isNumber }.map(String.init)
+    }
+
+    // A reader can mark an unpunctuated list as size choices after checking the PDF.
+    // Never infer the order or silently interpret a run of digits as a choice.
+    static func separatedCounts(_ line: String) -> String? {
+        let pattern = #"(?i)\b(?:cast[ -]+on|co)\s+([0-9]{1,5}(?:[ \t]+[0-9]{1,5}){2,31})\s+(?:stitches|sts)\b"#
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let hit = regex.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)),
+              let range = Range(hit.range(at: 1), in: line) else { return nil }
+        let list = line[range].split(whereSeparator: { $0.isWhitespace }).joined(separator: ", ")
+        return line.replacingCharacters(in: range, with: list)
+    }
+
     static func checks(page: Int, lines: [LocatedText], retry: [LocatedText]) -> [ReadingCheck] {
         func numbers(_ s: String) -> [String] { s.split { !$0.isNumber }.map(String.init) }
         func compact(_ s: String) -> String { s.lowercased().filter { !$0.isWhitespace } }
@@ -722,11 +740,15 @@ enum ReadingAudit {
             let isSize = WorkWording.has(sizes, text)
             let symbol = WorkWording.groups(suspicious, text)?.first
             let isRow = WorkWording.has(instruction, text)
-            let critical = (isCast && (changed || WorkWording.has(uncertainCount, text))) || (isSize && other != nil)
+            var castChanged = changed
+            if isCast, let other, let firstCounts = castDigits(text), let retryCounts = castDigits(other) {
+                castChanged = firstCounts != retryCounts
+            }
+            let critical = (isCast && (castChanged || WorkWording.has(uncertainCount, text))) || (isSize && other != nil)
             let why: String
             if critical { why = isSize ? "Check size order" : "Check cast-on counts" }
             else if let symbol { why = "Check “\(symbol)” against the PDF" }
-            else if isRow && changed { why = "The scans disagree on a number" }
+            else if (isRow || isCast) && changed { why = "The scans disagree on a number" }
             else if isRow && line.confidence < 0.65 { why = "Unclear stitch instruction" }
             else { continue }
             output.append(ReadingCheck(page: page, line: index, bounds: line.bounds, original: text,

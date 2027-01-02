@@ -802,3 +802,46 @@ extension PhoneIntegrationTests {
     }
 }
 #endif
+
+extension PatternSafetyTests {
+    func testReaderCanMarkSeparateCountsOnlyForCastOn() {
+        let scan = "Using grey, cast on 34 36 42 50 52 sts."
+        XCTAssertNil(PatternPlan.castCount(scan))
+        let fixed = ReadingAudit.separatedCounts(scan)
+        XCTAssertEqual(fixed, "Using grey, cast on 34, 36, 42, 50, 52 sts.")
+        XCTAssertEqual(PatternSizing(order: "A B C D E", selection: "D").render(fixed ?? ""), "Using grey, cast on 50 sts.")
+        XCTAssertNil(ReadingAudit.separatedCounts("Knit 2 3 4 sts."))
+        XCTAssertNil(ReadingAudit.separatedCounts("CO 34, 36, 42, 50, 52 sts."))
+    }
+
+    func testOtherNumbersDoNotCreateFalseCastConflicts() throws {
+        let first = LocatedText(text: "Row 1: P2, cast on 4 sts.", bounds: ChartCrop())
+        let retry = LocatedText(text: "Row 7: P2, cast on 4 sts.", bounds: ChartCrop())
+        let c = try XCTUnwrap(ReadingAudit.checks(page: 1, lines: [first], retry: [retry]).first)
+        XCTAssertFalse(c.needsDecision)
+        XCTAssertEqual(c.reason, "The scans disagree on a number")
+    }
+
+    func testManySizesAcrossFormats() throws {
+        // Generated series exercise the first, last and every interior position.
+        for count in 3...12 {
+            let labels = (1...count).map(String.init)
+            let values = (0..<count).map { String(32 + 4*$0) }
+            let options = [
+                values.joined(separator: ", "),
+                values[0] + " (" + values.dropFirst().joined(separator: ", ") + ")",
+                values[0] + " {" + values.dropFirst().joined(separator: " ") + "}",
+                values.enumerated().map { $0.offset.isMultiple(of: 2) ? $0.element : "(" + $0.element + ")" }.joined(separator: " ")
+            ]
+            for list in options {
+                var step = GuideStep(title: "Cast on", instruction: "CO " + list + " sts.", pageNumber: 1)
+                step.castOn = CastOn(target: PatternPlan.castCount(step.instruction))
+                XCTAssertNil(step.castOn?.target)
+                for (index, label) in labels.enumerated() {
+                    let size = PatternSizing(order: labels.joined(separator: " "), selection: label)
+                    XCTAssertEqual(size.castTarget(step), Int(values[index]), "Size \(label), source \(list)")
+                }
+            }
+        }
+    }
+}

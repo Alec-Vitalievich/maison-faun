@@ -218,7 +218,12 @@ struct PatternSetup: View {
                     let others = scan.reviews.filter { !$0.needsDecision }
                     if !others.isEmpty {
                         DisclosureGroup("Stitch details to check (\(others.filter { $0.accepted == nil }.count))") {
-                            ForEach(others) { check in readingButton(check) }
+                            ForEach(Set(others.map(\.page)).sorted(), id: \.self) { number in
+                                let pageChecks = others.filter { $0.page == number }
+                                DisclosureGroup("Page \(number) · \(pageChecks.filter { $0.accepted == nil }.count) left") {
+                                    ForEach(pageChecks) { check in readingButton(check) }
+                                }
+                            }
                         }
                     }
                 }
@@ -676,6 +681,10 @@ private struct ReadingEditor: View {
                 Section("Use in my guide") {
                     TextField("Enter one complete line", text: $wording, axis: .vertical)
                         .autocorrectionDisabled().textInputAutocapitalization(.never)
+                    if let choices = ReadingAudit.separatedCounts(wording) {
+                        Button("Separate these counts by size") { wording = choices }
+                        Text("Only use this when the numbers are separate sizes in the original.").font(.footnote)
+                    }
                     if failed { Text("Unable to update the line. Reopen it and try again.") }
                     Text("Keep every size in the line. The original PDF stays unchanged.").font(.footnote)
                 }
