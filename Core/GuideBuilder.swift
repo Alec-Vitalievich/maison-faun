@@ -2,7 +2,7 @@ import Foundation
 
 /// Keeps pattern stages together across pages. Headings are labels, never tasks.
 enum GuideBuilder {
-    static let version = 6
+    static let version = 7
     struct Draft {
         var steps: [GuideStep]
         var warnings: [String]
@@ -28,7 +28,9 @@ enum GuideBuilder {
             warnings.append("OCR was used. Check numbers, abbreviations, symbols and column order.")
         }
         let linesByPage = pages.map {
-            $0.text.replacingOccurrences(of: "\r", with: "").components(separatedBy: "\n").map {
+            $0.text.replacingOccurrences(of: "\r\n", with: "\n")
+                .replacingOccurrences(of: "\r", with: "\n")
+                .replacingOccurrences(of: "\u{200B}", with: "").components(separatedBy: "\n").map {
                 $0.trimmingCharacters(in: .whitespaces)
             }
         }
@@ -95,9 +97,12 @@ enum GuideBuilder {
             if page.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 warnings.append("Page \(page.number) has no readable text. Open the PDF to check for a chart.")
             }
-            for line in linesByPage[index] {
+            let printed = linesByPage[index].indices.filter { !linesByPage[index][$0].isEmpty }
+            let edges = Set(printed.prefix(2) + printed.suffix(2))
+            for (position, line) in linesByPage[index].enumerated() {
                 // A sentence often runs on over the page. The gap at the foot of the page is not a new paragraph.
-                if sourcePages.last == page.number - 1, buffer.last == "", line.first?.isLowercase == true,
+                if sourcePages.last == page.number - 1, buffer.last == "",
+                    line.first?.isLowercase == true || line.first?.isNumber == true || line.hasPrefix("("),
                     let before = buffer.last(where: { !$0.isEmpty }), !matches(before, #"[.!?:;*^]$"#)
                 {
                     while buffer.last == "" { buffer.removeLast() }
@@ -106,7 +111,7 @@ enum GuideBuilder {
                     if !buffer.isEmpty && buffer.last != "" { buffer.append("") }
                     continue
                 }
-                if matches(line, #"(?i)^(?:page\s*)?\d+(?:\s*(?:of|/)\s*\d+)?$"#) || repeated.contains(line) {
+                if matches(line, #"(?i)^(?:page\s*)?\d+(?:\s*(?:of|/)\s*\d+)?$"#) || (edges.contains(position) && repeated.contains(line) && !stageHeading(line) && !otherHeading(line) && !boundary(line)) {
                     continue
                 }
                 let chartCaption = matches(line, #"(?i)^(?:chart|diagram)\s+[A-Z0-9]{1,3}(?:\s*[-:–—].*)?$"#)
@@ -150,7 +155,7 @@ enum GuideBuilder {
                     continue
                 }
                 if referenceMode != .none {
-                    if matches(line, #"(?i)^(?:cast\s+on\s+\d|co\s+\d|(?:row|round|rnd\.?)\s+1\s*[:(])"#)
+                    if PatternPlan.writtenRow(line) != nil || matches(line, #"(?i)^(?:cast\s+on\s+\d|co\s+\d|(?:row|round|rnd\.?)\s+1\s*[:(])"#)
                         || resumes(line, after: referenceMode)
                     {
                         // "Work the chart 9 times" under a caption belongs to that chart.
@@ -199,7 +204,11 @@ enum GuideBuilder {
     private static func matches(_ text: String, _ regex: String) -> Bool {
         text.range(of: regex, options: .regularExpression) != nil
     }
-    private static func works(_ text: String) -> Bool { instruction(text) || WorkWording.isFabricWork(text) }
+    private static func boundary(_ line: String) -> Bool {
+        PatternPlan.writtenRow(line) != nil ||
+            matches(line, #"(?i)^(?:\*?\s*(?:rs|ws)(?:\s+row)?\s*:|(?:sizes?\s+)?[0-9]?x{0,6}[sml]\s*[-–—]\s*[0-9]?x{0,6}[sml]\s*:|\{?\w+\s+instructions:|after (?:the )?repeat\b|now (?:you|the)\b|you should now\b|stop when\b)"#)
+    }
+    private static func works(_ text: String) -> Bool { boundary(text) || instruction(text) || WorkWording.isFabricWork(text) }
 
     /// A full line of prose that runs on: "First, a high collar is worked. The / work is then continued".
     private static func wraps(_ line: String, after previous: String) -> Bool {
@@ -208,6 +217,11 @@ enum GuideBuilder {
 
     /// A wrapped line such as "until / work measures 20 cm" stays with the line above.
     private static func startsLine(_ line: String, after text: String) -> Bool {
+        if boundary(line) || matches(line, #"(?i)^(?:on the \d+(?:th|st|nd|rd) row|knit \d+ more rows?)\b"#) { return true }
+        if let last = text.components(separatedBy: "\n").last, PatternPlan.writtenRow(last) != nil {
+            if matches(line, #"(?i)^(?:repeat|rep)\s+(?:the |these |last |previous )?(?:\d+\s+)?(?:rows?|rounds?|rnds?)\b|^(?:cast|bind)\s+off\b"#) { return true }
+            if matches(last, #"[,;:\-–]$"#) || line.first?.isLowercase == true && !matches(last, #"[.!?]$"#) { return false }
+        }
         guard works(line), !wraps(line, after: text.components(separatedBy: "\n").last ?? "") else { return false }
         if matches(line, #"(?i)^(?:rows?|rounds?|rnds?)\.?\s*\d"#) || matches(line, #"^\d+[.)]\s"#) { return true }
         return !matches(text, #"(?i)(?:\b(?:until|the|for|and|in|to|of|a|with|on|by|from|or|your|each|every)|[,-])$"#)

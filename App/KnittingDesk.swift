@@ -175,7 +175,7 @@ struct KnittingDesk: View {
                     "An earlier version of the app read this pattern, and some sections may be missing or wrong. Update them from your saved pattern. If a photo was added as a chart, or a chart is missing a row, add the pattern again instead."
                 ).fixedSize(horizontal: false, vertical: true)
                 Text(
-                    "You keep your place. Changes you made to the sections are replaced, and you can go back in Pattern & guide."
+                    "Matching sections keep their progress. Check your row and size after updating, especially if a section was split. This replaces section edits. You can restore the old sections in Pattern & guide."
                 ).font(.faun(16, relativeTo: .footnote)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Button("Update instructions") {

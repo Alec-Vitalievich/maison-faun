@@ -94,6 +94,7 @@ extension KnittingProject {
             return place + " " + SpokenRow.words(line)
         }
         if let chart { return place + " Follow the chart from " + (chart.rightToLeft ? "right to left." : "left to right.") }
+        if PatternPlan.hasLabels(text) { return place + " Check the full instructions." }
         return afterTap || text.isEmpty ? place : place + " " + SpokenRow.words(text)
     }
 }

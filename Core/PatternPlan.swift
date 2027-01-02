@@ -159,17 +159,61 @@ enum PatternPlan {
 
     static func repeats(_ text: String) -> Int { WorkWording.repeats(text) ?? 1 }
 
-    static func rowText(_ text: String, row: Int) -> String? {
-        for line in text.components(separatedBy: .newlines) {
-            guard
-                let g = groups(
-                    #"^\s*(?:row|round|rnd)s?\.?\s*(\d+)(?:\s*[-–—]\s*(\d+))?\s*(?:\((?:rs|ws)\))?\s*[:.\-–—]\s*(.+)"#,
-                    line),
-                let a = Int(g[1]), a <= row, row <= (Int(g[2]) ?? a)
-            else { continue }
-            return g[3]
+    /// Use the same labels for display, speech, section boundaries and repeat arithmetic.
+    struct WrittenRow {
+        let first: Int
+        let last: Int
+        let separate: Bool
+        let text: String
+
+        func contains(_ row: Int) -> Bool {
+            separate ? row == first || row == last : first...last ~= row
         }
+    }
+
+    private static let rowLabel = try! NSRegularExpression(
+        pattern: #"^\s*(?:\*?\s*(?:rows?|rounds?|rnds?)\.?\s*(\d{1,4})(?:\s*([-–—,&]|and|to|through)\s*(\d{1,4}))?|(\d{1,4})(?:st|nd|rd|th)\s+(?:row|round|rnd)\.?)\s*(?:[\[(]?\s*(?:[rw]s|(?:right|wrong)[ -]side)\s*[\])]?)?\s*[:.\-–—]\s*(.*)$"#,
+        options: .caseInsensitive)
+
+    static func writtenRow(_ line: String) -> WrittenRow? {
+        let source = line as NSString
+        guard let m = rowLabel.firstMatch(in: line, range: NSRange(location: 0, length: source.length)) else { return nil }
+        func field(_ i: Int) -> String {
+            let range = m.range(at: i)
+            return range.location == NSNotFound ? "" : source.substring(with: range)
+        }
+        guard let first = Int(field(1)) ?? Int(field(4)), first > 0 else { return nil }
+        let last = Int(field(3)) ?? first
+        guard last >= first else { return nil }
+        return WrittenRow(first: first, last: last, separate: [",", "&", "and"].contains(field(2).lowercased()), text: field(5))
+    }
+
+    static func rowText(_ text: String, row: Int) -> String? {
+        let lines = text.components(separatedBy: .newlines)
+        let rows = lines.compactMap(writtenRow)
+        let matches = rows.filter { $0.contains(row) }
+        if matches.count == 1, !matches[0].text.isEmpty { return matches[0].text }
+        // Only use introductory rows when their explicit count bridges the entire gap.
+        if let first = rows.first, first.first > row, row > 0,
+           let setup = lines.first, WorkWording.rowCount(setup) == first.first - 1,
+           WorkWording.fabric(setup) != nil { return setup }
+        if rows.isEmpty, row == 1 || row == 2, let pair = sidePair(lines),
+           WorkWording.targets(text, chart: false).rowRepeat != nil { return pair[row - 1] }
         return nil
+    }
+
+    static func sidePair(_ lines: [String]) -> [String]? {
+        let lines = lines.filter { !$0.isEmpty }
+        guard lines.count >= 3, lines[0].hasPrefix("*"),
+              let a = groups(#"^\*\s*(RS|WS)(?:\s+row)?\s*:\s*(.+)"#, lines[0]),
+              let b = groups(#"^(RS|WS)(?:\s+row)?\s*:\s*(.+)\*\s*$"#, lines[1]),
+              a[1].lowercased() != b[1].lowercased(),
+              groups(#"^(?:work|repeat|rep)\b"#, lines[2]) != nil else { return nil }
+        return Array(lines.prefix(2))
+    }
+
+    static func hasLabels(_ text: String) -> Bool {
+        groups(#"(?m)^\s*(?:\*?\s*(?:row|round|rnd)s?\.?\s*\d|\d+(?:st|nd|rd|th)\s+(?:row|round|rnd)\b)"#, text) != nil
     }
 
     private static func works(_ line: String) -> Bool {
@@ -242,6 +286,9 @@ enum PatternPlan {
             var measured = false
             var fabric: String?
             var splitCount = 0
+            var writtenEnd = 0
+            var paired = false
+            var nextPage = base.pageNumber
             var turning = false
             var turned = false
             func flush(last: Bool = false) {
@@ -271,8 +318,16 @@ enum PatternPlan {
                         title = "After the short rows"
                     }
                 }
+                // Subsections can start on a later page than the main heading.
+                if (base.sourcePages?.count ?? 0) > 1 {
+                    let start = instruction.split(whereSeparator: \.isWhitespace).prefix(5).joined(separator: " ")
+                    if let page = pages.first(where: {
+                        $0.number >= nextPage && base.sourcePages?.contains($0.number) == true &&
+                        $0.text.split(whereSeparator: \.isWhitespace).joined(separator: " ").contains(start)
+                    }) { nextPage = page.number }
+                }
                 var step = GuideStep(
-                    title: title, instruction: instruction, pageNumber: base.pageNumber, sourcePages: base.sourcePages)
+                    title: title, instruction: instruction, pageNumber: nextPage, sourcePages: base.sourcePages)
                 if casting {
                     step.castOn = CastOn(target: castCount(instruction))
                 } else {
@@ -282,6 +337,8 @@ enum PatternPlan {
                 }
                 results.append(step)
                 chunk = ahead
+                writtenEnd = 0
+                paired = false
                 linked = nil
                 casting = false
                 measured = false
@@ -294,7 +351,28 @@ enum PatternPlan {
                 of:
                     #"(?i)(?<=[.!?])\s+(?=(?:work|follow|begin|start|read|continue|knit|purl|cast on|bind off|cast off|change to|switch to|then|now (?:knit|purl|work|continue)|\d+\s*[x×]\s*\d+\s+rib|rib(?:bing)?\b|next (?:row|round)|(?:from|on|starting (?:on|with)) (?:the )?(?:next )?(?:row|round)|rows?\s+\d+|rounds?\s+\d+|(?:chart|diagram)\s+[a-z0-9]{1,2}\b|(?:the|with|using)\b[^.!?\n]{0,90}\brib|the\b[^.!?\n]{0,60}\b(?:chart|diagram)\s+[a-z0-9]{1,2})\b)"#,
                 with: "\n", options: .regularExpression)
-            for line in text.components(separatedBy: .newlines).flatMap({ stages($0, charts: charts) }) {
+            let lines = text.components(separatedBy: .newlines).flatMap { stages($0, charts: charts) }.filter { !$0.isEmpty }
+            for (position, line) in lines.enumerated() {
+                let label = writtenRow(line)
+                let startsPair = groups(#"^\*\s*(rs|ws)(?:\s+row)?\s*:"#, line) != nil
+                let followsRows = groups(#"^(?:(?:cast|bind) off|after (?:the )?repeat|now (?:work|knit|purl)|you should now|cut|weave in|sew)\b"#, line) != nil
+                let setup = label.map {
+                    $0.first > 1 && writtenEnd == 0 && WorkWording.rowCount(chunk.last ?? "") == $0.first - 1
+                } ?? false
+                let beginsSetup = position + 1 < lines.count && WorkWording.fabric(line) != nil &&
+                    writtenRow(lines[position + 1]).map { $0.first > 1 && WorkWording.rowCount(line) == $0.first - 1 } == true
+                let reset = label.map { $0.first == 1 && writtenEnd > 0 } ?? false
+                let leavesGrid = linked != nil && label != nil && matchingChart(line, charts: charts) == nil
+                let shaped = groups(#"^(?:\{?\w+\s+instructions:|now the .{0,30}shaping begins\b)"#, line) != nil
+                let movesPastCast = casting && groups(#"^(?:\*[kp]\d|pick up\b|repeat\b)"#, line) != nil
+                let introducesRows = label?.first == 1 && (chunk.last ?? "").hasSuffix(":")
+                let firstAfterWork = label?.first == 1 && writtenEnd == 0 && !chunk.allSatisfy(preparing)
+                    && !introducesRows && (measured || chunk.contains(where: works)
+                        || chunk.contains { groups(#"^after (?:the )?repeat"#, $0) != nil })
+                if !chunk.isEmpty && (beginsSetup || reset || leavesGrid || startsPair || shaped || movesPastCast
+                    || ((writtenEnd > 0 || paired) && followsRows) || firstAfterWork) {
+                    flush()
+                }
                 let isCast = groups(#"^(?:(?:using|with)\b.{0,90}?\b)?(?:cast[ -]+on|co)\s+(?:\d|\()"#, line) != nil
                 let together = groups(#"^(?:at the same time|simultaneously|while)\b"#, line) != nil
                 let chart = leavesChart(line) ? nil : matchingChart(line, charts: charts)
@@ -323,7 +401,8 @@ enum PatternPlan {
                 }
                 // An introduction such as "The poncho is worked in the round" belongs with the cast-on.
                 let introduces = isCast && splitCount == 0 && !casting && linked == nil && !measured && !rowsWritten && !chunk.contains(where: works)
-                if !chunk.allSatisfy(preparing) && !introduces
+                if !introducesRows && !setup && !(writtenEnd > 0 && label != nil)
+                    && !chunk.allSatisfy(preparing) && !introduces
                     && (isCast || (casting && change) || chartChange || (turning && !together && afterShortRows(line))
                         || (linked != nil && chart == nil && !together && (ends || fabricWork))
                         || (linked == nil && measured && !together && (movesOn || (ends && !carriesOn)))
@@ -331,9 +410,11 @@ enum PatternPlan {
                 {
                     flush()
                 }
+                if let label { writtenEnd = label.last }
+                if startsPair { paired = true }
                 if isCast { casting = true }
                 if !casting && linked == nil && !fabricWork {
-                    linked = chart ?? (splitCount == 0 && chunk.isEmpty && !ends ? matchingChart(base.title, charts: charts) : nil)
+                    linked = chart ?? (label == nil && splitCount == 0 && chunk.isEmpty && !ends ? matchingChart(base.title, charts: charts) : nil)
                 }
                 if !casting && linked == nil && shortRows(line) { turning = true }
                 if fabricWork && !casting {
@@ -358,9 +439,18 @@ enum PatternPlan {
             results.removeAll { $0.id == note.id }
         }
         for chart in charts where !results.contains(where: { $0.chartID == chart.id }) {
+            // Unnamed diagrams often illustrate the printed rows on that page.
+            // Never treat a matching height alone as proof of a second pass.
+            let alongside = results.contains {
+                $0.pageNumber == chart.sourcePage && $0.chartID == nil && $0.rowGoal == chart.rows
+                    && hasLabels($0.instruction)
+            }
+            let caution = alongside
+                ? "Check the PDF before knitting. This chart may illustrate rows already worked on this page."
+                : ""
             results.append(
                 GuideStep(
-                    title: chart.name, instruction: "", pageNumber: chart.sourcePage ?? 1, chartID: chart.id,
+                    title: chart.name, instruction: caution, pageNumber: chart.sourcePage ?? 1, chartID: chart.id,
                     chartPasses: 1))
             draft.warnings.append(
                 "Check the position of \(chart.name). No clear written cue was found, so it is at the end.")
@@ -452,7 +542,7 @@ struct PatternSizing: Codable, Equatable {
         let names = labels
         guard let selection, let index = names.firstIndex(of: selection),
               text.contains("(") || text.contains("[") || text.contains("/")
-                || text.contains("-") || text.contains("–") else { return text }
+                || text.contains("-") || text.contains("–") || text.contains("—") else { return text }
         let source = text as NSString
         let output = NSMutableString(string: text)
         for match in Self.alternatives.matches(in: text, range: NSRange(location: 0, length: source.length)).reversed() {
@@ -467,7 +557,26 @@ struct PatternSizing: Codable, Equatable {
             }
             output.replaceCharacters(in: match.range, with: source.substring(with: values[index].range))
         }
-        return output as String
+        return selectedBranches(output as String, index: index)
+    }
+
+    /// Narrow only a complete, unambiguous set of size paths. Keep shared instructions.
+    private func selectedBranches(_ text: String, index: Int) -> String {
+        let lines = text.components(separatedBy: "\n")
+        let names = labels.map { $0.lowercased() }
+        var branches = [Int: ClosedRange<Int>]()
+        var covered = Set<Int>()
+        for (i, line) in lines.enumerated() {
+            guard let g = WorkWording.groups(#"^\s*(?:sizes?\s+)?([0-9]?x{0,6}[sml])\s*[-–—]\s*([0-9]?x{0,6}[sml])\s*:"#, line) else { continue }
+            guard let a = names.firstIndex(of: g[1].lowercased()), let b = names.firstIndex(of: g[2].lowercased()),
+                  a <= b, covered.isDisjoint(with: a...b) else { return text }
+            covered.formUnion(a...b)
+            branches[i] = a...b
+        }
+        guard branches.count > 1, covered.count == names.count,
+              let first = branches.keys.min(), let last = branches.keys.max(),
+              (first...last).allSatisfy({ branches[$0] != nil || lines[$0].isEmpty }) else { return text }
+        return lines.indices.filter { branches[$0]?.contains(index) ?? true }.map { lines[$0] }.joined(separator: "\n")
     }
 
     func castTarget(_ step: GuideStep) -> Int? {

@@ -186,14 +186,15 @@ enum WorkWording {
 
     /// "Repeat rows 1–8 9 times" after rows 1 to 8 have been written out.
     static func rowRepeat(_ text: String) -> (rows: RowRepeat, wording: String)? {
+        let lines = text.components(separatedBy: .newlines)
         var end = 0
-        for line in text.components(separatedBy: .newlines) {
-            guard let g = groups(#"^\s*"# + rowWord + #"\s*(\d{1,4})(?:\s*(?:[-–—,&]|and|to)\s*(\d{1,4}))?\s*(?:\([^)]{1,30}\))?\s*[:.\-–—]"#, line),
-                let a = Int(g[1])
-            else { continue }
-            guard a == end + 1 else { return nil }
-            end = max(a, Int(g[2]) ?? a)
+        for row in lines.compactMap(PatternPlan.writtenRow) {
+            if end == 0, row.first > 1, let setup = lines.first, fabric(setup) != nil,
+               rowCount(setup) == row.first - 1 { end = row.first - 1 }
+            guard row.first == end + 1, !row.separate || row.last == row.first + 1 else { return nil }
+            end = row.last
         }
+        if end == 0 && PatternPlan.hasLabels(text) { return nil }
         if end == 0 { end = plainRowsBeforeRepeat(text) }
         guard end > 0 else { return nil }
         for line in text.components(separatedBy: CharacterSet(charactersIn: ".;\n"))
@@ -202,6 +203,7 @@ enum WorkWording {
             if let g = groups(#"\b"# + rowWord + #"\s*(\d{1,4})\s*(?:[-–—,&]|and|to|through)\s*(\d{1,4})\b"#, line),
                 let a = Int(g[1]), let b = Int(g[2])
             {
+                if b != a + 1 && has(#"\d\s*(?:and|&|,)\s*\d"#, g[0]) { continue }
                 rows = RowRepeat(first: a, last: b)
             } else if let g = groups(
                 #"\b(?:last|previous|these|those)\s+(?:("# + number + #")\s+)?(?:rows|rounds|rnds)\b"#, line)
@@ -231,12 +233,38 @@ enum WorkWording {
             result.openEnded = count == nil && (has(#"\buntil\b"#, text) && lengthGoal(text) != nil || sizedRepeats(text) != nil)
             return result
         }
+        let parts = text.components(separatedBy: .newlines).filter { !$0.isEmpty }
+        if PatternPlan.sidePair(parts) != nil, parts.count == 3 {
+            let cue = parts[2]
+            if has(#"^(?:work|repeat)\b[^.;]*\btotal(?: of)?\s+\d+\s+(?:times|repeats)\b"#, cue),
+               let count = repeats(cue) {
+                result.rowRepeat = RowRepeat(first: 1, last: 2)
+                result.rowGoal = count * 2
+            }
+            if let total = groups(#"^work (?:for )?(\d{1,4}) rows\s*\((\d{1,3}) repeats?\)"#, cue),
+               let rows = Int(total[1]), let count = Int(total[2]), count > 0, rows == count * 2 {
+                result.rowRepeat = RowRepeat(first: 1, last: 2)
+                result.rowGoal = rows
+            }
+            return result
+        }
         if let (rows, wording) = rowRepeat(text) {
             result.rowRepeat = rows
-            if var count = repeats(wording) {
+            if sizedRepeats(wording) == nil, var count = repeats(wording) {
                 if has(#"\b(?:more|again|additional|further|extra)\b"#, wording) { count += 1 }
                 result.rowGoal = min(999_999, rows.goal(passes: count))
             }
+            return result
+        }
+        if PatternPlan.hasLabels(text) {
+            // Never use an incidental count from one row as the end of a mixed section.
+            var end = 0
+            for line in parts {
+                guard let row = PatternPlan.writtenRow(line), !row.text.isEmpty,
+                      row.first == end + 1, !row.separate || row.last == row.first + 1 else { return result }
+                end = row.last
+            }
+            if end > 0 { result.rowGoal = end }
             return result
         }
         let measured = lengthGoal(text) != nil
@@ -251,11 +279,6 @@ enum WorkWording {
         if !measured, !repeated, !counts.isEmpty, counts.count == 1 || !again {
             let total = counts.reduce(0, +)
             result.rowGoal = total > 0 ? min(999_999, total) : nil
-        } else if !measured && !again {
-            let labels = lines.compactMap { line -> Int? in
-                groups(#"^\s*(?:row|round|rnd)\.?\s*(\d{1,4})\b"#, line).flatMap { Int($0[1]) }
-            }
-            if !labels.isEmpty && labels == Array(1...labels.count) { result.rowGoal = labels.count }
         }
         return result
     }

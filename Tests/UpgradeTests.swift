@@ -280,6 +280,31 @@ final class UpgradeTests: XCTestCase {
     import PDFKit
 
     final class PhoneIntegrationTests: XCTestCase {
+        @MainActor func testWrittenImportThroughApplePDFKit() throws {
+            let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".pdf")
+            defer { try? FileManager.default.removeItem(at: file) }
+            let pages = [
+                "Sizes: S (M) L\nBODY\nRow 1 (Right side): Slip 2 (3) 4,\n",
+                "knit to marker.\nRow 2: Turn.\nRepeat rows 1 and 2 twice more.\nBind off."
+            ]
+            let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 500, height: 640))
+            try renderer.writePDF(to: file) { context in
+                for page in pages {
+                    context.beginPage()
+                    (page as NSString).draw(in: CGRect(x: 32, y: 40, width: 430, height: 550),
+                                            withAttributes: [.font: UIFont.systemFont(ofSize: 15)])
+                }
+            }
+            let scan = try PDFScanner.scan(url: file, title: "Sample", forceOCR: false) { _, _ in }
+            var sizing = PatternSizing.suggested(scan.pages)
+            sizing.selection = "M"
+            let draft = PatternPlan.make(pages: scan.pages, charts: [])
+            let step = try XCTUnwrap(draft.steps.first)
+            XCTAssertEqual(step.rowGoal, 6)
+            XCTAssertEqual(PatternPlan.rowText(sizing.render(step.instruction), row: 1), "Slip 3, knit to marker.")
+            XCTAssertEqual(draft.steps.last?.instruction, "Bind off.")
+        }
+
         func testBundledPatternThroughAppleRendererAndVision() throws {
             let url = try XCTUnwrap(Bundle.main.url(forResource: "Blossom-Sampler", withExtension: "pdf"))
             let scan = try PDFScanner.scan(url: url, title: "Sampler", forceOCR: false) { _, _ in }
@@ -503,5 +528,105 @@ final class RecoveryTests: XCTestCase {
         XCTAssertTrue(recovered.projects.isEmpty)
         XCTAssertEqual(recovered.deletedProjects?.first?.pattern?.steps.first?.checkpoint, 2)
         XCTAssertTrue(recovered.allPatternFiles.contains("sample.pdf"))
+    }
+}
+
+final class WrittenGuideTests: XCTestCase {
+    private func read(_ text: [String], charts: [KnittingChart] = []) -> [GuideStep] {
+        let pages = text.enumerated().map { PatternPage(number: $0.offset + 1, text: $0.element, usedOCR: false) }
+        return PatternPlan.make(pages: pages, charts: charts).steps
+    }
+
+    func testSideLabelsAndExplicitSets() {
+        for name in ["Row", "Round", "Rnd."] {
+            for side in ["(RS)", "(WS)", "(Right Side)", "[Wrong side]", "right-side"] {
+                XCTAssertEqual(PatternPlan.rowText("\(name) 1 \(side): Slip marker.", row: 1), "Slip marker.")
+            }
+        }
+        for dash in ["-", "–", "—", " to ", " through "] {
+            let text = "Rows 1\(dash)4 (WS): Slip."
+            XCTAssertEqual(PatternPlan.rowText(text, row: 3), "Slip.")
+            XCTAssertEqual(WorkWording.targets(text, chart: false).rowGoal, 4)
+        }
+        for list in ["1, 3", "1 and 3", "1 & 3"] {
+            let text = "Rows \(list): Slip."
+            XCTAssertNil(PatternPlan.rowText(text, row: 2))
+            XCTAssertNil(WorkWording.targets(text, chart: false).rowGoal)
+        }
+        XCTAssertNil(PatternPlan.rowText("Rows 1–3: A\nRow 2: B", row: 2))
+        XCTAssertNil(PatternPlan.rowText("Rows 5–2: A", row: 3))
+        XCTAssertNil(PatternPlan.rowText("Row 1 (3) 5: A", row: 1))
+    }
+
+    func testSetupOrdinalRepeatsAndNewSequence() throws {
+        let steps = read(["CUFF\nPick up 30 sts.\nWork 3 rows in garter stitch.\n4th row (WS): A\n5th row (RS): B\nRepeat rows 4 and 5 twice more.\nAfter repeat, turn.\n1st row: C\n2nd row: D\nRepeat rows 1–2 three times.\nBind off."])
+        let first = try XCTUnwrap(steps.first { $0.rowRepeat?.first == 4 })
+        XCTAssertEqual(first.rowGoal, 9)
+        let second = try XCTUnwrap(steps.first { $0.rowRepeat?.first == 1 })
+        XCTAssertEqual(second.rowGoal, 6)
+        XCTAssertEqual(steps.last?.instruction, "Bind off.")
+        XCTAssertTrue(steps.contains { $0.instruction.contains("After repeat") && $0.rowRepeat == nil })
+        var p = KnittingProject(name: "Sample")
+        p.pattern = PatternGuide(filename: "x.pdf", displayName: "Sample", pages: [], steps: steps, warnings: [], activeStepID: first.id)
+        var data = AppData(projects: [p])
+        for expected in Array(repeating: "Work 3 rows in garter stitch.", count: 3) + ["A", "B", "A", "B", "A", "B"] {
+            XCTAssertEqual(data.projects[0].currentInstruction, expected)
+            try data.workRow(projectID: p.id, stepID: first.id, delta: 1)
+        }
+        XCTAssertTrue(data.projects[0].sectionAtEnd)
+        data.projects[0].pattern?.activeStepID = second.id
+        XCTAssertEqual(data.projects[0].currentInstruction, "C")
+    }
+
+    func testRepeatedBlocksAndPageBoundary() throws {
+        let steps = read(["Leaflet\nBODY\nRow 1 (Right Side): Slip 2,\nPage 1", "Leaflet\nknit 3 together.\nRow 2: B\nRow 1: C\nRow 2: D\nCast off.\nPage 2"])
+        XCTAssertEqual(steps.count, 3)
+        XCTAssertEqual(PatternPlan.rowText(steps[0].instruction, row: 1), "Slip 2, knit 3 together.")
+        XCTAssertEqual(steps.compactMap(\.rowGoal), [2, 2])
+        XCTAssertEqual(steps[1].pageNumber, 2)
+        XCTAssertEqual(PatternPlan.rowText(steps[1].instruction, row: 1), "C")
+    }
+
+    func testChoiceOfSizeAndRepeatTotals() throws {
+        let steps = read(["BODY\n*WS: Slip one\nRS: Work even*\nWork a total of 3 (4) 5 (6) 7 repeats\nCut thread."])
+        let pair = try XCTUnwrap(steps.first { $0.instruction.hasPrefix("*WS") })
+        XCTAssertNil(pair.rowGoal)
+        for (index, name) in ["XS","S","M","L","XL"].enumerated() {
+            let size = PatternSizing(order: "XS S M L XL", selection: name)
+            let words = size.render(pair.instruction)
+            XCTAssertEqual(WorkWording.targets(words, chart: false).rowGoal, 6 + index * 2)
+            XCTAssertEqual(PatternPlan.rowText(words, row: 2), "RS: Work even*")
+            let paths = "Prepare\nXS–S: A\nM–XL: B\nAll sizes: join."
+            XCTAssertEqual(size.render(paths), "Prepare\n" + (index < 2 ? "XS–S: A" : "M–XL: B") + "\nAll sizes: join.")
+            for uncertain in ["XS–M: A\nM–XL: B", "XS–S: A\nL–XL: B", "XS–S: A\nextra text\nM–XL: B"] {
+                XCTAssertEqual(size.render(uncertain), uncertain)
+            }
+        }
+    }
+
+    func testChartFollowedByRowsAndUnlinkedIllustration() throws {
+        let c = KnittingChart(name: "Chart Q", rows: 4, columns: 5)
+        let steps = read(["BODY\nFollow Chart Q twice.\nRow 1: A\nRows 2–3: B\nBind off."], charts: [c])
+        XCTAssertEqual(steps.first?.chartID, c.id)
+        XCTAssertEqual(steps.compactMap(\.rowGoal), [3])
+        XCTAssertNil(steps.first(where: { $0.rowGoal == 3 })?.chartID)
+        var unknown = KnittingChart(name: "Chart 6", rows: 3, columns: 12)
+        unknown.sourcePage = 1
+        let both = read(["BODY\nRows 1–3: Knit."], charts: [unknown])
+        XCTAssertTrue(both.last?.instruction.contains("already worked") == true)
+    }
+
+    func testSavedGuideRebuildIsReversible() throws {
+        let text = "BODY\nRow 1 (Wrong Side): A\nRow 2: B\nCast off."
+        var step = GuideStep(title: "Body", instruction: String(text.dropFirst(5)), pageNumber: 1, rowsWorked: 1, checkpoint: 1, rowGoal: 2)
+        step.sectionCounterID = UUID()
+        let old = PatternGuide(filename: "x.pdf", displayName: "Old", pages: [PatternPage(number: 1, text: text, usedOCR: false)], steps: [step], warnings: [], builderVersion: 6, pageInk: [1: Data([1])], activeStepID: step.id)
+        let updated = try XCTUnwrap(old.improved(charts: []))
+        XCTAssertEqual(updated.active?.id, step.id)
+        XCTAssertEqual(updated.active?.sectionCounterID, step.sectionCounterID)
+        XCTAssertEqual(updated.active?.rowsWorked, 1)
+        XCTAssertEqual(updated.active?.checkpoint, 1)
+        XCTAssertEqual(updated.pageInk, old.pageInk)
+        XCTAssertEqual(updated.restoringPrevious()?.steps, old.steps)
     }
 }

@@ -334,7 +334,7 @@ extension KnittingProject {
         let text = (pattern?.wording(step.instruction) ?? step.instruction).trimmingCharacters(in: .whitespacesAndNewlines)
         if let line = PatternPlan.rowText(text, row: row) { return line }
         if let written = chart?.writtenRow { return written }
-        if text.range(of: #"(?im)^\s*(row|round|rnd)s?\.?\s*\d"#, options: .regularExpression) != nil {
+        if PatternPlan.hasLabels(text) {
             return "Check full instructions for row \(row)"
         }
         if text.isEmpty { return chart == nil ? nil : "Open chart for row \(row)" }

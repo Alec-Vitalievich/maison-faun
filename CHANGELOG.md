@@ -1,3 +1,9 @@
+# Maison Faun 2.10.2
+
+- Read written rows with full side names, ordinal numbers, ranges and wrapped lines. Restart row numbering at new sequences and keep finishing steps visible.
+- Match explicit size ranges and counted pairs of rows to the chosen size. Ambiguous instructions stay available for checking against the PDF.
+- On an existing project, open the knitting desk and choose **Update instructions**. Check your selected size and position after a section splits. Pattern & guide can restore the previous sections.
+
 # Maison Faun 2.10.1
 
 - Knitted fabric, paving and buildings in a pattern's photos are no longer taken for charts.
