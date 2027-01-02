@@ -18,7 +18,7 @@ jobs:
       - name: Test the core
         run: swift test -c release
   phone:
-    runs-on: macos-26
+    runs-on: macos-15
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v6

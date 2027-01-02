@@ -229,7 +229,7 @@ struct PatternSetup: View {
                 }
             }
             Section("Chart list") {
-                ForEach(scan.warnings.filter { $0.contains("chart fragments") }, id: \.self) { warning in
+                ForEach(scan.warnings.filter { $0.contains("chart fragments") || $0.contains("second chart scan") }, id: \.self) { warning in
                     Label(warning, systemImage: "square.grid.3x3").font(.callout)
                 }
                 ForEach(candidates) { item in

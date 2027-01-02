@@ -775,9 +775,24 @@ enum ReadingAudit {
         return values
     }
 
+    // Use only for grid geometry when ordinary rendering finds no panel.
+    // This turns very light ruling on almost-white paper into visible lines.
+    static func paleGridMask(_ input: ChartRaster) -> ChartRaster? {
+        guard input.valid else { return nil }
+        var mask = input
+        for i in stride(from: 0, to: mask.rgba.count, by: 4) {
+            let level = Int(input.rgba[i])*3 + Int(input.rgba[i+1])*6 + Int(input.rgba[i+2])
+            let ink: UInt8 = level < 2500 ? 0 : 255
+            mask.rgba[i] = ink
+            mask.rgba[i+1] = ink
+            mask.rgba[i+2] = ink
+        }
+        return mask
+    }
+
     static func needsGridRetry(text: String, current: [DetectedGrid]) -> Bool {
         let hints = text.components(separatedBy: .newlines).filter {
-            $0.count <= 75 && WorkWording.has(#"\b(?:chart|diagram)\b"#, $0)
+            $0.count <= 140 && WorkWording.has(#"\b(?:chart|diagram)\b"#, $0)
         }
         let large = current.filter { $0.rows >= 6 && $0.columns >= 6 }
         return !hints.isEmpty && large.count < min(3, hints.count)

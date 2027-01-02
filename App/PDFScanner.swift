@@ -145,6 +145,18 @@ enum PDFScanner {
                     }
                     grids += extras
                     try Task.checkCancellation()
+                    if grids.isEmpty {
+                        let faint: [DetectedGrid] = autoreleasepool {
+                            guard let small = try? render(page, pixels: 1100), let reduced = try? Self.raster(small),
+                                  let mask = ReadingAudit.paleGridMask(reduced) else { return [] }
+                            return ReadingAudit.extraGrids(GridFinder.find(mask), beside: [])
+                        }
+                        grids += faint
+                        try Task.checkCancellation()
+                    }
+                    if grids.count > primaryCount {
+                        scan.warnings.append("Page \(index+1) needed a second chart scan. Check for missing charts and cut-off edges.")
+                    }
                 }
                 if grids.count >= 4 && grids.filter({ $0.rows <= 5 || $0.columns <= 5 }).count * 2 >= grids.count {
                     scan.warnings.append("Page \(index+1) may contain chart fragments. Compare the outer borders with the PDF.")

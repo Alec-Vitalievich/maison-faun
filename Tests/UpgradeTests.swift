@@ -845,3 +845,22 @@ extension PatternSafetyTests {
         }
     }
 }
+
+extension PatternSafetyTests {
+    func testPaleRulingRetainsOriginalPixelsAndGeometry() throws {
+        var image = ChartRaster(width: 240, height: 160, rgba: [UInt8](repeating: 255, count: 240*160*4))
+        for y in 20...140 {
+            for x in 20...220 where (x-20) % 20 == 0 || (y-20) % 20 == 0 {
+                let offset = (y*image.width+x)*4
+                for channel in 0..<3 { image.rgba[offset+channel] = 244 }
+            }
+        }
+        let mask = try XCTUnwrap(ReadingAudit.paleGridMask(image))
+        XCTAssertEqual(image.rgba[(20*image.width+20)*4], 244)
+        let grids = ReadingAudit.extraGrids(GridFinder.find(mask), beside: [])
+        XCTAssertEqual(grids.count, 1)
+        XCTAssertEqual(grids.first?.rows, 6)
+        XCTAssertEqual(grids.first?.columns, 10)
+        XCTAssertTrue(ReadingAudit.needsGridRetry(text: "Use either the written instructions below or the chart, choosing your preferred method.", current: []))
+    }
+}
