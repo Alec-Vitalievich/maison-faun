@@ -630,3 +630,175 @@ final class WrittenGuideTests: XCTestCase {
         XCTAssertEqual(updated.restoringPrevious()?.steps, old.steps)
     }
 }
+
+final class PatternSafetyTests: XCTestCase {
+    func testCombinedGarmentSizes() {
+        let pages = [PatternPage(number: 1, text: "Sizes\n(XXS) XS/S (M) L (XL) 2XL/3XL (4XL)", usedOCR: true)]
+        var sizes = PatternSizing.suggested(pages)
+        XCTAssertEqual(sizes.labels, ["XXS", "XS/S", "M", "L", "XL", "2XL/3XL", "4XL"])
+        sizes.selection = "2XL/3XL"
+        XCTAssertEqual(sizes.render("Cast on (10) 12 (14) 16 (18) 20 (22) sts."), "Cast on 20 sts.")
+        XCTAssertEqual(PatternSizing(order: "S/M/L").labels, ["S","M","L"])
+    }
+    func testLateGuideAndBrokenHeaders() {
+        var pages = (1...7).map { PatternPage(number: $0, text: "Introduction", usedOCR: true) }
+        pages.append(PatternPage(number: 8, text: "Sizes: XS (S) M (L) XL (XXL)", usedOCR: true))
+        XCTAssertEqual(PatternSizing.suggested(pages).labels.count, 6)
+        pages[7].text = "Sizes: XS (S) M (L"
+        XCTAssertTrue(PatternSizing.suggested(pages).labels.isEmpty)
+    }
+    func testBracesAndExplicitCountList() {
+        let s = PatternSizing(order:"1 2 3 4 5",selection:"4")
+        XCTAssertEqual(s.render("CO 20 (22, 24) {26, 28} sts"), "CO 26 sts")
+        XCTAssertEqual(s.render("CO 20, 22, 24, 26, 28 stitches"), "CO 26 stitches")
+        for text in ["CO 20, 22, 24 sts", "K1, 2, 3, 4, 5", "Rows 1, 2, 3, 4, 5", "CO 20, 22, 24, 26, 28, 30 sts"] {
+            XCTAssertEqual(s.render(text), text)
+        }
+    }
+    func testNeverChooseFirstAmbiguousNumber() {
+        for phrase in ["CO 12 14 16 stitches", "Cast on 123§ 145’ 167!", "CO 55 {60, 65} sts",
+                       "CO 1 extra st", "Cast on 1 more stitch", "CO 44, 46, 48 sts"] {
+            XCTAssertNil(PatternPlan.castCount(phrase),phrase)
+        }
+        XCTAssertEqual(PatternPlan.castCount("Cast on 40 stitches."),40)
+    }
+    func testRowAndRange() {
+        let text = "Row 1 is from the wrong side: Purl.\nRows 2–4: Knit."
+        XCTAssertEqual(PatternPlan.rowText(text,row:1),"Purl.")
+        XCTAssertEqual(PatternPlan.rowText(text,row:4),"Knit.")
+        XCTAssertNil(PatternPlan.rowText(text,row:5))
+        XCTAssertNil(PatternPlan.rowText("Row 1: K2\nRow 1: P2",row:1))
+    }
+    func testWrapAndRepeatCount() {
+        let pages = [PatternPage(number: 1, text: "Body\nRow 1: K2,", usedOCR: true),
+                     PatternPage(number: 2, text: "purl to end.\nRow 2: Purl.\nRepeat rows 1 and 2 twice more.", usedOCR: true)]
+        let steps = PatternPlan.make(pages: pages, charts: []).steps
+        XCTAssertEqual(steps.first?.rowGoal,6)
+        XCTAssertEqual(PatternPlan.rowText(steps.first?.instruction ?? "",row:1),"K2, purl to end.")
+    }
+
+    func testBrokenSizesAcrossLinesAndUnrelatedText() {
+        func labels(_ input: String) -> [String] {
+            PatternSizing.suggested([PatternPage(number: 7, text: input, usedOCR: true)]).labels
+        }
+        XCTAssertEqual(labels("Sizes: XS (S) M (L\n) XL (XXL)"), ["XS","S","M","L","XL","XXL"])
+        XCTAssertEqual(labels("Sizes: XS (S) M (L\nmeasurements\n) XL (XXL)"), [])
+        XCTAssertEqual(labels("Sizes: XS ) M ( L"), [])
+        XCTAssertEqual(labels("Size 3 4"), [])
+        XCTAssertEqual(labels("Sizes: S M M"), [])
+    }
+
+    func testGuideKeepsTheCompleteChoiceUntilASizeIsSelected() throws {
+        let pages = [PatternPage(number: 1, text: "BODY\nWith blue yarn, CO 40 (42, 44,\n46) {48, 50} sts.\nKnit one round.", usedOCR: false)]
+        let draft = PatternPlan.make(pages: pages, charts: [])
+        let step = try XCTUnwrap(draft.steps.first(where: { $0.castOn != nil }))
+        XCTAssertNil(step.castOn?.target)
+        for i in 1...6 {
+            let sizing = PatternSizing(order: "1 2 3 4 5 6", selection: String(i))
+            XCTAssertEqual(sizing.castTarget(step), 38 + 2*i)
+        }
+        XCTAssertNil(PatternSizing(order: "1 2 3 4 5 6").castTarget(step))
+        XCTAssertNil(PatternSizing(order: "1 2 3 4", selection: "2").castTarget(step))
+    }
+
+    func testConflictingScansDoNotChangeTheSourceWithoutConfirmation() throws {
+        let rect = ChartCrop(left: 0.1, top: 0.25, width: 0.4, height: 0.02)
+        let base = LocatedText(text: "CO 20 24 28 stitches", bounds: rect)
+        let other = LocatedText(text: "CO 20 22 24 26 28 stitches", bounds: rect)
+        var scan = PatternScan()
+        scan.pages = [PatternPage(number: 2, text: base.text + "\n" + base.text, usedOCR: true)]
+        scan.reviews = ReadingAudit.checks(page: 2, lines: [base], retry: [other])
+        let check = try XCTUnwrap(scan.reviews.first)
+        XCTAssertEqual(check.other, other.text)
+        XCTAssertEqual(scan.pendingCounts, 1)
+        XCTAssertEqual(scan.pages.first?.text, base.text + "\n" + base.text)
+        XCTAssertFalse(scan.confirmReading(check.id, text: "CO 20\nCO 18"))
+        XCTAssertFalse(scan.confirmReading(check.id, text: " "))
+        XCTAssertTrue(scan.confirmReading(check.id, text: other.text))
+        XCTAssertEqual(scan.pendingCounts, 0)
+        XCTAssertEqual(scan.pages.first?.text, other.text + "\n" + base.text)
+        XCTAssertTrue(scan.confirmReading(check.id, text: base.text))
+        XCTAssertEqual(scan.pages.first?.text, base.text + "\n" + base.text)
+    }
+
+    func testRejectOtherColumnsAndMergedRows() {
+        let box = ChartCrop(left: 0.02, top: 0.1, width: 0.38, height: 0.02)
+        let right = LocatedText(text: "K2", bounds: ChartCrop(left: 0.52, top: 0.1, width: 0.38, height: 0.02))
+        let merged = LocatedText(text: "K2 P1", bounds: ChartCrop(left: 0, top: 0.1, width: 1, height: 0.02))
+        let good = LocatedText(text: "P1", bounds: box)
+        XCTAssertNil(ReadingAudit.aligned(box, [right, merged]))
+        XCTAssertNil(ReadingAudit.aligned(box, [good, good]))
+        XCTAssertEqual(ReadingAudit.aligned(box, [right, good])?.text, good.text)
+    }
+
+    func testReviewSymbolsAndCasts() {
+        for text in ["Row 1: Ka, p2", "K7, MIL", "Row 1: pl, k5", "Al (= 18 purl)", "CO 20 22 sts", "Cast on 22§ 24’ 26!"] {
+            let input = [LocatedText(text: text, bounds: ChartCrop())]
+            XCTAssertTrue(ReadingAudit.shouldRetry(input), text)
+            XCTAssertEqual(ReadingAudit.checks(page: 3, lines: input, retry: []).count, 1, text)
+        }
+        for text in ["Cast on 20 (22) 24 sts", "Round 2: K1, M1L, p1.", "Row 1: k2tog, yo, ssk.", "A1 (= 12 purl)"] {
+            let input = [LocatedText(text: text, bounds: ChartCrop())]
+            XCTAssertTrue(ReadingAudit.checks(page: 3, lines: input, retry: input).isEmpty, text)
+        }
+    }
+
+    func testLightAndDarkTextBothSurviveOnTintedPaper() throws {
+        let tones: [UInt8] = [205,205,205,205,205,210,60,249]
+        let pixels = tones.flatMap { [$0, $0, $0, UInt8(255)] }
+        let original = ChartRaster(width: 8, height: 1, rgba: pixels)
+        let result = try XCTUnwrap(ReadingAudit.contrast(original))
+        XCTAssertEqual(result, [255,255,255,255,255,255,0,0])
+        XCTAssertEqual(original.rgba, pixels)
+        XCTAssertNil(ReadingAudit.contrast(ChartRaster(width: 1, height: 1, rgba: [])))
+    }
+
+    func testFallbackSkipsDuplicatesAndSmallFragments() {
+        let first = DetectedGrid(rows: 14, columns: 16, crop: ChartCrop(left: 0, top: 0.1, width: 0.8, height: 0.3))
+        let second = DetectedGrid(rows: 12, columns: 20, crop: ChartCrop(left: 0, top: 0.55, width: 0.8, height: 0.3))
+        let tiny = DetectedGrid(rows: 2, columns: 2, crop: ChartCrop())
+        XCTAssertTrue(ReadingAudit.needsGridRetry(text: "Chart A\nChart B", current: [first]))
+        XCTAssertFalse(ReadingAudit.needsGridRetry(text: "Knit every round.", current: []))
+        XCTAssertEqual(ReadingAudit.extraGrids([first, tiny, second, second], beside: [first]), [second])
+        XCTAssertEqual(ReadingAudit.extraGrids([tiny], beside: []), [])
+    }
+
+    func testExplicitShapingBalanceOnly() {
+        let a = "Cast on 100 stitches. Increase 8 sts every second round 5 times. You now have "
+        XCTAssertNil(StitchBalance.discrepancy(a + "140 sts."))
+        XCTAssertTrue(StitchBalance.discrepancy(a + "148 sts.")?.contains("140") == true)
+        XCTAssertNil(StitchBalance.discrepancy("Start with 72 sts. Decrease 2 sts 4 times. There are now 64 sts."))
+        XCTAssertNil(StitchBalance.discrepancy("Start with 72 sts. Decrease 2 sts at each edge 4 times. There are now 64 sts."))
+        XCTAssertNil(StitchBalance.discrepancy("Cast on 100 (104) sts. Increase 8 sts 5 times. You now have 148 sts."))
+    }
+}
+
+#if canImport(UIKit) && !SWIFT_PACKAGE
+extension PhoneIntegrationTests {
+    @MainActor func testImageOnlyPatternWithVision() throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".pdf")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let bounds = CGRect(x: 0, y: 0, width: 660, height: 850)
+        let image = UIGraphicsImageRenderer(bounds: bounds).image { context in
+            UIColor.white.setFill()
+            context.fill(bounds)
+            let lines = ["BODY", "Cast on 48 stitches.", "Row 1: Knit.", "Row 2: Purl."]
+            for (i, text) in lines.enumerated() {
+                (text as NSString).draw(at: CGPoint(x: 44, y: CGFloat(72 + i*68)),
+                    withAttributes: [.font: UIFont.systemFont(ofSize: 29), .foregroundColor: UIColor.black])
+            }
+        }
+        try UIGraphicsPDFRenderer(bounds: bounds).writePDF(to: file) { context in
+            context.beginPage()
+            image.draw(in: bounds)
+        }
+        let scan = try PDFScanner.scan(url: file, title: "Raster sample", forceOCR: false) { _, _ in }
+        let page = try XCTUnwrap(scan.pages.first)
+        XCTAssertTrue(page.usedOCR, scan.warnings.joined(separator: " "))
+        XCTAssertTrue(page.text.contains("48"), page.text)
+        let guide = PatternPlan.make(pages: scan.pages, charts: [])
+        XCTAssertEqual(guide.steps.compactMap { $0.castOn?.target }, [48], page.text)
+        XCTAssertTrue(guide.steps.contains { PatternPlan.rowText($0.instruction, row: 2)?.lowercased().contains("purl") == true }, page.text)
+    }
+}
+#endif

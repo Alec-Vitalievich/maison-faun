@@ -27,9 +27,11 @@ struct ChartProposal: Identifiable, Equatable {
 struct LocatedText {
     var text: String
     var bounds: ChartCrop
+    var confidence: Float = 1
 }
 
 struct PatternScan {
+    var reviews: [ReadingCheck] = []
     var pages: [PatternPage] = []
     var proposals: [ChartProposal] = []
     var title = ""
@@ -150,9 +152,12 @@ enum PatternPlan {
     }
 
     static func castCount(_ text: String) -> Int? {
-        guard let g = groups(#"\b(?:cast[ -]+on|co)\s+(\d{1,5})\b(.*)"#, text),
-            groups(#"^\s*(?:[\[(]\s*\d|[,/–-]\s*\d|or\s+\d)"#, g[2]) == nil,
-            let n = Int(g[1]), n > 0
+        let singleLine = text.components(separatedBy: .newlines).joined(separator: " ")
+        guard let g = groups(#"\b(?:cast[ -]+on|co)\s+(\d{1,5})\b(.*)"#, singleLine),
+              groups(#"^\s*(?:[\[({]|\d|[.,/;:–—-]\s*\d|or\s+\d|[^\s\w]{1,3}\s*\d)"#, g[2]) == nil,
+              groups(#"^\s*(?:more|extra|additional|last|knit|purl)\b"#, g[2]) == nil,
+              groups(#"^\s*(?:$|(?:new\s+)?(?:sts?|stitches|stitch)\b|[.,;:]|(?:using|with|loosely|on|onto|for|and|in|to)\b)"#, g[2]) != nil,
+              let n = Int(g[1]), n > 0
         else { return nil }
         return n
     }
@@ -172,7 +177,7 @@ enum PatternPlan {
     }
 
     private static let rowLabel = try! NSRegularExpression(
-        pattern: #"^\s*(?:\*?\s*(?:rows?|rounds?|rnds?)\.?\s*(\d{1,4})(?:\s*([-–—,&]|and|to|through)\s*(\d{1,4}))?|(\d{1,4})(?:st|nd|rd|th)\s+(?:row|round|rnd)\.?)\s*(?:[\[(]?\s*(?:[rw]s|(?:right|wrong)[ -]side)\s*[\])]?)?\s*[:.\-–—]\s*(.*)$"#,
+        pattern: #"^\s*(?:\*?\s*(?:rows?|rounds?|rnds?)\.?\s*(\d{1,4})(?:\s*([-–—,&]|and|to|through)\s*(\d{1,4}))?|(\d{1,4})(?:st|nd|rd|th)\s+(?:row|round|rnd)\.?)\s*(?:[\[(]?\s*(?:[rw]s|(?:is\s+from\s+the\s+)?(?:right|wrong)[ -]side)\s*[\])]?)?\s*[:.\-–—]\s*(.*)$"#,
         options: .caseInsensitive)
 
     static func writtenRow(_ line: String) -> WrittenRow? {
@@ -276,6 +281,11 @@ enum PatternPlan {
     /// neighbours, including every size alternative and simultaneous action.
     static func make(pages: [PatternPage], charts: [KnittingChart]) -> GuideBuilder.Draft {
         var draft = GuideBuilder.build(pages: pages)
+        for step in draft.steps {
+            if let issue = StitchBalance.discrepancy(step.instruction) {
+                draft.warnings.append("Page \(step.pageNumber) • \(issue)")
+            }
+        }
         var results: [GuideStep] = []
         var notes: Set<UUID> = []
         for base in draft.steps {
@@ -373,7 +383,7 @@ enum PatternPlan {
                     || ((writtenEnd > 0 || paired) && followsRows) || firstAfterWork) {
                     flush()
                 }
-                let isCast = groups(#"^(?:(?:using|with)\b.{0,90}?\b)?(?:cast[ -]+on|co)\s+(?:\d|\()"#, line) != nil
+                let isCast = groups(#"^(?:\d+[.)]\s*)?(?:(?:using|with)\b.{0,120}?\b)?(?:loosely\s+)?(?:cast[ -]+on|co)\s+(?:\d|\()"#, line) != nil
                 let together = groups(#"^(?:at the same time|simultaneously|while)\b"#, line) != nil
                 let chart = leavesChart(line) ? nil : matchingChart(line, charts: charts)
                 let fabricWork =
@@ -467,7 +477,15 @@ struct PatternSizing: Codable, Equatable {
     var selection: String? = nil
 
     var labels: [String] {
-        let parts = order.split { $0.isWhitespace || ",()[]/;|".contains($0) }.map(String.init)
+        let fields = order.split { $0.isWhitespace || ",()[]{};|".contains($0) }.map(String.init)
+        // Combined sizes are one position when interspersed with other garment sizes.
+        // An order written entirely as S/M/L still uses slash separators.
+        let parts: [String] = fields.flatMap { field -> [String] in
+            if fields.count > 1 && WorkWording.has(#"^[0-9]?x{0,6}[sml]/[0-9]?x{0,6}[sml]$"#, field) {
+                return [field]
+            }
+            return field.split(separator: "/").map(String.init)
+        }
         guard (2...32).contains(parts.count), Set(parts.map { $0.lowercased() }).count == parts.count,
               parts.allSatisfy({ $0.count <= 24 }) else { return [] }
         return parts
@@ -479,22 +497,46 @@ struct PatternSizing: Codable, Equatable {
     }
 
     static func suggested(_ pages: [PatternPage]) -> Self {
-        for page in pages.prefix(5) {
+        for page in pages {
             let lines = page.text.prefix(16000).components(separatedBy: .newlines)
             for (i, line) in lines.enumerated() {
                 guard let start = line.range(of: #"(?i)^\s*(?:sizes?|sizing)\b\s*[:–-]?\s*"#,
                                              options: .regularExpression) else { continue }
+                if page.number > 5 && !WorkWording.has(#"^\s*sizes\b"#, line) { continue }
                 var list = String(line[start.upperBound...])
-                if list.isEmpty { list = lines.dropFirst(i+1).first { !$0.trimmingCharacters(in: .whitespaces).isEmpty } ?? "" }
+                var next = i+1
+                if list.isEmpty {
+                    while next < lines.count && lines[next].trimmingCharacters(in: .whitespaces).isEmpty { next += 1 }
+                    guard next < lines.count else { continue }
+                    list = lines[next]
+                    next += 1
+                }
+                // Only join a neighbouring line when the syntax requires a continuation.
+                if needsMore(list), next < lines.count { list += " " + lines[next] }
+                guard balanced(list), !needsMore(list) else { continue }
                 let candidate = Self(order: tidied(list))
                 let labels = candidate.labels
                 if !labels.isEmpty && labels.allSatisfy({
-                    $0.range(of: #"(?i)^(?:[0-9]{1,3}|[0-9]?X{1,6}[SL]?|[SML]|[0-9]XL|[A-Z]|Small|Medium|Large)$"#,
+                    $0.range(of: #"(?i)^(?:[0-9]?X{0,6}[SML]/[0-9]?X{0,6}[SML]|[0-9]{1,3}|[0-9]?X{1,6}[SL]?|[SML]|[0-9]XL|[A-Z]|Small|Medium|Large)$"#,
                              options: .regularExpression) != nil
                 }) { return Self(order: labels.joined(separator: ", ")) }
             }
         }
         return Self()
+    }
+
+    private static func needsMore(_ list: String) -> Bool {
+        !balanced(list) || WorkWording.has(#"[,;/]\s*$"#, list)
+    }
+
+    private static func balanced(_ list: String) -> Bool {
+        var stack = [Character]()
+        let pairs: [Character: Character] = ["(": ")", "[": "]", "{": "}"]
+        for c in list {
+            if let close = pairs[c] { stack.append(close) }
+            else if ")]}".contains(c), stack.popLast() != c { return false }
+        }
+        return stack.isEmpty
     }
 
     /// Rewrites "Extra Small", "S-M-L" and "34 (36, 38) in" as plain labels.
@@ -525,7 +567,7 @@ struct PatternSizing: Codable, Equatable {
         let list = n + "(?:" + sep + n + ")*"
         func group(_ items: String) -> String {
             let inner = space + items + space
-            return #"(?:\("# + inner + #"\)|\["# + inner + #"\])"#
+            return #"(?:\("# + inner + #"\)|\["# + inner + #"\]|\{"# + inner + #"\})"#
         }
         let bracket = group(list)
         let tail = "(?:" + space + bracket + "(?:" + space + n + ")?)*"
@@ -542,20 +584,33 @@ struct PatternSizing: Codable, Equatable {
         let names = labels
         guard let selection, let index = names.firstIndex(of: selection),
               text.contains("(") || text.contains("[") || text.contains("/")
-                || text.contains("-") || text.contains("–") || text.contains("—") else { return text }
+                || text.contains("{") || text.contains(",") || text.contains("-") || text.contains("–") || text.contains("—") else { return text }
         let source = text as NSString
         let output = NSMutableString(string: text)
         for match in Self.alternatives.matches(in: text, range: NSRange(location: 0, length: source.length)).reversed() {
             let values = Self.digits.matches(in: text, range: match.range)
             guard values.count == names.count else { continue }
             let raw = source.substring(with: match.range)
+            let end = NSMaxRange(match.range)
+            let after = source.substring(with: NSRange(location: end, length: min(20, source.length-end)))
+            if WorkWording.has(#"^\s*[\[({]\s*\d"#, after) { continue }
             // A lone parenthesised list can be the tail of an unmatched series.
-            if raw.first == "(" || raw.first == "[" {
+            if raw.first == "(" || raw.first == "[" || raw.first == "{" {
                 let before = source.substring(with: NSRange(location: max(0, match.range.location-12),
                                                             length: min(12, match.range.location)))
-                if before.range(of: "(?:[0-9)\\]]|" + Self.fraction + #")\s*$"#, options: .regularExpression) != nil { continue }
+                if before.range(of: "(?:[0-9)}\\]]|" + Self.fraction + #")\s*$"#, options: .regularExpression) != nil { continue }
             }
             output.replaceCharacters(in: match.range, with: source.substring(with: values[index].range))
+        }
+        // A comma series is only eligible as a complete cast-on list followed by a stitch unit.
+        let countList = #"\b(?:cast[ -]+on|co)[ \t]+([0-9]{1,5}(?:[ \t]*,[ \t]*[0-9]{1,5}){2,})[ \t]+(?:stitches|sts)\b"#
+        if names.count >= 3, let re = try? NSRegularExpression(pattern: countList, options: .caseInsensitive) {
+            let before = output as String
+            for hit in re.matches(in: before, range: NSRange(before.startIndex..., in: before)).reversed() {
+                let digits = Self.digits.matches(in: before, range: hit.range(at: 1))
+                guard digits.count == names.count else { continue }
+                output.replaceCharacters(in: hit.range(at: 1), with: (before as NSString).substring(with: digits[index].range))
+            }
         }
         return selectedBranches(output as String, index: index)
     }
@@ -589,4 +644,152 @@ struct PatternSizing: Codable, Equatable {
 
 extension PatternGuide {
     func wording(_ text: String) -> String { sizing?.render(text) ?? text }
+}
+
+// Import-only evidence. Recognition never overwrites an existing line or saved project.
+struct ReadingCheck: Identifiable, Equatable {
+    var id = UUID()
+    let page: Int
+    let line: Int
+    let bounds: ChartCrop
+    let original: String
+    let other: String?
+    let reason: String
+    let needsDecision: Bool
+    var accepted: String? = nil
+}
+
+extension PatternScan {
+    var pendingCounts: Int { reviews.filter { $0.needsDecision && $0.accepted == nil }.count }
+
+    // Line offsets stay stable even if the same text occurs on multiple rows or pages.
+    @discardableResult
+    mutating func confirmReading(_ id: UUID, text: String) -> Bool {
+        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty, clean.rangeOfCharacter(from: .newlines) == nil,
+              let i = reviews.firstIndex(where: { $0.id == id }),
+              let p = pages.firstIndex(where: { $0.number == reviews[i].page }) else { return false }
+        let item = reviews[i]
+        var lines = pages[p].text.components(separatedBy: "\n")
+        guard lines.indices.contains(item.line), lines[item.line] == (item.accepted ?? item.original) else { return false }
+        lines[item.line] = clean
+        pages[p].text = lines.joined(separator: "\n")
+        reviews[i].accepted = clean
+        return true
+    }
+}
+
+enum ReadingAudit {
+    static let suspicious = #"\b(?:[kp][al]|m[il][lr]|[kp]s[0-9]+)\b|\b[a-z]l(?=\s*\(\s*=\s*[0-9])"#
+    static let cast = #"\b(?:cast[ -]+on|co)\s*[\[({]?\s*[0-9o]\b|\b(?:cast[ -]+on|co)\s*[\[({]?\s*\d+"#
+    static let uncertainCount = #"\b(?:cast[ -]+on|co)\s+(?:[oO]\b|\d{1,5}(?:\s+|\s*[^\w\s,;:/(){}\[\]–—-]{1,3}\s*)\d|\d{1,5}[a-z]\s+\d)"#
+    static let instruction = #"\b(?:rows?|rounds?|rnds?)\.?\s*\d|\b(?:[kp]\d+|ssk|k2tog|p2tog|m1[lr]|yo|sl\d+|[ct]\d+[fb])\b"#
+    static let sizes = #"^\s*sizes?\s*[:–-]"#
+
+    static func shouldRetry(_ lines: [LocatedText]) -> Bool {
+        lines.isEmpty || lines.contains { line in
+            WorkWording.has(cast, line.text) || WorkWording.has(suspicious, line.text)
+                || WorkWording.has(sizes, line.text)
+                || (line.confidence < 0.80 && WorkWording.has(instruction, line.text))
+        }
+    }
+
+    // Require substantial agreement in both directions. A row beside a chart can share
+    // a baseline with a completely unrelated caption. Reject merged and split lines.
+    static func aligned(_ box: ChartCrop, _ alternatives: [LocatedText]) -> LocatedText? {
+        var found: LocatedText?
+        for other in alternatives {
+            let b = other.bounds
+            let w = min(box.left+box.width, b.left+b.width) - max(box.left, b.left)
+            let h = min(box.top+box.height, b.top+b.height) - max(box.top, b.top)
+            guard w > 0.65 * max(box.width, b.width), h > 0.5 * max(box.height, b.height) else { continue }
+            if found != nil { return nil }
+            found = other
+        }
+        return found
+    }
+
+    static func checks(page: Int, lines: [LocatedText], retry: [LocatedText]) -> [ReadingCheck] {
+        func numbers(_ s: String) -> [String] { s.split { !$0.isNumber }.map(String.init) }
+        func compact(_ s: String) -> String { s.lowercased().filter { !$0.isWhitespace } }
+        var output = [ReadingCheck]()
+        for (index, line) in lines.enumerated() {
+            let text = line.text
+            let match = aligned(line.bounds, retry)
+            let other = match.flatMap { compact($0.text) != compact(text) ? $0.text : nil }
+            let changed = other.map { numbers($0) != numbers(text) } ?? false
+            let isCast = WorkWording.has(cast, text) || (other.map { WorkWording.has(cast, $0) } ?? false)
+            let isSize = WorkWording.has(sizes, text)
+            let symbol = WorkWording.groups(suspicious, text)?.first
+            let isRow = WorkWording.has(instruction, text)
+            let critical = (isCast && (changed || WorkWording.has(uncertainCount, text))) || (isSize && other != nil)
+            let why: String
+            if critical { why = isSize ? "Check size order" : "Check cast-on counts" }
+            else if let symbol { why = "Check “\(symbol)” against the PDF" }
+            else if isRow && changed { why = "The scans disagree on a number" }
+            else if isRow && line.confidence < 0.65 { why = "Unclear stitch instruction" }
+            else { continue }
+            output.append(ReadingCheck(page: page, line: index, bounds: line.bounds, original: text,
+                                       other: other, reason: why, needsDecision: critical))
+        }
+        return output
+    }
+
+    // Measure distance in either direction from the paper tone, so white and dark
+    // lettering on the same tinted page survive together. Never use this for chart colours.
+    static func contrast(_ image: ChartRaster) -> [UInt8]? {
+        guard image.valid else { return nil }
+        var values = [UInt8](repeating: 0, count: image.width * image.height)
+        var histogram = [Int](repeating: 0, count: 256)
+        for i in values.indices {
+            let j = i * 4
+            let gray = (Int(image.rgba[j])*3 + Int(image.rgba[j+1])*6 + Int(image.rgba[j+2])) / 10
+            values[i] = UInt8(gray)
+            histogram[gray] += 1
+        }
+        guard let tone = histogram.indices.max(by: { histogram[$0] < histogram[$1] }),
+              histogram[tone] >= values.count / 8 else { return nil }
+        for i in values.indices { values[i] = abs(Int(values[i])-tone) > 17 ? 0 : 255 }
+        return values
+    }
+
+    static func needsGridRetry(text: String, current: [DetectedGrid]) -> Bool {
+        let hints = text.components(separatedBy: .newlines).filter {
+            $0.count <= 75 && WorkWording.has(#"\b(?:chart|diagram)\b"#, $0)
+        }
+        let large = current.filter { $0.rows >= 6 && $0.columns >= 6 }
+        return !hints.isEmpty && large.count < min(3, hints.count)
+    }
+
+    static func extraGrids(_ candidates: [DetectedGrid], beside current: [DetectedGrid]) -> [DetectedGrid] {
+        var accepted = [DetectedGrid]()
+        for grid in candidates where grid.rows >= 6 && grid.columns >= 6 {
+            let a = grid.crop
+            guard a.width * a.height >= 0.02 else { continue }
+            let occupied = (current + accepted).contains { other in
+                let b = other.crop
+                let w = min(a.left+a.width, b.left+b.width) - max(a.left,b.left)
+                let h = min(a.top+a.height, b.top+b.height) - max(a.top,b.top)
+                return max(0,w) * max(0,h) > 0.15 * min(a.width*a.height, b.width*b.height)
+            }
+            if !occupied { accepted.append(grid) }
+        }
+        return accepted
+    }
+}
+
+// Compare only an explicit, adjacent start, operation and result. No assumptions about
+// each edge, partial repeats, concurrent shaping or the number of stitches in a chart.
+enum StitchBalance {
+    static func discrepancy(_ text: String) -> String? {
+        let start = #"(?:^|[.!?]\s+|\n)\s*(?:cast on|co|start with|you have|there are)\s+(\d{1,5})\s+(?:sts?|stitches)\.?\s+"#
+        let change = #"(increase|decrease|inc|dec)\s+(\d{1,4})\s+(?:sts?|stitches)(?:\s+every\s+(?:\d+(?:st|nd|rd|th)?|other|second)\s+(?:row|round))?\s+(?:a total of\s+)?(\d{1,4})\s+times\.\s+"#
+        let end = #"(?:you (?:now have|should (?:now )?have)|there are now)\s+(\d{1,5})\s+(?:sts?|stitches)\b"#
+        guard let m = WorkWording.groups(start + change + end, text),
+              let a = Int(m[1]), let amount = Int(m[3]), let repeats = Int(m[4]), let reported = Int(m[5]),
+              a > 0, amount > 0, repeats > 0 else { return nil }
+        let result = a + (m[2].lowercased().hasPrefix("inc") ? 1 : -1) * amount * repeats
+        guard result != reported else { return nil }
+        return "Shaping gives \(result) stitches but the text says \(reported). Check the source before continuing."
+    }
 }

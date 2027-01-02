@@ -64,15 +64,29 @@ enum PDFScanner {
         request.usesLanguageCorrection = false
         request.customWords = [
             "k2tog", "ssk", "p2tog", "kfb", "M1L", "M1R", "yo", "rnd", "st", "sts", "RS", "WS", "colourwork", "ribbing",
-            "yoke",
+            "yoke", "p1", "k1", "p2", "k2", "k2tbl", "p2tbl", "M1LP", "M1RP", "GSR", "BOR", "pm", "sm",
         ]
         try VNImageRequestHandler(cgImage: image, options: [:]).perform([request])
         return (request.results ?? []).compactMap { result -> LocatedText? in
-            guard let text = result.topCandidates(1).first?.string else { return nil }
+            guard let best = result.topCandidates(1).first else { return nil }
+            let text = best.string
             let b = result.boundingBox
             return LocatedText(
-                text: text, bounds: ChartCrop(left: b.minX, top: 1 - b.maxY, width: b.width, height: b.height))
+                text: text, bounds: ChartCrop(left: b.minX, top: 1 - b.maxY, width: b.width, height: b.height),
+                confidence: best.confidence)
         }
+    }
+
+    private static func retryImage(_ image: ChartRaster, page: PDFPage) throws -> CGImage {
+        if let pixels = ReadingAudit.contrast(image),
+           let provider = CGDataProvider(data: Data(pixels) as CFData),
+           let result = CGImage(width: image.width, height: image.height, bitsPerComponent: 8,
+                                bitsPerPixel: 8, bytesPerRow: image.width, space: CGColorSpaceCreateDeviceGray(),
+                                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
+                                provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent) {
+            return result
+        }
+        return try render(page, pixels: 2400)
     }
 
     static func scan(
@@ -92,7 +106,8 @@ enum PDFScanner {
                 }
                 let image = try render(page)
                 let raster = try Self.raster(image)
-                let grids = GridFinder.find(raster)
+                var grids = GridFinder.find(raster)
+                let primaryCount = grids.count
                 try Task.checkCancellation()
                 let extracted = page.string?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
                 let ocr = forceOCR || extracted.count < 30
@@ -102,14 +117,46 @@ enum PDFScanner {
                         scan.warnings.append("Text recognition failed on page \(index+1). Check the original.")
                     }
                 }
+                try Task.checkCancellation()
+                if ocr && ReadingAudit.shouldRetry(lines) {
+                    do {
+                        let retry = try autoreleasepool {
+                            try recognise(retryImage(raster, page: page))
+                        }
+                        try Task.checkCancellation()
+                        if lines.isEmpty && !retry.isEmpty {
+                            lines = retry
+                            scan.warnings.append("Page \(index+1) was readable only on the second scan. Check it against the PDF.")
+                            scan.reviews += ReadingAudit.checks(page: index+1, lines: lines, retry: [])
+                        } else {
+                            scan.reviews += ReadingAudit.checks(page: index+1, lines: lines, retry: retry)
+                        }
+                    } catch {
+                        try Task.checkCancellation()
+                        scan.reviews += ReadingAudit.checks(page: index+1, lines: lines, retry: [])
+                        scan.warnings.append("Page \(index+1) could not be checked a second time. Verify the original.")
+                    }
+                }
                 let text = ocr && !lines.isEmpty ? lines.map(\.text).joined(separator: "\n") : extracted
+                if ReadingAudit.needsGridRetry(text: text, current: grids) {
+                    let extras: [DetectedGrid] = autoreleasepool {
+                        guard let small = try? render(page, pixels: 1400), let reduced = try? Self.raster(small) else { return [] }
+                        return ReadingAudit.extraGrids(GridFinder.find(reduced), beside: grids)
+                    }
+                    grids += extras
+                    try Task.checkCancellation()
+                }
+                if grids.count >= 4 && grids.filter({ $0.rows <= 5 || $0.columns <= 5 }).count * 2 >= grids.count {
+                    scan.warnings.append("Page \(index+1) may contain chart fragments. Compare the outer borders with the PDF.")
+                }
                 let source = PatternPage(number: index + 1, text: text, usedOCR: ocr && !lines.isEmpty)
                 scan.pages.append(source)
                 var proposals = PatternPlan.proposals(
                     grids: grids, page: source, lines: lines, offset: scan.proposals.count)
                 for i in proposals.indices {
                     let c = proposals[i].grid
-                    if GridFinder.extendsOutside(c, in: raster) { proposals[i].needsEdges = true }
+                    if i >= primaryCount || GridFinder.extendsOutside(c, in: raster) { proposals[i].needsEdges = true }
+                    try Task.checkCancellation()
                     let full = try raster.cropped(c.crop)
                     let w = full.width
                     let h = full.height

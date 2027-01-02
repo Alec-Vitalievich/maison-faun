@@ -1,0 +1,36 @@
+name: Pattern reader checks
+on:
+  push:
+    branches: [codex/pattern-reader-lab]
+permissions:
+  contents: read
+concurrency:
+  group: pattern-reader-lab
+  cancel-in-progress: true
+jobs:
+  swift:
+    runs-on: macos-26
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test the core
+        run: swift test -c release
+  phone:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Test the scanner and guide on an iPhone simulator
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          device=$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys
+          data=json.load(sys.stdin)["devices"]
+          print(next(d["udid"] for os in sorted(data,reverse=True) if "iOS" in os for d in data[os] if d["name"].startswith("iPhone")))')
+          xcrun simctl boot "$device" || xcrun simctl bootstatus "$device" -b
+          xcodebuild -quiet -project PurlBloom.xcodeproj -scheme PurlBloom -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test

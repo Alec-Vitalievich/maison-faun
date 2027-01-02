@@ -27,6 +27,8 @@ struct PatternSetup: View {
     @State private var sizing = PatternSizing()
     @State private var section: GuideStep?
     @State private var preview = false
+    @State private var readingCheck: ReadingCheck?
+    @State private var previewPage = 1
     @State private var category: ProjectIcon?
     @State private var saving = false
     @State private var confirm = false
@@ -83,7 +85,7 @@ struct PatternSetup: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if stagedURL != nil && result != nil {
-                        Button("Original", systemImage: "doc.text.magnifyingglass") { preview = true }
+                        Button("Original", systemImage: "doc.text.magnifyingglass") { previewPage = 1; preview = true }
                     }
                 }
             }
@@ -130,7 +132,16 @@ struct PatternSetup: View {
                     }
                 }
             }
-            .sheet(isPresented: $preview) { if let url = stagedURL { PDFSheet(url: url, page: 1) } }
+            .sheet(isPresented: $preview) { if let url = stagedURL { PDFSheet(url: url, page: previewPage) } }
+            .sheet(item: $readingCheck) { check in
+                if let url = stagedURL {
+                    ReadingEditor(check: check, url: url) { revised in
+                        guard result?.confirmReading(check.id, text: revised) == true else { return false }
+                        sizing = PatternSizing.suggested(result?.pages ?? [])
+                        return true
+                    }
+                }
+            }
         }
         .interactiveDismissDisabled(reading != nil || saving || result != nil)
         .onAppear {
@@ -196,7 +207,26 @@ struct PatternSetup: View {
                 ChoiceField("Designer", text: $designer, options: SavedPattern.designers(store.data.patterns ?? []))
                 TextField("Fit notes (optional)", text: $size)
             }
+            if !scan.reviews.isEmpty {
+                Section("Check scanned instructions") {
+                    if scan.pendingCounts > 0 {
+                        Text("Compare the highlighted counts and sizes with the original before continuing.")
+                    }
+                    ForEach(scan.reviews.filter { $0.needsDecision }) { check in
+                        readingButton(check)
+                    }
+                    let others = scan.reviews.filter { !$0.needsDecision }
+                    if !others.isEmpty {
+                        DisclosureGroup("Stitch details to check (\(others.filter { $0.accepted == nil }.count))") {
+                            ForEach(others) { check in readingButton(check) }
+                        }
+                    }
+                }
+            }
             Section("Chart list") {
+                ForEach(scan.warnings.filter { $0.contains("chart fragments") }, id: \.self) { warning in
+                    Label(warning, systemImage: "square.grid.3x3").font(.callout)
+                }
                 ForEach(candidates) { item in
                     Button {
                         editing = item
@@ -246,9 +276,23 @@ struct PatternSetup: View {
                     Text("Review instructions").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(PurlPrimaryButtonStyle()).disabled(
-                    !countChecked || !candidates.allSatisfy(\.confirmed) || trimmed.isEmpty)
+                    scan.pendingCounts > 0 || !countChecked || !candidates.allSatisfy(\.confirmed) || trimmed.isEmpty)
+                if scan.pendingCounts > 0 {
+                    Text("Check \(scan.pendingCounts) highlighted readings above to unlock the guide.").font(.footnote)
+                }
             }
         }.scrollContentBackground(.hidden).background(PurlTheme.background)
+    }
+
+    private func readingButton(_ check: ReadingCheck) -> some View {
+        Button { readingCheck = check } label: {
+            VStack(alignment: .leading, spacing: 4) {
+                Label("Page \(check.page) · \(check.reason)",
+                      systemImage: check.accepted == nil ? "exclamationmark.triangle" : "checkmark.circle.fill")
+                    .font(.headline).foregroundStyle(check.accepted == nil ? PurlTheme.thread : PurlTheme.sage)
+                Text(check.accepted ?? check.original).font(.callout).lineLimit(2).foregroundStyle(PurlTheme.ink)
+            }
+        }
     }
 
     private var trimmed: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -273,6 +317,18 @@ struct PatternSetup: View {
                 EditButton()
             }
             PatternSizeFields(sizing: $sizing, steps: value.steps)
+            if let scan = result {
+                let remaining = scan.reviews.filter { $0.accepted == nil }
+                if !remaining.isEmpty {
+                    Section("Before knitting") {
+                        Text("Some stitch readings still need a check. Go back to Charts to edit the scan before making section changes.")
+                        let numbers = Set(remaining.map(\.page)).sorted()
+                        ForEach(numbers, id: \.self) { page in
+                            Button("View original page \(page)") { previewPage = page; preview = true }
+                        }
+                    }
+                }
+            }
             Section(counted(value.steps.count, "section")) {
                 ForEach(value.steps) { step in
                     Button {
@@ -285,6 +341,9 @@ struct PatternSetup: View {
                             }
                             if let stop = step.stopText(in: charts, sizing: sizing) {
                                 Label(stop, systemImage: "flag.checkered").font(.caption.weight(.semibold))
+                            }
+                            if let issue = StitchBalance.discrepancy(sizing.render(step.instruction)) {
+                                Label(issue, systemImage: "exclamationmark.triangle").font(.callout).foregroundStyle(PurlTheme.thread)
                             }
                             if let count = step.castOn {
                                 Text((count.target ?? sizing.castTarget(step)).map { "Cast on \($0) stitches" } ?? "Choose a cast-on target").font(
@@ -493,7 +552,9 @@ extension AppStore {
             }
             var guide = PatternGuide(
                 filename: filename, displayName: title, pages: scan.pages, steps: draft.steps,
-                warnings: scan.warnings + draft.warnings, sizeNote: size, sizing: sizing, reviewed: true,
+                warnings: scan.warnings + draft.warnings + scan.reviews.filter { $0.accepted == nil }.map {
+                    "Page \($0.page) · \($0.reason)"
+                }, sizeNote: size, sizing: sizing, reviewed: true,
                 referenceText: draft.reference, builderVersion: GuideBuilder.version)
             guide.resize(from: nil)
             try changeData { [guide] data in
@@ -564,6 +625,82 @@ private struct DocumentCamera: UIViewControllerRepresentable {
                 return
             }
             completion(.success(scan))
+        }
+    }
+}
+
+/// The crop is taken from the unchanged PDF. A scan suggestion is never applied on dismiss.
+private struct ReadingEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    let check: ReadingCheck
+    let url: URL
+    let confirm: (String) -> Bool
+    @State private var wording: String
+    @State private var crop: UIImage?
+    @State private var original = false
+    @State private var failed = false
+
+    init(check: ReadingCheck, url: URL, confirm: @escaping (String) -> Bool) {
+        self.check = check
+        self.url = url
+        self.confirm = confirm
+        _wording = State(initialValue: check.accepted ?? check.original)
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Original · page \(check.page)") {
+                    if let crop {
+                        Image(uiImage: crop).resizable().scaledToFit().accessibilityLabel("Source line with neighbouring text")
+                    }
+                    Button("Open full page") { original = true }
+                }
+                Section("Compare readings") {
+                    Text(check.reason).font(.headline)
+                    Button { wording = check.original } label: {
+                        VStack(alignment: .leading) {
+                            Text("First scan").font(.caption)
+                            Text(check.original).foregroundStyle(.primary)
+                        }
+                    }
+                    if let other = check.other {
+                        Button { wording = other } label: {
+                            VStack(alignment: .leading) {
+                                Text("Second scan").font(.caption)
+                                Text(other).foregroundStyle(.primary)
+                            }
+                        }
+                    }
+                }
+                Section("Use in my guide") {
+                    TextField("Enter one complete line", text: $wording, axis: .vertical)
+                        .autocorrectionDisabled().textInputAutocapitalization(.never)
+                    if failed { Text("Unable to update the line. Reopen it and try again.") }
+                    Text("Keep every size in the line. The original PDF stays unchanged.").font(.footnote)
+                }
+            }
+            .navigationTitle("Check reading")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Confirm") {
+                        if confirm(wording) { dismiss() } else { failed = true }
+                    }.disabled(wording.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                               wording.rangeOfCharacter(from: .newlines) != nil)
+                }
+            }
+            .sheet(isPresented: $original) { PDFSheet(url: url, page: check.page) }
+            .task {
+                guard let image = try? PatternSource.page(url, number: check.page, pixels: 2200),
+                      let cg = image.cgImage else { return }
+                let b = check.bounds
+                let w = Double(cg.width), h = Double(cg.height)
+                let rect = CGRect(x: (b.left-0.04)*w, y: (b.top-b.height)*h,
+                                  width: (b.width+0.08)*w, height: 3*b.height*h)
+                if let part = cg.cropping(to: rect.integral) { crop = UIImage(cgImage: part) }
+            }
         }
     }
 }
